@@ -1,6 +1,16 @@
 import { useState } from 'react'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Divider } from '@astryxdesign/core/Divider'
+import { Heading } from '@astryxdesign/core/Heading'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Selector } from '@astryxdesign/core/Selector'
+import { Text } from '@astryxdesign/core/Text'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { VStack } from '@astryxdesign/core/VStack'
 import type { PartnerDirectoryItem } from './partnerDirectory'
-import { PartnerDirectUpdateError, type PartnerDirectUpdateApi, type PartnerEditTarget } from './partnerDirectUpdate'
+import { PartnerDirectUpdateError, selectableMainOwners, type PartnerDirectUpdateApi, type PartnerEditTarget } from './partnerDirectUpdate'
 import { PartnerApprovalDraftError, PartnerApprovalDraftSaveError, createPartnerApprovalRequestKey, isReasonedSubmitFailure, savePartnerApprovalDraft, submitFailureMessage } from './partnerApprovalDraft'
 import { StandardApprovalWriteError, type StandardApprovalWriteApi } from './standardApprovalTransitionApi'
 import type { ContractApprovalPolicy } from './contractApprovalPolicy'
@@ -12,6 +22,13 @@ const labels: Record<PartnerEditTarget, string> = {
   phone: '代表電話',
   mainOwner: '主担当',
 }
+
+const tradingStatusOptions = [
+  {value: '未承認', label: '未承認'},
+  {value: '取引中', label: '取引中'},
+  {value: '休止中', label: '休止中'},
+  {value: '終了', label: '終了'},
+]
 
 function initialValue(partner: PartnerDirectoryItem, target: PartnerEditTarget): string {
   if (target === 'companyName') return partner.name
@@ -81,16 +98,34 @@ export function LivePartnerEditForm({partner, target, owners = [], policy, updat
   }
 
   const locked = status === 'saving' || status === 'saved' || uncertain
-  return <section className="approval-draft-editor partner-approval-draft-editor" aria-label={`${label}${requiresApproval ? '変更申請' : '編集'}`}>
-    <div className="approval-draft-editor-heading"><div><h3>{label}{requiresApproval ? 'の変更を申請' : 'を編集'}</h3><p>{partner.name}</p></div></div>
-    {message && <p className={status === 'saved' && !submitRejected ? 'approval-editor-success' : 'approval-editor-error'} role={status === 'saved' && !submitRejected ? 'status' : 'alert'}>{message}</p>}
-    <form className="approval-draft-form" onSubmit={event => { event.preventDefault(); void save() }}>
-      <fieldset disabled={locked} className="field-grid approval-editor-fields">
-        <label>{label}<span className="required">{target === 'companyName' || target === 'mainOwner' ? '必須' : '任意'}</span>{target === 'mainOwner' ? <select required value={value} onChange={event => setValue(event.target.value)}><option value="">新しい主担当を選択</option>{owners.filter(owner => owner.id.toLowerCase() !== partner.mainOwnerId?.toLowerCase()).map(owner => <option key={owner.id} value={owner.id}>{owner.name}</option>)}</select> : target === 'tradingStatus' ? <select required value={value} onChange={event => setValue(event.target.value)}><option value="未承認">未承認</option><option value="取引中">取引中</option><option value="休止中">休止中</option><option value="終了">終了</option></select> : <input required={target === 'companyName'} maxLength={200} value={value} onChange={event => setValue(event.target.value)} placeholder={target === 'phone' ? '03-0000-0000' : undefined}/>}</label>
-      </fieldset>
-      {target === 'mainOwner' && <p className="form-note">新しい主担当には、この取引先の編集の共有が自動で付きます。今の主担当（{partner.mainOwnerName ?? '未設定'}）の共有はそのまま残ります。</p>}
-      {requiresApproval && <p className="form-note">この変更は承認が必要です。承認されると反映されます。</p>}
-      <div className="approval-editor-actions"><button type="button" className="secondary-button" onClick={onCancel} disabled={status === 'saving'}>戻る</button><button type="submit" className="primary-button" disabled={locked}>{status === 'saving' ? (requiresApproval ? '申請中…' : '保存中…') : status === 'saved' ? (requiresApproval ? '申請済み' : '保存済み') : requiresApproval ? '申請する' : '保存'}</button></div>
+  const ownerOptions = selectableMainOwners(owners, partner.mainOwnerId)
+    .map(owner => ({value: owner.id, label: owner.name}))
+
+  return <VStack as="section" gap={5} aria-label={`${label}${requiresApproval ? '変更申請' : '編集'}`}>
+    <VStack gap={1} style={{minWidth: 0}}>
+      <Heading level={3}>{label}{requiresApproval ? 'の変更を申請' : 'を編集'}</Heading>
+      <Text type="supporting" as="p">{partner.name}</Text>
+    </VStack>
+    {message && <Banner status={status === 'saved' && !submitRejected ? 'success' : 'error'} role={status === 'saved' && !submitRejected ? 'status' : 'alert'} title={message}/>}
+    <form onSubmit={event => { event.preventDefault(); void save() }}>
+      <VStack gap={4}>
+        {target === 'mainOwner' ? (
+          <Selector label={label} options={ownerOptions} value={value || undefined} onChange={setValue} presentation="adaptive" placeholder="新しい主担当を選択" emptyText="変更できる利用者がいません" isRequired isDisabled={locked} width="100%"/>
+        ) : target === 'tradingStatus' ? (
+          <Selector label={label} options={tradingStatusOptions} value={value} onChange={setValue} presentation="adaptive" isRequired isDisabled={locked} width="100%"/>
+        ) : target === 'address' ? (
+          <TextArea label={label} value={value} onChange={setValue} rows={3} htmlMaxLength={200} isOptional isDisabled={locked} width="100%"/>
+        ) : (
+          <TextInput label={label} type={target === 'phone' ? 'tel' : 'text'} value={value} onChange={setValue} isRequired={target === 'companyName'} isOptional={target !== 'companyName'} isDisabled={locked} placeholder={target === 'phone' ? '03-0000-0000' : undefined} width="100%"/>
+        )}
+        {target === 'mainOwner' && <Text type="supporting" as="p">新しい主担当には、この取引先の編集の共有が自動で付きます。今の主担当（{partner.mainOwnerName ?? '未設定'}）の共有はそのまま残ります。</Text>}
+        {requiresApproval && <Text type="supporting" as="p">この変更は承認が必要です。承認されると反映されます。</Text>}
+        <Divider/>
+        <HStack hAlign="end" gap={2} wrap="wrap">
+          <Button label="戻る" variant="secondary" onClick={onCancel} isDisabled={status === 'saving'}/>
+          <Button label={status === 'saving' ? (requiresApproval ? '申請中…' : '保存中…') : status === 'saved' ? (requiresApproval ? '申請済み' : '保存済み') : requiresApproval ? '申請する' : '保存'} type="submit" variant="primary" isDisabled={locked} isLoading={status === 'saving'}/>
+        </HStack>
+      </VStack>
     </form>
-  </section>
+  </VStack>
 }

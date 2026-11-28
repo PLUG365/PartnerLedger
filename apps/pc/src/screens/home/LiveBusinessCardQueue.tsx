@@ -1,4 +1,14 @@
 import {useState} from 'react'
+import {Card} from '@astryxdesign/core/Card'
+import {VStack} from '@astryxdesign/core/VStack'
+import {HStack} from '@astryxdesign/core/HStack'
+import {Heading} from '@astryxdesign/core/Heading'
+import {Text} from '@astryxdesign/core/Text'
+import {Badge, type BadgeVariant} from '@astryxdesign/core/Badge'
+import {Banner} from '@astryxdesign/core/Banner'
+import {EmptyState} from '@astryxdesign/core/EmptyState'
+import {Spinner} from '@astryxdesign/core/Spinner'
+import {Divider} from '@astryxdesign/core/Divider'
 import {type BusinessCardQueueItem, type BusinessCardQueueLoadState} from '../../businessCardQueue'
 import {DataverseBusinessCardReview} from '../../DataverseBusinessCardReview'
 import type {BusinessCardRegistrationOwner, BusinessCardRegistrationOwnerState} from '../../DataverseBusinessCardReview'
@@ -9,8 +19,11 @@ import {formatDirectoryDate} from '../shared/helpers'
 import {ReviewDrawer} from './ReviewDrawer'
 import {BusinessCardQueueAction} from './BusinessCardQueueAction'
 
-function businessCardQueueStatusClass(status: BusinessCardQueueItem['captureStatus']) {
-  return status === '失敗' || status === '結果不明' ? 'paused' : status === '確認待ち' ? 'active' : 'unconfirmed'
+function businessCardQueueStatusVariant(status: BusinessCardQueueItem['captureStatus']): BadgeVariant {
+  if (status === '失敗' || status === '結果不明') return 'error'
+  if (status === '確認待ち') return 'success'
+  if (status === '処理中') return 'info'
+  return 'warning'
 }
 
 const businessCardQueueStatusLabels: Record<BusinessCardQueueItem['captureStatus'], string> = {
@@ -34,13 +47,77 @@ export function LiveBusinessCardQueue({state, reviewCaptureId, registrationOwner
   const hasOwnFailures = Boolean(dismissApi) && items.some(item => canDismissBusinessCard(item, currentUserId))
   const handleDismissed = (next: string) => { setMessage(next); onRefresh() }
   return <>
-    <section className="panel home-summary" aria-label="処理待ちの名刺">
-      <div className="table-tools home-summary-tools"><div><h2>処理待ちの名刺 <span>{state.status === 'ready' ? items.length : '…'}</span></h2></div><div className="heading-actions"><RefreshButton onClick={onRefresh} disabled={state.status === 'loading'}/></div></div>
-      {(state.status === 'idle' || state.status === 'loading') && <p className="empty-state" role="status">読み込み中…</p>}
-      {state.status === 'error' && <p className="empty-state" role="alert">{state.message}</p>}
-      {state.status === 'ready' && (items.length ? <div className="table-scroll"><table><thead><tr><th className="queue-action-cell"><span className="sr-only">操作</span></th><th>登録者</th><th>受付日</th><th>状態</th></tr></thead><tbody>{items.map(item => <tr key={item.id}><td className="queue-action-cell"><BusinessCardQueueAction item={item} currentUserId={currentUserId} dismissApi={dismissApi} onOpenReview={onOpenReview} onRegisterCard={onRegisterCard} onDismissed={handleDismissed}/></td><td>{item.registeredBy}</td><td>{businessCardQueueDate(item)}</td><td><span className={'state ' + businessCardQueueStatusClass(item.captureStatus)}><i/>{businessCardQueueStatusLabels[item.captureStatus]}</span></td></tr>)}</tbody></table></div> : <p className="empty-state">処理待ちの名刺はありません。</p>)}
-      {message && <p className="approval-editor-success" role="status">{message}</p>}
-      {hasOwnFailures && <p className="form-note queue-note">読み取れなかった名刺は、「もう一度登録」から画像を選び直してください。不要になったものは「一覧から外す」で処理待ちから外せます。</p>}
+    <section aria-label="処理待ちの名刺">
+      <Card padding={0} elevation="low" className="home-summary">
+        <HStack padding={5} hAlign="between" vAlign="center" gap={4} wrap="wrap">
+          <HStack gap={2} vAlign="center">
+            <Heading level={2}>処理待ちの名刺</Heading>
+            <Badge variant="info" label={state.status === 'ready' ? items.length : '…'}/>
+          </HStack>
+          <div className="heading-actions"><RefreshButton onClick={onRefresh} disabled={state.status === 'loading'}/></div>
+        </HStack>
+        <Divider/>
+        {(state.status === 'idle' || state.status === 'loading') && (
+          <VStack padding={5} hAlign="center" role="status">
+            <HStack gap={3} vAlign="center">
+              <Spinner size="sm"/>
+              <Text color="secondary">読み込み中…</Text>
+            </HStack>
+          </VStack>
+        )}
+        {state.status === 'error' && (
+          <VStack padding={5}>
+            <Banner status="error" role="alert" title={state.message}/>
+          </VStack>
+        )}
+        {state.status === 'ready' && (
+          items.length ? (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th className="queue-action-cell"><span className="sr-only">操作</span></th>
+                    <th>登録者</th>
+                    <th>受付日</th>
+                    <th>状態</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map(item => (
+                    <tr key={item.id}>
+                      <td className="queue-action-cell">
+                        <BusinessCardQueueAction item={item} currentUserId={currentUserId} dismissApi={dismissApi} onOpenReview={onOpenReview} onRegisterCard={onRegisterCard} onDismissed={handleDismissed}/>
+                      </td>
+                      <td>{item.registeredBy}</td>
+                      <td>{businessCardQueueDate(item)}</td>
+                      <td><Badge variant={businessCardQueueStatusVariant(item.captureStatus)} label={businessCardQueueStatusLabels[item.captureStatus]}/></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <VStack padding={5}>
+              <EmptyState title="処理待ちの名刺はありません。" isCompact/>
+            </VStack>
+          )
+        )}
+        {message && (
+          <VStack padding={4}>
+            <Banner status="success" role="status" title={message}/>
+          </VStack>
+        )}
+        {hasOwnFailures && (
+          <>
+            <Divider/>
+            <VStack padding={4}>
+              <Text type="supporting" color="secondary" as="p">
+                読み取れなかった名刺は、「もう一度登録」から画像を選び直してください。不要になったものは「一覧から外す」で処理待ちから外せます。
+              </Text>
+            </VStack>
+          </>
+        )}
+      </Card>
     </section>
     {reviewCaptureId && <ReviewDrawer onClose={onCloseReview ?? (() => {})}><DataverseBusinessCardReview key={reviewCaptureId} captureId={reviewCaptureId} formalRegistrationApi={formalRegistrationApi} registrationOwners={registrationOwners} registrationOwnerState={registrationOwnerState} onRegistered={onRegistered} onClose={onCloseReview ?? (() => {})}/></ReviewDrawer>}
   </>

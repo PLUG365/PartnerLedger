@@ -1,16 +1,34 @@
 import {useEffect, useState, type FormEvent} from 'react'
+import {ShieldCheck} from 'lucide-react'
+import {Badge} from '@astryxdesign/core/Badge'
+import {Banner} from '@astryxdesign/core/Banner'
+import {Button} from '@astryxdesign/core/Button'
+import {Card} from '@astryxdesign/core/Card'
+import {Divider} from '@astryxdesign/core/Divider'
+import {EmptyState} from '@astryxdesign/core/EmptyState'
+import {Heading} from '@astryxdesign/core/Heading'
+import {HStack} from '@astryxdesign/core/HStack'
+import {Selector} from '@astryxdesign/core/Selector'
+import {Text} from '@astryxdesign/core/Text'
+import {VStack} from '@astryxdesign/core/VStack'
 import {dataversePartnerSharePrincipalDirectoryApi} from '../../dataversePartnerSharePrincipalDirectoryApi'
 import {dataversePartnerShareSettingApi} from '../../dataversePartnerShareSettingApi'
 import {createPartnerShareSettingRequestKey, PartnerShareSettingApiError, type PartnerShareAccessLevel, type PartnerShareSettingApi} from '../../partnerShareSettingApi'
 import type {PartnerSharePrincipal, PartnerSharePrincipalDirectoryApi} from '../../partnerSharePrincipalDirectory'
 import type {PartnerShareSettingReadApi, PartnerShareSettingView} from '../../partnerShareSettingReadModel'
 import {AsyncOperationOverlay} from '../../AsyncOperationOverlay'
+import {Loading} from '../shared/components'
 import {type PartnerSharePrincipalLoadState, PartnerPrincipalCombobox} from './PartnerPrincipalCombobox'
 
 type PartnerShareSettingLoadState =
   | {status: 'loading'}
   | {status: 'ready'; settings: PartnerShareSettingView[]}
   | {status: 'error'; message: string}
+
+const accessLevelOptions = [
+  {value: 'Read', label: '閲覧'},
+  {value: 'Write', label: '編集'},
+]
 
 function shareSettingPrincipalLabel(setting: PartnerShareSettingView) {
   const kind = setting.principalKind === 'User' ? '個人' : 'グループ'
@@ -30,7 +48,7 @@ export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = datave
   const [selectedPrincipal, setSelectedPrincipal] = useState<PartnerSharePrincipal>()
   const [accessLevel, setAccessLevel] = useState<PartnerShareAccessLevel>('Read')
   const [busyKey, setBusyKey] = useState<string | undefined>()
-  const [message, setMessage] = useState('')
+  const [messageState, setMessageState] = useState<{kind: 'success' | 'error'; text: string}>()
 
   useEffect(() => {
     let cancelled = false
@@ -63,15 +81,15 @@ export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = datave
     event.preventDefault()
     if (!selectedPrincipal || busyKey) return
     setBusyKey('create')
-    setMessage('')
+    setMessageState(undefined)
     try {
       await writeApi.create({partnerId, principalKind: selectedPrincipal.kind, principalId: selectedPrincipal.id, accessLevel, requestKey: createPartnerShareSettingRequestKey('Create')})
       setSelectedPrincipal(undefined)
       setPrincipalQuery('')
-      setMessage('共有設定を保存しました。')
+      setMessageState({kind: 'success', text: '共有設定を保存しました。'})
       setRefreshToken(current => current + 1)
     } catch (error) {
-      setMessage(shareSettingErrorMessage(error))
+      setMessageState({kind: 'error', text: shareSettingErrorMessage(error)})
     } finally {
       setBusyKey(undefined)
     }
@@ -80,13 +98,13 @@ export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = datave
   const handleUpdate = async (setting: PartnerShareSettingView, nextAccessLevel: PartnerShareAccessLevel) => {
     if (setting.status !== 'Active' || setting.isProtectedManagementPath || !setting.isManagedProjection || setting.accessLevel === nextAccessLevel || busyKey) return
     setBusyKey(setting.settingId)
-    setMessage('')
+    setMessageState(undefined)
     try {
       await writeApi.update({settingId: setting.settingId, partnerId: setting.partnerId, principalKind: setting.principalKind, principalId: setting.principalId, accessLevel: nextAccessLevel, requestKey: createPartnerShareSettingRequestKey('Update')})
-      setMessage('共有設定のアクセスレベルを更新しました。')
+      setMessageState({kind: 'success', text: '共有設定のアクセスレベルを更新しました。'})
       setRefreshToken(current => current + 1)
     } catch (error) {
-      setMessage(shareSettingErrorMessage(error))
+      setMessageState({kind: 'error', text: shareSettingErrorMessage(error)})
     } finally {
       setBusyKey(undefined)
     }
@@ -95,13 +113,13 @@ export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = datave
   const handleRevoke = async (setting: PartnerShareSettingView) => {
     if (setting.status !== 'Active' || setting.isProtectedManagementPath || !setting.isManagedProjection || busyKey) return
     setBusyKey(setting.settingId)
-    setMessage('')
+    setMessageState(undefined)
     try {
       await writeApi.revoke(setting.settingId)
-      setMessage('共有設定を取消しました。')
+      setMessageState({kind: 'success', text: '共有設定を取消しました。'})
       setRefreshToken(current => current + 1)
     } catch (error) {
-      setMessage(shareSettingErrorMessage(error))
+      setMessageState({kind: 'error', text: shareSettingErrorMessage(error)})
     } finally {
       setBusyKey(undefined)
     }
@@ -117,71 +135,119 @@ export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = datave
     setSelectedPrincipal(principal)
     setPrincipalQuery('')
   }
+
   return <>
     <AsyncOperationOverlay open={Boolean(busyKey)} title={busyKey === 'create' ? '共有設定を追加しています' : busyKey ? '共有設定を更新しています' : ''} description="完了するまでこの画面を閉じないでください。" />
-    <section className="access-management" aria-label="共有設定">
-      <div className="access-heading">
-        <div>
-          <h3>共有設定</h3>
-          <p>この取引先を閲覧・編集できる人とグループです。</p>
-        </div>
-        <span className="status-chip">{state.status === 'ready' ? `${activeCount}件` : '読み込み中'}</span>
-      </div>
-      {state.status === 'loading' && <p className="empty-state" role="status">読み込み中…</p>}
-      {state.status === 'error' && <p className="empty-state" role="alert">{state.message}</p>}
-      {principalState.status === 'error' && <p className="empty-state" role="alert">{principalState.message}</p>}
+    <VStack as="section" gap={4} aria-label="共有設定" style={{minWidth: 0}}>
+      <HStack hAlign="between" vAlign="start" gap={3} wrap="wrap">
+        <VStack gap={1} style={{minWidth: 0}}>
+          <Heading level={3}>共有設定</Heading>
+          <Text as="p" type="supporting" color="secondary">この取引先を閲覧・編集できる人とグループです。</Text>
+        </VStack>
+        <Badge variant="neutral" label={state.status === 'ready' ? `${activeCount}件` : '読み込み中'}/>
+      </HStack>
+      {state.status === 'loading' && <Loading/>}
+      {state.status === 'error' && <Banner status="error" role="alert" title={state.message}/>}
+      {principalState.status === 'error' && <Banner status="error" role="alert" title={principalState.message}/>}
       {state.status === 'ready' && (
-        <div className="access-list">
-          {settings.length ? settings.map(setting => {
-            const active = setting.status === 'Active'
-            const protectedPath = setting.isProtectedManagementPath
-            const unmanagedPath = !setting.isManagedProjection
-            const disabled = !active || protectedPath || unmanagedPath || Boolean(busyKey)
-            return (
-              <article className={'access-row' + (!active ? ' access-row-revoked' : '')} key={setting.settingId}>
-                <div className="access-principal">
-                  <span className="access-principal-icon">{setting.principalKind === 'User' ? '個' : 'G'}</span>
-                  <div><b>{shareSettingPrincipalLabel(setting)}</b></div>
-                </div>
-                <label className="access-profile-label">
-                  <span>アクセスレベル</span>
-                  <select aria-label={`${shareSettingPrincipalLabel(setting)}のアクセスレベル`} value={setting.accessLevel} disabled={disabled} onChange={event => void handleUpdate(setting, event.target.value as PartnerShareAccessLevel)}>
-                    <option value="Read">閲覧</option>
-                    <option value="Write">編集</option>
-                  </select>
-                </label>
-                <span className={'state ' + (active ? 'active' : 'paused')}><i />{active ? '有効' : '取消済み'}</span>
-                <span className="access-expiry">{protectedPath ? '初期設定' : unmanagedPath ? '外部で設定' : active ? '' : '取消済み'}</span>
-                <button className="secondary-button" type="button" disabled={disabled} onClick={() => void handleRevoke(setting)}>
-                  {protectedPath || unmanagedPath ? '変更不可' : active ? '取消' : '取消済み'}
-                </button>
-              </article>
-            )
-          }) : <p className="empty-state">共有先はありません。</p>}
-        </div>
+        settings.length ? (
+          <VStack gap={2} style={{minWidth: 0}}>
+            {settings.map(setting => {
+              const active = setting.status === 'Active'
+              const protectedPath = setting.isProtectedManagementPath
+              const unmanagedPath = !setting.isManagedProjection
+              const disabled = !active || protectedPath || unmanagedPath || Boolean(busyKey)
+              const principalLabel = shareSettingPrincipalLabel(setting)
+              const originLabel = protectedPath ? '初期設定' : unmanagedPath ? '外部で設定' : active ? '' : '取消済み'
+              return (
+                <Card key={setting.settingId} padding={3} variant={active ? 'default' : 'muted'} style={{minWidth: 0}}>
+                  <VStack gap={3} style={{minWidth: 0}}>
+                    <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap" style={{minWidth: 0}}>
+                      <HStack gap={2} vAlign="center" style={{minWidth: 0, flex: '1 1 180px'}}>
+                        <span className="access-principal-icon" aria-hidden="true">{setting.principalKind === 'User' ? '個' : 'G'}</span>
+                        <Text weight="semibold" style={{minWidth: 0, overflowWrap: 'anywhere'}}>{principalLabel}</Text>
+                      </HStack>
+                      <HStack gap={1.5} vAlign="center" wrap="wrap">
+                        <Badge variant={active ? 'success' : 'neutral'} label={active ? '有効' : '取消済み'}/>
+                        {originLabel && <Badge variant="neutral" label={originLabel}/>}
+                      </HStack>
+                    </HStack>
+                    <HStack hAlign="between" vAlign="end" gap={3} wrap="wrap">
+                      <div style={{minWidth: 140, flex: '1 1 160px'}}>
+                        <Selector
+                          label="アクセスレベル"
+                          aria-label={`${principalLabel}のアクセスレベル`}
+                          options={accessLevelOptions}
+                          value={setting.accessLevel}
+                          isDisabled={disabled}
+                          presentation="adaptive"
+                          size="sm"
+                          onChange={value => void handleUpdate(setting, value as PartnerShareAccessLevel)}
+                        />
+                      </div>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        type="button"
+                        isDisabled={disabled}
+                        label={protectedPath || unmanagedPath ? '変更不可' : active ? '取消' : '取消済み'}
+                        onClick={() => void handleRevoke(setting)}
+                      />
+                    </HStack>
+                  </VStack>
+                </Card>
+              )
+            })}
+          </VStack>
+        ) : (
+          <EmptyState
+            isCompact
+            icon={<ShieldCheck size={24} aria-hidden="true" strokeWidth={1.8}/>}
+            title="共有先はありません。"
+          />
+        )
       )}
-      <form className="access-add-form" onSubmit={event => void handleCreate(event)}>
-        <div>
-          <h4>共有先を追加</h4>
-        </div>
-        <PartnerPrincipalCombobox
-          state={principalState}
-          selectedPrincipal={selectedPrincipal}
-          query={principalQuery}
-          onQueryChange={handlePrincipalQueryChange}
-          onSelect={handlePrincipalSelect}
-          disabled={Boolean(busyKey)}
+      <Divider/>
+      <Card padding={4} style={{minWidth: 0}}>
+        <form onSubmit={event => void handleCreate(event)}>
+          <VStack gap={3} style={{minWidth: 0}}>
+            <Heading level={4}>共有先を追加</Heading>
+            <PartnerPrincipalCombobox
+              state={principalState}
+              selectedPrincipal={selectedPrincipal}
+              query={principalQuery}
+              onQueryChange={handlePrincipalQueryChange}
+              onSelect={handlePrincipalSelect}
+              disabled={Boolean(busyKey)}
+            />
+            <Selector
+              label="アクセスレベル"
+              aria-label="新しい共有設定のアクセスレベル"
+              options={accessLevelOptions}
+              value={accessLevel}
+              isDisabled={!canCreate}
+              presentation="adaptive"
+              onChange={value => setAccessLevel(value as PartnerShareAccessLevel)}
+            />
+            <HStack hAlign="end">
+              <Button
+                variant="primary"
+                type="submit"
+                isDisabled={!canCreate}
+                isLoading={busyKey === 'create'}
+                label={busyKey === 'create' ? '保存中…' : '共有設定を追加'}
+              />
+            </HStack>
+          </VStack>
+        </form>
+      </Card>
+      {messageState && (
+        <Banner
+          status={messageState.kind === 'error' ? 'error' : 'success'}
+          role={messageState.kind === 'error' ? 'alert' : 'status'}
+          title={messageState.text}
         />
-        <label>
-          アクセスレベル
-          <select aria-label="新しい共有設定のアクセスレベル" value={accessLevel} onChange={event => setAccessLevel(event.target.value as PartnerShareAccessLevel)} disabled={!canCreate}>
-            <option value="Read">閲覧</option>
-            <option value="Write">編集</option>
-          </select>
-        </label>
-        <button className="primary-button" type="submit" disabled={!canCreate}>{busyKey === 'create' ? '保存中…' : '共有設定を追加'}</button>
-      </form>
-      {message && <p className="settings-message" role="status">{message}</p>}
-    </section>
+      )}
+    </VStack>
   </>
 }

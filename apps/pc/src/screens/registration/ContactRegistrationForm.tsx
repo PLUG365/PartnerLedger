@@ -1,8 +1,23 @@
 import {useState, type FormEvent} from 'react'
+import {Banner} from '@astryxdesign/core/Banner'
+import {Button} from '@astryxdesign/core/Button'
+import {Card} from '@astryxdesign/core/Card'
+import {Grid} from '@astryxdesign/core/Grid'
+import {Heading} from '@astryxdesign/core/Heading'
+import {HStack} from '@astryxdesign/core/HStack'
+import {Selector} from '@astryxdesign/core/Selector'
+import {TextInput} from '@astryxdesign/core/TextInput'
+import {VStack} from '@astryxdesign/core/VStack'
 import {type ContactRegistrationParent} from '../../contactParentDirectory'
 import {ContactRegistrationApiError, createContactRegistrationIdempotencyKey, type ContactLedgerRegistrationApi, type ContactStatusCode} from '../../contactRegistrationApi'
 
 export type ContactRegistrationParentLoadState = 'idle' | 'loading' | 'ready' | 'error'
+
+const contactStatusOptions = [
+  {value: '100000000', label: '在籍'},
+  {value: '100000001', label: '休職'},
+  {value: '100000002', label: '退職'},
+]
 
 export function ContactRegistrationForm({api, parents, parentsState, initialPartnerId, onCancel, onSaved}: {api: ContactLedgerRegistrationApi; parents: ContactRegistrationParent[]; parentsState: ContactRegistrationParentLoadState; initialPartnerId?: string; onCancel: () => void; onSaved: (contactId: string) => void}) {
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle')
@@ -10,22 +25,27 @@ export function ContactRegistrationForm({api, parents, parentsState, initialPart
   const [result, setResult] = useState<{contactId: string; isReplay: boolean}>()
   // 取引先の画面の「担当者を追加」から開いたときは、その取引先を選んだ状態で始める。
   const [partnerId, setPartnerId] = useState(initialPartnerId ?? '')
+  const [name, setName] = useState('')
+  const [statusCode, setStatusCode] = useState('100000000')
+  const [departmentRole, setDepartmentRole] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
   const [idempotencyKey] = useState(() => createContactRegistrationIdempotencyKey())
+  const parentOptions = parents.map(parent => ({value: parent.id, label: parent.name}))
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (status === 'submitting' || status === 'success') return
-    const form = new FormData(event.currentTarget)
+    if (status === 'submitting' || status === 'success' || parentsState !== 'ready' || !parents.length) return
     setStatus('submitting')
     setError(undefined)
     try {
       const saved = await api.registerContact({
-        partnerId: String(form.get('partnerId') ?? ''),
-        name: String(form.get('name') ?? ''),
-        statusCode: Number(form.get('statusCode') ?? 100000000) as ContactStatusCode,
-        departmentRole: String(form.get('departmentRole') ?? ''),
-        email: String(form.get('email') ?? ''),
-        phone: String(form.get('phone') ?? ''),
+        partnerId,
+        name,
+        statusCode: Number(statusCode || 100000000) as ContactStatusCode,
+        departmentRole,
+        email,
+        phone,
         idempotencyKey,
       })
       setResult(saved)
@@ -49,22 +69,102 @@ export function ContactRegistrationForm({api, parents, parentsState, initialPart
         ? '選択できる取引先がありません。'
         : undefined
 
-  return <section className="registration-layout registration-form-layout">
-    <form className="panel registration-panel" onSubmit={submit}>
-      <div className="section-heading"><h2>担当者情報</h2></div>
-      <fieldset className="field-grid registration-fields" disabled={locked}>
-        <label>取引先<span className="required">必須</span><select name="partnerId" required value={partnerId} onChange={event => setPartnerId(event.target.value)} disabled={locked || parentsState !== 'ready'}><option value="">取引先を選択</option>{parents.map(parent => <option key={parent.id} value={parent.id}>{parent.name}</option>)}</select></label>
-        <label>氏名<span className="required">必須</span><input name="name" required placeholder="氏名"/></label>
-        <label>在籍状態<span className="required">必須</span><select name="statusCode" required defaultValue="100000000"><option value="100000000">在籍</option><option value="100000001">休職</option><option value="100000002">退職</option></select></label>
-        <label>部署・役職<input name="departmentRole" placeholder="部署・役職"/></label>
-        <label>メールアドレス<input name="email" type="email" placeholder="name@example.com"/></label>
-        <label>電話番号<input name="phone" type="tel" placeholder="03-0000-0000"/></label>
-      </fieldset>
-      {parentMessage && <p className="form-note" role="status">{parentMessage}</p>}
-      <div className="form-actions"><button type="button" className="secondary-button" onClick={onCancel}>キャンセル</button><button type="submit" className="primary-button" disabled={locked || parentsState !== 'ready' || !parents.length}>{busy ? '登録中…' : status === 'success' ? '登録済み' : '登録'}</button></div>
-      {status === 'error' && error && <p className="notice error-notice" role="alert">{error.message}</p>}
-      {status === 'success' && result && <p className="notice" role="status">担当者を登録しました。</p>}
-      {status === 'success' && result && <button type="button" className="secondary-button" onClick={() => onSaved(result.contactId)}>担当者リストで確認</button>}
-    </form>
+  return <section>
+    <Card padding={6} maxWidth={760}>
+      <form onSubmit={submit}>
+        <VStack gap={5}>
+          <Heading level={2}>担当者情報</Heading>
+          <VStack gap={4}>
+            <Selector
+              label="取引先"
+              htmlName="partnerId"
+              width="100%"
+              presentation="adaptive"
+              options={parentOptions}
+              value={partnerId || undefined}
+              onChange={setPartnerId}
+              placeholder="取引先を選択"
+              isRequired
+              isLoading={parentsState === 'loading'}
+              isDisabled={locked || parentsState !== 'ready'}
+            />
+            <Grid columns={{minWidth: 260, max: 2}} gap={4}>
+              <TextInput
+                label="氏名"
+                htmlName="name"
+                width="100%"
+                value={name}
+                onChange={setName}
+                placeholder="氏名"
+                isRequired
+                isDisabled={locked}
+              />
+              <Selector
+                label="在籍状態"
+                htmlName="statusCode"
+                width="100%"
+                presentation="adaptive"
+                options={contactStatusOptions}
+                value={statusCode}
+                onChange={setStatusCode}
+                isRequired
+                isDisabled={locked}
+              />
+              <TextInput
+                label="部署・役職"
+                htmlName="departmentRole"
+                width="100%"
+                value={departmentRole}
+                onChange={setDepartmentRole}
+                placeholder="部署・役職"
+                isDisabled={locked}
+              />
+              <TextInput
+                label="メールアドレス"
+                htmlName="email"
+                type="email"
+                width="100%"
+                value={email}
+                onChange={setEmail}
+                placeholder="name@example.com"
+                isDisabled={locked}
+              />
+              <TextInput
+                label="電話番号"
+                htmlName="phone"
+                type="tel"
+                width="100%"
+                value={phone}
+                onChange={setPhone}
+                placeholder="03-0000-0000"
+                isDisabled={locked}
+              />
+            </Grid>
+          </VStack>
+          {parentMessage && (
+            parentsState === 'error'
+              ? <Banner status="error" role="alert" title={parentMessage} />
+              : <Banner status="info" role="status" title={parentMessage} />
+          )}
+          <HStack gap={3} hAlign="end" wrap="wrap">
+            <Button type="button" variant="secondary" label="キャンセル" onClick={onCancel} />
+            <Button
+              type="submit"
+              variant="primary"
+              label={busy ? '登録中…' : status === 'success' ? '登録済み' : '登録'}
+              isLoading={busy}
+              isDisabled={!busy && (status === 'success' || parentsState !== 'ready' || !parents.length)}
+            />
+          </HStack>
+          {status === 'error' && error && <Banner status="error" role="alert" title={error.message} />}
+          {status === 'success' && result && <VStack gap={3}>
+            <Banner status="success" role="status" title="担当者を登録しました。" />
+            <HStack hAlign="start">
+              <Button type="button" variant="secondary" label="担当者リストで確認" onClick={() => onSaved(result.contactId)} />
+            </HStack>
+          </VStack>}
+        </VStack>
+      </form>
+    </Card>
   </section>
 }

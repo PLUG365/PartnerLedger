@@ -1,7 +1,16 @@
+import {Badge, type BadgeVariant} from '@astryxdesign/core/Badge'
+import {Banner} from '@astryxdesign/core/Banner'
+import {Button} from '@astryxdesign/core/Button'
+import {Card} from '@astryxdesign/core/Card'
+import {EmptyState} from '@astryxdesign/core/EmptyState'
+import {Heading} from '@astryxdesign/core/Heading'
+import {HStack} from '@astryxdesign/core/HStack'
+import {Text} from '@astryxdesign/core/Text'
+import {VStack} from '@astryxdesign/core/VStack'
 import {type ContractReadItem, type ContractReadLoadState} from '../../contractReadModel'
 import {type ContractTypeReadItem} from '../../contractTypeReadModel'
 import {type ContractApprovalPolicyLoadState} from '../../contractApprovalPolicy'
-import {Info} from '../shared/components'
+import {Info, Loading} from '../shared/components'
 import {formatDirectoryDate} from '../shared/helpers'
 
 export type ContractTypeReadLoadState =
@@ -10,21 +19,51 @@ export type ContractTypeReadLoadState =
   | {status: 'ready'; contractTypes: ContractTypeReadItem[]}
   | {status: 'error'; message: string}
 
-function contractReadStatusClass(status: string) {
-  return status === '締結済み' ? 'active' : status === '終了' ? 'ended' : 'unconfirmed'
+function contractStatusVariant(status: string): BadgeVariant {
+  return status === '締結済み' ? 'success' : status === '終了' ? 'neutral' : 'warning'
 }
 
 export function LiveContractReadSection({state, contractTypeState, approvalPolicyState, onRegister, onRequestUpdate, onDirectUpdate}: {state: ContractReadLoadState; contractTypeState?: ContractTypeReadLoadState; approvalPolicyState?: ContractApprovalPolicyLoadState; onRegister?: () => void; onRequestUpdate?: (contract: ContractReadItem) => void; onDirectUpdate?: (contract: ContractReadItem) => void}) {
   const contracts = state.status === 'ready' ? state.contracts : []
   const canRegister = Boolean(onRegister && contractTypeState?.status === 'ready' && contractTypeState.contractTypes.length)
   const policyLoading = approvalPolicyState?.status === 'loading' || approvalPolicyState?.status === 'idle'
-  return <section className="contract-detail live-contract-detail" aria-label="契約一覧">
-    <div className="contract-detail-heading"><div><h3>契約・期限</h3></div><div className="detail-operation-buttons">{canRegister && <button className="primary-button" type="button" onClick={onRegister}>契約を登録</button>}</div></div>
-    {contractTypeState?.status === 'error' && <p className="empty-state" role="alert">{contractTypeState.message}</p>}
-    {onRegister === undefined && contractTypeState?.status === 'ready' && !contractTypeState.contractTypes.length && <p className="form-note">契約種類が登録されていないため、契約を登録できません。システム管理者が「設定」から契約種類を追加してください。</p>}
-    {approvalPolicyState?.status === 'error' && <p className="empty-state" role="alert">{approvalPolicyState.message}</p>}
-    {(state.status === 'idle' || state.status === 'loading' || policyLoading) && <p className="empty-state" role="status">読み込み中…</p>}
-    {state.status === 'error' && <p className="empty-state" role="alert">{state.message}</p>}
-    {state.status === 'ready' && !policyLoading && <div className="contract-list">{contracts.length ? contracts.map(contract => <article className="contract-card" key={contract.id}><div className="contract-card-heading"><div><span className={'state ' + contractReadStatusClass(contract.status)}><i/>{contract.status}</span><h3>{contract.name}</h3><p>{contract.contractTypeName ?? ''}</p></div>{onRequestUpdate && contract.status === '締結済み' && <button className="secondary-button" type="button" onClick={() => onRequestUpdate(contract)}>更新・終了判断を申請</button>}{onDirectUpdate && contract.status === '締結済み' && <button className="secondary-button" type="button" onClick={() => onDirectUpdate(contract)}>更新・終了判断を登録</button>}</div><dl className="detail-grid"><Info label="契約終了日" value={formatDirectoryDate(contract.endDate)}/><Info label="解約通知期限" value={formatDirectoryDate(contract.noticeDate)}/><Info label="更新判断期限" value={formatDirectoryDate(contract.decisionDate)}/><Info label="自動更新" value={contract.autoRenew === undefined ? '—' : contract.autoRenew ? 'あり' : 'なし'}/><div className="contract-link-item"><dt>契約書リンク</dt><dd>{contract.link && /^https?:\/\//i.test(contract.link) ? <a href={contract.link} target="_blank" rel="noopener noreferrer">{contract.link}</a> : contract.link ?? '未登録'}</dd></div></dl></article>) : <p className="empty-state">この取引先の契約はまだありません。</p>}</div>}
-  </section>
+
+  return <VStack as="section" gap={4} aria-label="契約一覧">
+    <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
+      <Heading level={3}>契約・期限</Heading>
+      {canRegister && <Button label="契約を登録" variant="primary" onClick={onRegister}/>}
+    </HStack>
+    {contractTypeState?.status === 'error' && <Banner status="error" role="alert" title={contractTypeState.message}/>}
+    {onRegister === undefined && contractTypeState?.status === 'ready' && !contractTypeState.contractTypes.length && <Banner status="info" title="契約種類が登録されていないため、契約を登録できません。システム管理者が「設定」から契約種類を追加してください。"/>}
+    {approvalPolicyState?.status === 'error' && <Banner status="error" role="alert" title={approvalPolicyState.message}/>}
+    {(state.status === 'idle' || state.status === 'loading' || policyLoading) && <Loading/>}
+    {state.status === 'error' && <Banner status="error" role="alert" title={state.message}/>}
+    {state.status === 'ready' && !policyLoading && (contracts.length ? <VStack gap={3}>
+      {contracts.map(contract => <Card key={contract.id} padding={5}>
+        <VStack as="article" gap={4}>
+          <HStack hAlign="between" vAlign="start" gap={3} wrap="wrap">
+            <VStack gap={1} hAlign="start" style={{minWidth: 0}}>
+              <Badge label={contract.status} variant={contractStatusVariant(contract.status)}/>
+              <Heading level={4}>{contract.name}</Heading>
+              {contract.contractTypeName && <Text type="supporting">{contract.contractTypeName}</Text>}
+            </VStack>
+            {contract.status === '締結済み' && (onRequestUpdate || onDirectUpdate) && <HStack gap={2} wrap="wrap">
+              {onRequestUpdate && <Button label="更新・終了判断を申請" variant="secondary" size="sm" onClick={() => onRequestUpdate(contract)}/>}
+              {onDirectUpdate && <Button label="更新・終了判断を登録" variant="secondary" size="sm" onClick={() => onDirectUpdate(contract)}/>}
+            </HStack>}
+          </HStack>
+          <dl className="detail-grid">
+            <Info label="契約終了日" value={formatDirectoryDate(contract.endDate)}/>
+            <Info label="解約通知期限" value={formatDirectoryDate(contract.noticeDate)}/>
+            <Info label="更新判断期限" value={formatDirectoryDate(contract.decisionDate)}/>
+            <Info label="自動更新" value={contract.autoRenew === undefined ? '—' : contract.autoRenew ? 'あり' : 'なし'}/>
+            <div className="contract-link-item" style={{gridColumn: '1 / -1'}}>
+              <dt>契約書リンク</dt>
+              <dd>{contract.link && /^https?:\/\//i.test(contract.link) ? <a href={contract.link} target="_blank" rel="noopener noreferrer">{contract.link}</a> : contract.link ?? '未登録'}</dd>
+            </div>
+          </dl>
+        </VStack>
+      </Card>)}
+    </VStack> : <EmptyState title="この取引先の契約はまだありません。" headingLevel={4} isCompact/>)}
+  </VStack>
 }

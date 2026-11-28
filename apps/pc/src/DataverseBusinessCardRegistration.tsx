@@ -1,5 +1,15 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Image as ImageIcon, X } from 'lucide-react'
+import { Card } from '@astryxdesign/core/Card'
+import { VStack } from '@astryxdesign/core/VStack'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Heading } from '@astryxdesign/core/Heading'
+import { Text } from '@astryxdesign/core/Text'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { BUSINESS_CARD_IMAGE_MAX_BYTES, type BusinessCardCaptureApi, type BusinessCardCaptureResult } from './businessCardCapture'
 import { BUSINESS_CARD_BULK_MAX_FILES, type BusinessCardBulkCaptureApi, type BusinessCardBulkCaptureFile, type BusinessCardBulkCaptureItemResult } from './businessCardBulkCapture'
 import type { BusinessCardOcrJobCreateResult } from './businessCardOcrJobApi'
@@ -52,6 +62,7 @@ function failureHint(intake: BusinessCardIntakeResult) {
  * 名刺画像の受付。1枚なら1枚用、2枚以上なら一括用の受付を使い、受け付けた名刺ごとに読み取りを始める。
  */
 export function DataverseBusinessCardRegistration({api, bulkApi, onCreateOcrJob, onOpenQueue}: {api: BusinessCardCaptureApi; bulkApi: BusinessCardBulkCaptureApi; onCreateOcrJob?: BusinessCardOcrJobLauncher; onOpenQueue: () => void}) {
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<BusinessCardBulkCaptureFile[]>([])
   const [batchKey, setBatchKey] = useState(() => createKey('PL-PC-BATCH'))
   const [intake, setIntake] = useState<BusinessCardIntakeResult>()
@@ -104,14 +115,136 @@ export function DataverseBusinessCardRegistration({api, bulkApi, onCreateOcrJob,
   }
 
   return <section className="bulk-intake-layout card-intake-layout">
-    <form className="panel bulk-selection-panel" aria-label="名刺画像の受付" onSubmit={submit}>
-      <div className="image-intake-heading"><span className="image-intake-icon"><ImageIcon aria-hidden="true" strokeWidth={1.8}/></span><div><h2>名刺画像を選択</h2><p>1枚でも、まとめて{BUSINESS_CARD_BULK_MAX_FILES}枚までも受け付けます（1枚あたり{fileSize(BUSINESS_CARD_IMAGE_MAX_BYTES)}まで）。読み取った内容は、ホームの処理待ちから確認して登録します。</p></div></div>
-      <label className="primary-button image-file-picker bulk-file-picker" aria-disabled={submitting}><ImageIcon aria-hidden="true" strokeWidth={1.8}/><span>{files.length ? '画像を選び直す' : '画像を選択'}</span><input aria-label="名刺画像を選択" type="file" accept="image/*" multiple disabled={submitting} onChange={selectFiles}/></label>
-      <div className={'bulk-file-list ' + (!files.length ? 'empty' : '')}>{files.length ? <ol>{files.map(selected => <li key={selected.captureKey}><span><b>{selected.file.name}</b><small>{fileSize(selected.file.size)}</small></span><button type="button" aria-label={`${selected.file.name}を選択から外す`} disabled={submitting || accepted} onClick={() => removeFile(selected.captureKey)}><X className="nav-icon" aria-hidden="true" strokeWidth={1.8}/></button></li>)}</ol> : <p>PNG、JPEGなどの画像を選択してください。複数枚まとめて選べます。</p>}</div>
-      {tooMany && <p className="warning" role="alert">{BUSINESS_CARD_BULK_MAX_FILES}枚までにしてください（{files.length}枚選択中）。</p>}
-      <div className="bulk-selection-footer"><span>{files.length}枚を選択</span><button className="primary-button" type="submit" disabled={!canSubmit}>{submitting ? '受付中…' : accepted ? '受付済み' : files.length > 1 ? `${files.length}枚を受け付ける` : '受け付ける'}</button></div>
-      {intake && !intake.result.success && <div className="single-capture-result failure" role="alert"><b>{intake.result.message}</b><p>{failureHint(intake)}</p></div>}
-      {accepted && <div className={'single-capture-result ' + (rejected ? 'partial' : 'success')} role="status"><b>{rejected ? `${rows.length - rejected}枚を受け付けました。${rejected}枚は受け付けられませんでした。` : rows.length > 1 ? `${rows.length}枚を受け付けました。` : '受け付けました。'}</b><p>{rejected ? '受け付けられなかった画像は、選び直してもう一度受け付けてください。' : ''}読み取りが終わると、ホームの処理待ちに表示されます。</p><div className="bulk-result-list"><ol>{rows.map(row => <li key={row.captureKey}><span><b>{row.fileName}</b><small className={row.accepted ? '' : 'is-error'}>{row.accepted ? '受付済み' : row.detail}</small>{ocrLabel(row.captureKey) && <small>{ocrLabel(row.captureKey)}</small>}</span></li>)}</ol></div><button className="secondary-button" type="button" onClick={onOpenQueue}>処理待ちを確認</button></div>}
-    </form>
+    <Card padding={6} elevation="low">
+      <form aria-label="名刺画像の受付" onSubmit={submit}>
+        <VStack gap={4}>
+          <HStack gap={3} vAlign="center">
+            <span className="image-intake-icon" style={{flexShrink: 0}}><ImageIcon aria-hidden="true" strokeWidth={1.8}/></span>
+            <VStack gap={1} style={{minWidth: 0}}>
+              <Heading level={2}>名刺画像を選択</Heading>
+              <Text type="supporting" color="secondary" as="p">
+                1枚でも、まとめて{BUSINESS_CARD_BULK_MAX_FILES}枚までも受け付けます（1枚あたり{fileSize(BUSINESS_CARD_IMAGE_MAX_BYTES)}まで）。読み取った内容は、ホームの処理待ちから確認して登録します。
+              </Text>
+            </VStack>
+          </HStack>
+
+          <HStack hAlign="start">
+            <Button
+              variant="primary"
+              type="button"
+              label={files.length ? '画像を選び直す' : '画像を選択'}
+              icon={<ImageIcon size={16} aria-hidden="true" strokeWidth={1.8}/>}
+              isDisabled={submitting}
+              onClick={() => fileInputRef.current?.click()}
+            />
+            <input
+              ref={fileInputRef}
+              className="sr-only"
+              tabIndex={-1}
+              aria-label="名刺画像を選択"
+              type="file"
+              accept="image/*"
+              multiple
+              disabled={submitting}
+              onChange={selectFiles}
+            />
+          </HStack>
+
+          <Card variant="muted" padding={4}>
+            {files.length ? (
+              <VStack as="ol" gap={2} style={{margin: 0, padding: 0, listStyle: 'none'}}>
+                {files.map(selected => (
+                  <HStack
+                    key={selected.captureKey}
+                    as="li"
+                    gap={3}
+                    vAlign="center"
+                    hAlign="between"
+                    paddingBlock={1.5}
+                    style={{borderBottom: '1px solid var(--color-border)', minWidth: 0}}
+                  >
+                    <HStack gap={2} vAlign="center" wrap="wrap" style={{minWidth: 0, overflowWrap: 'anywhere'}}>
+                      <Text weight="semibold">{selected.file.name}</Text>
+                      <Text type="supporting" color="secondary">{fileSize(selected.file.size)}</Text>
+                    </HStack>
+                    <IconButton
+                      variant="ghost"
+                      size="sm"
+                      label={`${selected.file.name}を選択から外す`}
+                      icon={<X size={16} aria-hidden="true" strokeWidth={1.8}/>}
+                      isDisabled={submitting || accepted}
+                      onClick={() => removeFile(selected.captureKey)}
+                    />
+                  </HStack>
+                ))}
+              </VStack>
+            ) : (
+              <EmptyState
+                title="PNG、JPEGなどの画像を選択してください。"
+                description="複数枚まとめて選べます。"
+                icon={<ImageIcon size={24} aria-hidden="true" strokeWidth={1.8}/>}
+                isCompact
+              />
+            )}
+          </Card>
+
+          {tooMany && (
+            <Banner
+              status="error"
+              role="alert"
+              title={`${BUSINESS_CARD_BULK_MAX_FILES}枚までにしてください（${files.length}枚選択中）。`}
+            />
+          )}
+
+          <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
+            <Badge variant={tooMany ? 'error' : files.length ? 'info' : 'neutral'} label={`${files.length}枚を選択`}/>
+            <Button
+              variant="primary"
+              type="submit"
+              label={submitting ? '受付中…' : accepted ? '受付済み' : files.length > 1 ? `${files.length}枚を受け付ける` : '受け付ける'}
+              isDisabled={!canSubmit && !submitting}
+              isLoading={submitting}
+            />
+          </HStack>
+
+          {intake && !intake.result.success && (
+            <Banner
+              status="error"
+              role="alert"
+              title={intake.result.message}
+              description={failureHint(intake)}
+            />
+          )}
+
+          {accepted && (
+            <VStack gap={3}>
+              <Banner
+                status={rejected ? 'warning' : 'success'}
+                role="status"
+                title={rejected ? `${rows.length - rejected}枚を受け付けました。${rejected}枚は受け付けられませんでした。` : rows.length > 1 ? `${rows.length}枚を受け付けました。` : '受け付けました。'}
+                description={`${rejected ? '受け付けられなかった画像は、選び直してもう一度受け付けてください。' : ''}読み取りが終わると、ホームの処理待ちに表示されます。`}
+              />
+              <Card variant="muted" padding={4}>
+                <VStack as="ol" gap={2} style={{margin: 0, padding: 0, listStyle: 'none'}}>
+                  {rows.map(row => {
+                    const ocrText = ocrLabel(row.captureKey)
+                    return (
+                      <HStack key={row.captureKey} as="li" gap={2} vAlign="center" wrap="wrap" style={{minWidth: 0, overflowWrap: 'anywhere'}}>
+                        <Text weight="semibold">{row.fileName}</Text>
+                        <Badge variant={row.accepted ? 'success' : 'error'} label={row.accepted ? '受付済み' : row.detail}/>
+                        {ocrText && <Text type="supporting" color="secondary">{ocrText}</Text>}
+                      </HStack>
+                    )
+                  })}
+                </VStack>
+              </Card>
+              <HStack hAlign="start">
+                <Button variant="secondary" label="処理待ちを確認" onClick={onOpenQueue}/>
+              </HStack>
+            </VStack>
+          )}
+        </VStack>
+      </form>
+    </Card>
   </section>
 }

@@ -1,10 +1,33 @@
 import {useState, type FormEvent} from 'react'
+import {Banner} from '@astryxdesign/core/Banner'
+import {Button} from '@astryxdesign/core/Button'
+import {type ISODateString} from '@astryxdesign/core/Calendar'
+import {CheckboxInput} from '@astryxdesign/core/CheckboxInput'
+import {DateInput} from '@astryxdesign/core/DateInput'
+import {Divider} from '@astryxdesign/core/Divider'
+import {Heading} from '@astryxdesign/core/Heading'
+import {HStack} from '@astryxdesign/core/HStack'
+import {Selector} from '@astryxdesign/core/Selector'
+import {Text} from '@astryxdesign/core/Text'
+import {TextInput} from '@astryxdesign/core/TextInput'
+import {VStack} from '@astryxdesign/core/VStack'
 import {type PartnerDirectoryItem} from '../../partnerDirectory'
 import {type ContractTypeReadItem} from '../../contractTypeReadModel'
 import {ContractRegistrationApiError, createContractRegistrationIdempotencyKey, type ContractLedgerRegistrationApi} from '../../contractRegistrationApi'
 import {dataverseStandardContractRegistrationApi} from '../../standardContractRegistrationApi'
 
+function toIsoDate(value: string): ISODateString | undefined {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? (value as ISODateString) : undefined
+}
+
 export function LiveContractRegistrationForm({partner, contractTypes, api = dataverseStandardContractRegistrationApi, onSaved, onCancel}: {partner: PartnerDirectoryItem; contractTypes: ContractTypeReadItem[]; api?: ContractLedgerRegistrationApi; onSaved: (result: {contractId: string; isReplay: boolean}) => void; onCancel: () => void}) {
+  const [contractName, setContractName] = useState('')
+  const [contractTypeId, setContractTypeId] = useState('')
+  const [endDate, setEndDate] = useState('')
+  const [noticeDate, setNoticeDate] = useState('')
+  const [decisionDate, setDecisionDate] = useState('')
+  const [autoRenew, setAutoRenew] = useState(false)
+  const [link, setLink] = useState('')
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [idempotencyKey] = useState(createContractRegistrationIdempotencyKey)
@@ -12,19 +35,18 @@ export function LiveContractRegistrationForm({partner, contractTypes, api = data
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (saving) return
-    const data = new FormData(event.currentTarget)
     setSaving(true)
     setMessage('')
     try {
       const result = await api.registerContract({
         partnerId: partner.id,
-        contractTypeId: String(data.get('contractTypeId') ?? ''),
-        name: String(data.get('contractName') ?? ''),
-        endDate: String(data.get('endDate') ?? ''),
-        noticeDate: String(data.get('noticeDate') ?? ''),
-        decisionDate: String(data.get('decisionDate') ?? ''),
-        autoRenew: data.get('autoRenew') === 'on',
-        link: String(data.get('link') ?? ''),
+        contractTypeId,
+        name: contractName,
+        endDate,
+        noticeDate,
+        decisionDate,
+        autoRenew,
+        link,
         idempotencyKey,
       })
       onSaved(result)
@@ -35,5 +57,31 @@ export function LiveContractRegistrationForm({partner, contractTypes, api = data
     }
   }
 
-  return <section className="drawer-edit-panel contract-action-panel" aria-label="契約を登録"><div className="drawer-edit-heading"><div><h3>契約を登録</h3><p className="drawer-context">対象：{partner.name}</p></div><button className="secondary-button" type="button" onClick={onCancel} disabled={saving}>契約一覧へ戻る</button></div><form onSubmit={event => void save(event)}><fieldset className="field-grid registration-fields" disabled={saving}><label>契約名<span className="required">必須</span><input name="contractName" required maxLength={200} placeholder="例：基本取引契約（2026年度）"/></label><label>契約種類<span className="required">必須</span><select name="contractTypeId" required defaultValue=""><option value="">契約種類を選択</option>{contractTypes.map(contractType => <option key={contractType.id} value={contractType.id}>{contractType.name}</option>)}</select></label><label>契約終了日<input name="endDate" type="date"/></label><label>解約通知期限<input name="noticeDate" type="date"/></label><label>更新判断期限<input name="decisionDate" type="date"/></label><label className="checkbox-field"><input name="autoRenew" type="checkbox"/> 自動更新あり</label><label>契約書リンク<input name="link" type="url" maxLength={200} placeholder="契約書・関連ファイルのリンク"/></label></fieldset>{message && <p className="settings-message" role="alert">{message}</p>}<div className="form-actions"><button type="button" className="secondary-button" onClick={onCancel} disabled={saving}>キャンセル</button><button type="submit" className="primary-button" disabled={saving}>{saving ? '保存中…' : '保存'}</button></div></form></section>
+  return <VStack as="section" gap={5} aria-label="契約を登録">
+    <HStack hAlign="between" vAlign="start" gap={3} wrap="wrap">
+      <VStack gap={1} style={{minWidth: 0}}>
+        <Heading level={3}>契約を登録</Heading>
+        <Text type="supporting" as="p">対象：{partner.name}</Text>
+      </VStack>
+      <Button label="契約一覧へ戻る" variant="secondary" size="sm" onClick={onCancel} isDisabled={saving}/>
+    </HStack>
+    <Divider/>
+    <form onSubmit={event => void save(event)}>
+      <VStack gap={4}>
+        <TextInput label="契約名" value={contractName} onChange={setContractName} isRequired isDisabled={saving} placeholder="例：基本取引契約（2026年度）" width="100%"/>
+        <Selector label="契約種類" options={contractTypes.map(contractType => ({value: contractType.id, label: contractType.name}))} value={contractTypeId || undefined} onChange={setContractTypeId} presentation="adaptive" placeholder="契約種類を選択" emptyText="契約種類がありません" isRequired isDisabled={saving} width="100%"/>
+        <DateInput label="契約終了日" value={toIsoDate(endDate)} onChange={value => setEndDate(value ?? '')} format="system_date" placeholder="YYYY-MM-DD" hasClear isDisabled={saving} width="100%"/>
+        <DateInput label="解約通知期限" value={toIsoDate(noticeDate)} onChange={value => setNoticeDate(value ?? '')} format="system_date" placeholder="YYYY-MM-DD" hasClear isDisabled={saving} width="100%"/>
+        <DateInput label="更新判断期限" value={toIsoDate(decisionDate)} onChange={value => setDecisionDate(value ?? '')} format="system_date" placeholder="YYYY-MM-DD" hasClear isDisabled={saving} width="100%"/>
+        <CheckboxInput label="自動更新あり" value={autoRenew} onChange={setAutoRenew} isDisabled={saving}/>
+        <TextInput label="契約書リンク" type="url" value={link} onChange={setLink} isDisabled={saving} placeholder="契約書・関連ファイルのリンク" width="100%"/>
+        {message && <Banner status="error" role="alert" title={message}/>}
+        <Divider/>
+        <HStack hAlign="end" gap={2} wrap="wrap">
+          <Button label="キャンセル" variant="secondary" onClick={onCancel} isDisabled={saving}/>
+          <Button label={saving ? '保存中…' : '保存'} type="submit" variant="primary" isDisabled={saving} isLoading={saving}/>
+        </HStack>
+      </VStack>
+    </form>
+  </VStack>
 }

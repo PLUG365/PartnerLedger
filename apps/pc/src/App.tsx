@@ -41,7 +41,9 @@ import {dataverseBulletinBoardApi} from './dataverseBulletinBoardApi'
 import {HeaderSearch, ThemeSwitcher, UserMenu, type HeaderUser} from './HeaderTools'
 import {searchDirectory} from './headerSearch'
 import {applyThemePreference, readThemePreference, saveThemePreference, type ThemePreference} from './theme'
-import {X} from 'lucide-react'
+import {Breadcrumbs, BreadcrumbItem} from '@astryxdesign/core/Breadcrumbs'
+import {Banner} from '@astryxdesign/core/Banner'
+import {AstryxRoot} from './ui/AstryxRoot'
 import {type NavIconName, NavIcon} from './screens/shared/NavIcon'
 import {type ContactRegistrationParentLoadState, ContactRegistrationForm} from './screens/registration/ContactRegistrationForm'
 import {LivePartnerDirectory} from './screens/partners/LivePartnerDirectory'
@@ -287,7 +289,7 @@ export default function App() {
   const navButton = (target: DesktopView, label: string, icon: NavIconName, activeViews: DesktopView[] = [target]) =>
     <button title={label} aria-label={label} aria-current={activeViews.includes(view) ? 'page' : undefined} className={activeViews.includes(view) ? 'nav-active' : ''} onClick={() => navigate(target)}><NavIcon name={icon} /><span className="nav-label">{label}</span></button>
 
-  return <div className="app-shell">
+  return <AstryxRoot mode={theme}><div className="app-shell">
     <header className="prototype-toolbar">
       <a className="brand" href="#main" aria-label="PartnerLedger メインへ"><span className="brand-mark">pl<span>.</span></span><span>PartnerLedger</span></a>
       <div className="header-tools">
@@ -310,9 +312,15 @@ export default function App() {
         </nav>
       </aside>
       <main id="main" className="desktop-content">
-        <div className="breadcrumb">PartnerLedger <span>/</span> {breadcrumbItems[0]} {breadcrumbItems[1] && <><span>/</span> {breadcrumbItems[1]}</>}</div>
-        {notice && <div className="notice" role="status">{notice}<button aria-label="通知を閉じる" onClick={() => setNotice('')}><X className="nav-icon" aria-hidden="true" strokeWidth={1.8}/></button></div>}
-        {view === 'ledger' && linkedPartnerMissing && <div className="notice" role="status">リンクの取引先が見つかりませんでした。閲覧できる権限がないか、取引が終了してアーカイブに移った可能性があります。<button aria-label="通知を閉じる" onClick={() => setPartnerLink(undefined)}><X className="nav-icon" aria-hidden="true" strokeWidth={1.8}/></button></div>}
+        <div className="breadcrumb">
+          <Breadcrumbs variant="supporting" label="現在地">
+            <BreadcrumbItem>PartnerLedger</BreadcrumbItem>
+            <BreadcrumbItem isCurrent={!breadcrumbItems[1]}>{breadcrumbItems[0]}</BreadcrumbItem>
+            {breadcrumbItems[1] && <BreadcrumbItem isCurrent>{breadcrumbItems[1]}</BreadcrumbItem>}
+          </Breadcrumbs>
+        </div>
+        {notice && <div className="app-notice"><Banner status="info" role="status" title={notice} isDismissable dismissLabel="通知を閉じる" onDismiss={() => setNotice('')}/></div>}
+        {view === 'ledger' && linkedPartnerMissing && <div className="app-notice"><Banner status="warning" role="status" title="リンクの取引先が見つかりませんでした" description="閲覧できる権限がないか、取引が終了してアーカイブに移った可能性があります。" isDismissable dismissLabel="通知を閉じる" onDismiss={() => setPartnerLink(undefined)}/></div>}
         {view === 'home' && <HomeView queueState={businessCardQueueState} reviewCaptureId={businessCardReviewCaptureId} registrationOwners={registrationOwners} registrationOwnerState={registrationOwnerState} formalRegistrationApi={dataverseBusinessCardFormalRegistrationApi} currentUserId={approvalActor?.systemUserId} dismissApi={dataverseBusinessCardDismissApi} onRefreshQueue={reloadBusinessCardQueue} onOpenReview={openBusinessCardReview} onRegisterCard={() => navigate('card-register')} onRegistered={openBusinessCardQueue} onCloseReview={() => setBusinessCardReviewCaptureId(undefined)} onLedger={() => navigate('ledger')} onRegister={() => navigate('new')} onContacts={() => navigate('contacts')}/>}
         {view === 'approvals' && <ApprovalCenterView state={approvalReadState} writeApi={dataverseStandardApprovalWriteApi} actor={approvalActor} focusRequestId={approvalFocusRequestId} users={registrationOwners} onRefresh={reloadApprovals}/>}
         {view === 'ledger' && <>
@@ -331,5 +339,5 @@ export default function App() {
         {view === 'settings' && <LiveSettingsView approvalPolicyReadApi={dataverseContractApprovalPolicyReadApi} approvalSettingsWriteApi={dataverseApprovalSettingsWriteApi} canEditApprovalPolicy={approvalActor?.isAdministrator ?? false} contractTypeManagementApi={dataverseContractTypeManagementApi}/>}
       </main>
     </div>
-  </div>
+  </div></AstryxRoot>
 }

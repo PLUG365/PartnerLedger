@@ -1,5 +1,7 @@
 import { useId, useState, type FocusEvent, type KeyboardEvent } from 'react'
 import { Building2, Monitor, Moon, Search, Sun, User, X } from 'lucide-react'
+import { Card } from '@astryxdesign/core/Card'
+import { Text } from '@astryxdesign/core/Text'
 import { nameInitial } from './displayText'
 import type { HeaderSearchResult } from './headerSearch'
 import type { ThemePreference } from './theme'
@@ -61,9 +63,12 @@ export function UserMenu({user}: {user?: HeaderUser}) {
   const closeWhenFocusLeaves = (event: FocusEvent<HTMLDivElement>) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false) }
   return <div className="user-menu" onBlur={closeWhenFocusLeaves} onKeyDown={event => { if (event.key === 'Escape') setOpen(false) }}>
     <button className="user-avatar" type="button" aria-haspopup="true" aria-expanded={open} aria-label={name ? `${name}（サインイン中）` : 'サインイン中の利用者'} title={name || undefined} onClick={() => setOpen(current => !current)}>{name ? nameInitial(name) : <User aria-hidden="true" strokeWidth={1.8}/>}</button>
-    {open && <div className="user-menu-panel" role="dialog" aria-label="サインイン中の利用者">
+    {open && <Card padding={4} className="user-menu-panel" role="dialog" aria-label="サインイン中の利用者">
       <span className="user-avatar user-avatar-large" aria-hidden="true">{name ? nameInitial(name) : <User strokeWidth={1.8}/>}</span>
-      <div><b>{user?.fullName || '名前を取得できません'}</b>{user?.userPrincipalName && <small>{user.userPrincipalName}</small>}</div>
-    </div>}
+      <div className="user-menu-info">
+        <Text weight="semibold">{user?.fullName || '名前を取得できません'}</Text>
+        {user?.userPrincipalName && <Text type="supporting" color="secondary">{user.userPrincipalName}</Text>}
+      </div>
+    </Card>}
   </div>
 }
