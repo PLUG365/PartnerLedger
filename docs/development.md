@@ -71,6 +71,9 @@ dotnet test
 - **開発環境につなぐ**：`apps/pc` で `power.config.json` を作ります（環境固有なので Git 管理外）。手順は apps/pc の README の「開発環境のデータソースをつなぐ」にあります。生成コードはリポジトリに入っているので、表を変えないかぎり作り直す必要はありません。
 - **表に列を足したとき**：`pa app add data-source`（apps/pc の README）で生成コードを作り直し、その差分もコミットします。生成コードは手で編集しないでください。
 - **ローカルで動かす**：`npm run dev` で Local Play の URL が出ます。
+- **環境につながずに見た目を確かめる**：`apps/pc` で `npm run preview:ui` を実行し、`http://127.0.0.1:5174/` を開きます。Power Apps SDK の境目（`getClient`・`getContext`）だけを見本データ（`src/preview/fixtures.ts`、すべて架空）に差し替えるので、アプリ全体が Dataverse につながずに動きます。書き込みはメモリ上で成功したことにするだけです。見本が無い表は空の一覧になり、ブラウザのコンソールに `[preview data]` で出ます。
+  - **撮影**：Playwright MCP の `browser_run_code_unsafe` に `apps/pc/scripts/preview-shots.js` を渡すと、メニューの各画面をスマホ（390px・タッチ操作あり）の明暗と PC（1366px）で撮り、ページの横のはみ出しとエラーを報告します。画像は Playwright の作業フォルダの `pl-preview/` に出ます（リポジトリに入れない）。
+  - **確かめられないこと**：iOS Safari に特有の挙動（入力欄の自動ズーム、セーフエリア、フォントの描画）と、Power Apps の iframe・CSP の中での動き。これは環境へ反映して実機で確かめます。
 - **環境へ反映する**：`npm run build` のあと `npx pa app push --solution-id <開発環境のPartnerLedgerソリューションのID>`。ソリューションの ID は `pac solution list` で分かります。
 
 ## 5. プラグインを直す
