@@ -1,25 +1,118 @@
 // 見た目の確認用（開発専用）：@microsoft/power-apps/data の getClient の代わり。
 // 読み取りは fixtures の表を返し、書き込みはメモリ上で成功したことにする（Dataverse には送らない）。
 // 見本が無い表は空の一覧を返す。呼ばれた操作は console に出すので、足りない見本を見つけられる。
-import { tables } from './fixtures'
+//
+// 実機の Dataverse は filter で行を絞って返す。アプリ側のパーサーは「絞られている前提」で
+// 矛盾する行（非Activeなど）を拒否するので、見本でも簡易な OData filter（eq / ne / and / or / contains）を評価する。
+import { directContractUpdateSettings, tables } from './fixtures'
 
 type Result<T> = { success: boolean; data: T; error?: unknown }
+type Row = Record<string, unknown>
+type Options = { filter?: string; top?: number } | undefined
 const ok = <T>(data: T): Result<T> => ({ success: true, data })
 const log = (...args: unknown[]) => console.info('[preview data]', ...args)
 const newId = () => crypto.randomUUID()
 
+// ---- 簡易 OData filter ----
+const tokenPattern = /\s*('(?:[^']|'')*'|\(|\)|,|[^\s(),']+)/gy
+
+function tokenize(source: string): string[] {
+  const tokens: string[] = []
+  tokenPattern.lastIndex = 0
+  let match: RegExpExecArray | null
+  while (tokenPattern.lastIndex < source.length && (match = tokenPattern.exec(source))) tokens.push(match[1])
+  return tokens
+}
+
+function literalValue(token: string): unknown {
+  if (token.startsWith("'")) return token.slice(1, -1).replace(/''/g, "'")
+  if (token === 'true') return true
+  if (token === 'false') return false
+  if (token === 'null') return null
+  if (/^-?\d+(\.\d+)?$/.test(token)) return Number(token)
+  return token // GUID など
+}
+
+function sameValue(actual: unknown, expected: unknown): boolean {
+  if (expected === null) return actual === null || actual === undefined
+  if (actual === null || actual === undefined) return false
+  if (typeof expected === 'boolean' || typeof actual === 'boolean') return actual === expected
+  if (typeof expected === 'number' || typeof actual === 'number') return Number(actual) === Number(expected)
+  return String(actual).toLowerCase() === String(expected).toLowerCase()
+}
+
+/** contains() の [x] エスケープ（Dataverse の LIKE ワイルドカード対策）を外す。 */
+const unescapeLike = (text: string) => text.replace(/\[([[%_])\]/g, '$1')
+
+function compileFilter(filter: string): (row: Row) => boolean {
+  // 利用者のロール確認（管理者かどうか）は、見本では行の __isadmin で判定する。
+  const tokens = tokenize(filter.replace(/systemuserroles_association\/any\([^)]*\)/g, '__isadmin eq true'))
+  let position = 0
+  const peek = () => tokens[position]
+  const next = () => tokens[position++]
+  const expect = (token: string) => { if (next() !== token) throw new Error(`filter: '${token}' が必要です`) }
+
+  const parseOr = (): ((row: Row) => boolean) => {
+    let left = parseAnd()
+    while (peek() === 'or') { next(); const l = left; const r = parseAnd(); left = row => l(row) || r(row) }
+    return left
+  }
+  const parseAnd = (): ((row: Row) => boolean) => {
+    let left = parsePrimary()
+    while (peek() === 'and') { next(); const l = left; const r = parsePrimary(); left = row => l(row) && r(row) }
+    return left
+  }
+  const parsePrimary = (): ((row: Row) => boolean) => {
+    if (peek() === '(') { next(); const inner = parseOr(); expect(')'); return inner }
+    if (peek() === 'contains') {
+      next(); expect('(')
+      const field = next(); expect(',')
+      const needle = String(literalValue(next())); expect(')')
+      const text = unescapeLike(needle).toLowerCase()
+      return row => String(row[field] ?? '').toLowerCase().includes(text)
+    }
+    const field = next()
+    const operator = next()
+    const expected = literalValue(next())
+    if (operator === 'eq') return row => sameValue(row[field], expected)
+    if (operator === 'ne') return row => !sameValue(row[field], expected)
+    throw new Error(`filter: 演算子 '${operator}' は未対応です`)
+  }
+  const predicate = parseOr()
+  if (position < tokens.length) throw new Error(`filter: 解釈できない部分があります（${tokens.slice(position).join(' ')}）`)
+  return predicate
+}
+
+function select(table: string, options: Options): Row[] {
+  let rows = tables[table] ?? []
+  if (table === 'pl_settingses' && new URLSearchParams(window.location.search).has('contractUpdateDirect')) rows = directContractUpdateSettings
+  if (options?.filter) {
+    try {
+      rows = rows.filter(compileFilter(options.filter))
+    } catch (error) {
+      log('filter を評価できないので絞り込まずに返す', table, options.filter, String(error))
+    }
+  }
+  if (typeof options?.top === 'number') rows = rows.slice(0, options.top)
+  return structuredClone(rows)
+}
+
+const primaryKey = (table: string) => `${table.replace(/s$/, '')}id`
+
 const client = {
-  async retrieveMultipleRecordsAsync(table: string): Promise<Result<unknown[]>> {
-    log('list', table, tables[table] ? `${tables[table].length}件` : '見本なし（空）')
-    return ok(structuredClone(tables[table] ?? []))
+  async retrieveMultipleRecordsAsync(table: string, options?: Options): Promise<Result<unknown[]>> {
+    const rows = select(table, options)
+    log('list', table, tables[table] ? `${rows.length}件` : '見本なし（空）')
+    return ok(rows)
   },
   async retrieveRecordAsync(table: string, recordId: string): Promise<Result<unknown>> {
-    const row = (tables[table] ?? []).find(r => Object.values(r).includes(recordId))
-    log('get', table, recordId, row ? 'あり' : 'なし')
+    const key = primaryKey(table)
+    const row = (tables[table] ?? []).find(r => String(r[key] ?? '').toLowerCase() === recordId.toLowerCase())
+    log('get', table, recordId, row ? 'あり' : tables[table] ? 'なし' : '見本なし')
     return row ? ok(structuredClone(row)) : { success: false, data: undefined, error: new Error('preview: not found') }
   },
   async createRecordAsync(table: string, record: Record<string, unknown>): Promise<Result<unknown>> {
-    const row = { ...record, [`${table.replace(/s$/, '')}id`]: newId() }
+    const row = { ...record, [primaryKey(table)]: newId() }
     ;(tables[table] ??= []).push(row)
     log('create', table, record)
     return ok(row)

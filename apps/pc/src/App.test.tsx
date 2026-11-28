@@ -5,6 +5,7 @@ import { ApprovalCenterView } from './ApprovalCenter'
 import { partnerLinkFromQuery } from './appLinks'
 import { approvalRequestTypeLabels, changeAttributeLabel, formatChangeValue, parseChangeSet, saveResubmissionDraft, sortApprovalItems, statusGroup } from './approvalPresentation'
 import { LivePartnerEditForm } from './LivePartnerEditForm'
+import { selectableMainOwners } from './partnerDirectUpdate'
 import { DataverseBusinessCardRegistration } from './DataverseBusinessCardRegistration'
 import { LiveContractApprovalDraftForm } from './LiveContractApprovalDraftForm'
 import type { ApprovalInboxItem } from './approvalReadModel'
@@ -124,7 +125,7 @@ describe('PCの画面（静的描画）', () => {
 
   it('取引先の詳細に担当者タブがあり、この取引先に担当者を追加できる（2026-09-29、ユーザー要望）', () => {
     const html = renderToStaticMarkup(<LivePartnerDetail partner={partner} initialTab="担当者" onAddContact={() => {}} onClose={() => {}} />)
-    expect(html).toContain('>担当者</button>')
+    expect(html).toMatch(/data-tab-value="担当者"[\s\S]*?>担当者</)
     expect(html).toContain('担当者を追加')
     expectPlainLanguage(html)
   })
@@ -132,7 +133,8 @@ describe('PCの画面（静的描画）', () => {
   it('取引先の画面から開いた担当者の登録は、その取引先を選んだ状態で始まる', () => {
     const parents = [{id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: '別の会社'}, {id: partner.id, name: partner.name}]
     const html = renderToStaticMarkup(<ContactRegistrationForm api={{registerContact: async () => ({contactId: 'x', isReplay: false})}} parents={parents} parentsState="ready" initialPartnerId={partner.id} onCancel={() => {}} onSaved={() => {}} />)
-    expect(html).toMatch(new RegExp(`<option value="${partner.id}" selected="">`))
+    expect(html).toContain(`<input type="hidden" name="partnerId" value="${partner.id}"/>`)
+    expect(html).toContain(partner.name)
   })
 
   it('掲示板は入力欄を一覧より上に置く（新しい順の一覧の先頭に投稿が入る。2026-09-28、ユーザー要望）', () => {
@@ -154,8 +156,8 @@ describe('PCの画面（静的描画）', () => {
 
   it('通知メールのリンクから開いた取引先は、指定のタブ（契約・期限）で開く', () => {
     const html = renderToStaticMarkup(<LivePartnerDetail partner={partner} initialTab="契約・期限" onClose={() => {}} />)
-    expect(html).toMatch(/<button aria-pressed="true">契約・期限<\/button>/)
-    expect(html).toMatch(/<button aria-pressed="false">基本情報<\/button>/)
+    expect(html).toMatch(/data-tab-value="契約・期限"[^>]*aria-current="true"/)
+    expect(html).toMatch(/data-tab-value="基本情報"(?![^>]*aria-current="true")/)
     expect(partnerLinkFromQuery({partnerId: partner.id, partnerTab: 'contracts'})).toEqual({id: partner.id, tab: '契約・期限'})
     expect(partnerLinkFromQuery({partnerId: partner.id})).toEqual({id: partner.id, tab: '基本情報'})
     expect(partnerLinkFromQuery({partnerId: 'not-a-guid', partnerTab: 'contracts'})).toBeUndefined()
@@ -194,7 +196,7 @@ describe('PCの画面（静的描画）', () => {
     expect(html).toContain('>3</span>')
     expect((html.match(/確認する/g) ?? []).length).toBe(1)
     // 横スクロールしなくても押せるよう、確認するボタンは行の先頭に置く。
-    expect(html).toMatch(/<tr><td class="queue-action-cell"><button class="secondary-button" type="button">確認する<\/button><\/td><td>Diego<\/td>/)
+    expect(html).toMatch(/<tr><td class="queue-action-cell"><button[^>]*type="button"[^>]*>[\s\S]*?>確認する<[\s\S]*?<\/button><\/td><td>Diego<\/td>/)
 
     const withReview = renderToStaticMarkup(<LiveBusinessCardQueue state={{status: 'ready', items}} reviewCaptureId={items[1].id} onRefresh={() => {}} onOpenReview={() => {}} onCloseReview={() => {}} />)
     expect(withReview).toContain('role="dialog" aria-modal="true" aria-label="名刺の内容を確認"')
@@ -252,7 +254,9 @@ describe('PCの画面（静的描画）', () => {
   it('アーカイブは終了した取引先と退職した担当者を表示し、失敗時は再読み込みできる', () => {
     const html = renderToStaticMarkup(<LiveArchiveView state={{status: 'ready', partners: [{id: '11111111-1111-4111-8111-111111111111', name: '終了会社', tradingStatus: '終了', state: 'Active'}], contacts: [{id: '22222222-2222-4222-8222-222222222222', name: '退職担当者', partnerId: partner.id, partnerName: '終了会社', status: '退職', state: 'Inactive'}]}} onRefresh={() => {}} />)
     // 一覧と同じパネル見出し（タイトル・件数・検索・再読み込み）に揃え、取引先と担当者はタブで切り替える。
-    for (const text of ['<h2>アーカイブ <span>1</span></h2>', 'アーカイブを検索', '再読み込み', '終了した取引先', '退職した担当者', '終了会社']) expect(html).toContain(text)
+    expect(html).toMatch(/<h2[^>]*>アーカイブ<\/h2>/)
+    expect(html).toContain('>1</span>')
+    for (const text of ['アーカイブを検索', '再読み込み', '終了した取引先', '退職した担当者', '終了会社']) expect(html).toContain(text)
     expect(html).not.toContain('退職担当者')
     expect(html).not.toContain('<h1>')
     expect(html).toContain('aria-label="主担当で絞り込み"')
@@ -388,10 +392,12 @@ describe('承認申請の画面', () => {
 
   it('主担当の変更フォームは、今の主担当を除いた利用者から選ぶ（2026-09-29）', () => {
     const owners = [{id: '44444444-4444-4444-8444-444444444444', name: '田中 健一'}, {id: '55555555-5555-4555-8555-555555555555', name: '佐伯 菜月'}]
+    expect(selectableMainOwners(owners, owners[0].id)).toEqual([owners[1]])
     const policy = {companyName: true, tradingStatus: true, address: false, phone: false, contractUpdate: true, mainOwner: true, settingsVersion: 1}
     const html = renderToStaticMarkup(<LivePartnerEditForm partner={{...partner, mainOwnerId: owners[0].id}} target="mainOwner" owners={owners} policy={policy} updateApi={{updatePartner: async () => ({partnerId: partner.id})}} approvalApi={{} as never} onCancel={() => {}}/>)
     expect(html).toContain('主担当の変更を申請')
-    expect(html).toContain('佐伯 菜月')
+    expect(html).toContain('role="combobox"')
+    expect(html).toContain('新しい主担当を選択')
     expect(html).not.toContain('>田中 健一<')
     expectPlainLanguage(html)
   })
@@ -444,7 +450,7 @@ describe('承認設定の画面', () => {
     const html = renderToStaticMarkup(<ApprovalPolicySettingsForm policy={current} draft={flagsOf(current)} canEdit={false} saving={false} onToggle={noop} onSave={noop} onRevert={noop}/>)
     expect(html).toContain('この設定は管理者が変更します。')
     // 主担当の変更を足して6項目（2026-09-29）。
-    expect(html.match(/<input[^>]*type="checkbox"[^>]*disabled=""/g)?.length).toBe(6)
+    expect(html.match(/<input[^>]*type="checkbox"[^>]*aria-disabled="true"/g)?.length).toBe(6)
     expect(html).toContain('主担当の変更')
     expect(html).not.toContain('保存する')
     expectPlainLanguage(html)
@@ -452,7 +458,7 @@ describe('承認設定の画面', () => {
 
   it('管理者は変更でき、行が無いときは既定値と表示する', () => {
     const html = renderToStaticMarkup(<ApprovalPolicySettingsForm policy={current} draft={flagsOf(current)} canEdit={true} saving={false} onToggle={noop} onSave={noop} onRevert={noop}/>)
-    expect(html).not.toMatch(/<input[^>]*type="checkbox"[^>]*disabled=""/)
+    expect(html).not.toMatch(/<input[^>]*type="checkbox"[^>]*aria-disabled="true"/)
     expect(html).toContain('既定値')
     expect(html).not.toContain('保存する')
     expectPlainLanguage(html)

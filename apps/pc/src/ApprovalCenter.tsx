@@ -1,7 +1,25 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
+import { Badge, type BadgeVariant } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
+import { Divider } from '@astryxdesign/core/Divider'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { Field } from '@astryxdesign/core/Field'
+import { Heading } from '@astryxdesign/core/Heading'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Selector } from '@astryxdesign/core/Selector'
+import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { Text } from '@astryxdesign/core/Text'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { VStack } from '@astryxdesign/core/VStack'
+import { Inbox } from 'lucide-react'
 import { approvalCancellationAction, type ApprovalActor } from './approvalActor'
 import type { ApprovalInboxItem, ApprovalReadLoadState } from './approvalReadModel'
-import { approvalRequestTypeLabels, approvalStatusClass, changeAttributeLabel, choiceLabels, dateAttributes, filterLabels, formatApprovalDate, formatChangeValue, parseChangeSet, saveResubmissionDraft, sortApprovalItems, statusGroup, statusReasonLabel, writeErrorMessage, type ApprovalFilter, type ChangeValue, type ParsedChangeSet } from './approvalPresentation'
+import { approvalRequestTypeLabels, changeAttributeLabel, choiceLabels, dateAttributes, filterLabels, formatApprovalDate, formatChangeValue, parseChangeSet, saveResubmissionDraft, sortApprovalItems, statusGroup, statusReasonLabel, writeErrorMessage, type ApprovalFilter, type ChangeValue, type ParsedChangeSet } from './approvalPresentation'
+import { LoadError, Loading } from './screens/shared/components'
 import type { StandardApprovalWriteApi } from './standardApprovalTransitionApi'
 import { RefreshButton, SearchField } from './TableControls'
 
@@ -11,12 +29,20 @@ function userNameMap(users: ApprovalUser[]): Record<string, string> {
   return Object.fromEntries(users.map(user => [user.id.toLowerCase(), user.name]))
 }
 
+function approvalStatusVariant(status: string): BadgeVariant {
+  if (status === '承認済み' || status === '反映済み') return 'success'
+  if (status === '却下' || status === '取消' || status === '反映失敗') return 'error'
+  if (status === '提出中' || status === '反映待ち') return 'info'
+  return 'warning'
+}
+
 function ChangeSummary({changeSet, users = []}: {changeSet: ParsedChangeSet; users?: ApprovalUser[]}) {
   const names = userNameMap(users)
   return <dl className="detail-grid approval-change-summary">{changeSet.changes.map(change => <div key={change.attribute}><dt>{changeAttributeLabel(changeSet.target.entity, change.attribute)}</dt><dd>{formatChangeValue(change.attribute, change.value, names)}</dd></div>)}</dl>
 }
 
 function ResubmitForm({item, changeSet, api, users = [], onCancel, onDone}: {item: ApprovalInboxItem; changeSet: ParsedChangeSet; api: StandardApprovalWriteApi; users?: ApprovalUser[]; onCancel: () => void; onDone: (message: string) => void}) {
+  const idPrefix = useId()
   const [values, setValues] = useState<Record<string, ChangeValue>>(() => Object.fromEntries(changeSet.changes.map(change => [change.attribute, change.value])))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -56,23 +82,75 @@ function ResubmitForm({item, changeSet, api, users = [], onCancel, onDone}: {ite
     }
   }
 
-  return <form className="approval-resubmit-form" onSubmit={event => void submit(event)}>
-    <h4>内容を修正して再提出</h4>
-    <fieldset className="field-grid registration-fields" disabled={saving}>
-      {changeSet.changes.map(change => {
-        const label = changeAttributeLabel(changeSet.target.entity, change.attribute)
-        const value = values[change.attribute]
-        // 主担当は利用者の一覧から選び直す（2026-09-29）。
-        if (change.attribute === 'pl_mainownerlookup') return <label key={change.attribute}>{label}<span className="required">必須</span><select required value={typeof value === 'string' ? value.toLowerCase() : ''} onChange={event => set(change.attribute, event.target.value)}><option value="">新しい主担当を選択</option>{users.map(user => <option key={user.id} value={user.id.toLowerCase()}>{user.name}</option>)}</select></label>
-        if (choiceLabels[change.attribute]) return <label key={change.attribute}>{label}<select value={typeof value === 'number' ? String(value) : ''} onChange={event => set(change.attribute, Number(event.target.value))}>{Object.entries(choiceLabels[change.attribute]).map(([code, text]) => <option key={code} value={code}>{text}</option>)}</select></label>
-        if (typeof change.value === 'boolean') return <label key={change.attribute} className="checkbox-field"><input type="checkbox" checked={value === true} onChange={event => set(change.attribute, event.target.checked)}/> {label}</label>
-        if (dateAttributes.has(change.attribute)) return <label key={change.attribute}>{label}<input type="date" value={typeof value === 'string' ? value.slice(0, 10) : ''} onChange={event => set(change.attribute, event.target.value)}/></label>
-        return <label key={change.attribute}>{label}{change.attribute === 'pl_name' && <span className="required">必須</span>}<input maxLength={200} value={typeof value === 'string' ? value : ''} onChange={event => set(change.attribute, event.target.value)}/></label>
-      })}
-    </fieldset>
-    {error && <p className="approval-editor-error" role="alert">{error}</p>}
-    <div className="form-actions"><button type="button" className="secondary-button" onClick={onCancel} disabled={saving}>キャンセル</button><button type="submit" className="primary-button" disabled={saving}>{saving ? '再提出中…' : '再提出する'}</button></div>
-  </form>
+  return <Card variant="muted" padding={4}>
+    <form className="approval-resubmit-form" onSubmit={event => void submit(event)}>
+      <VStack gap={4}>
+        <Heading level={4}>内容を修正して再提出</Heading>
+        <VStack gap={3}>
+          {changeSet.changes.map(change => {
+            const label = changeAttributeLabel(changeSet.target.entity, change.attribute)
+            const value = values[change.attribute]
+            // 主担当は利用者の一覧から選び直す（2026-09-29）。
+            if (change.attribute === 'pl_mainownerlookup') {
+              return <Selector
+                key={change.attribute}
+                label={label}
+                isRequired
+                isDisabled={saving}
+                presentation="adaptive"
+                width="100%"
+                placeholder="新しい主担当を選択"
+                options={users.map(user => ({value: user.id.toLowerCase(), label: user.name}))}
+                value={typeof value === 'string' && value ? value.toLowerCase() : undefined}
+                onChange={next => set(change.attribute, next)}
+              />
+            }
+            if (choiceLabels[change.attribute]) {
+              return <Selector
+                key={change.attribute}
+                label={label}
+                isDisabled={saving}
+                presentation="adaptive"
+                width="100%"
+                options={Object.entries(choiceLabels[change.attribute]).map(([code, text]) => ({value: code, label: text}))}
+                value={typeof value === 'number' ? String(value) : undefined}
+                onChange={next => set(change.attribute, Number(next))}
+              />
+            }
+            if (typeof change.value === 'boolean') {
+              return <CheckboxInput
+                key={change.attribute}
+                label={label}
+                value={value === true}
+                onChange={checked => set(change.attribute, checked)}
+                isDisabled={saving}
+              />
+            }
+            if (dateAttributes.has(change.attribute)) {
+              const inputId = `${idPrefix}-${change.attribute}`
+              return <Field key={change.attribute} label={label} inputID={inputId} isDisabled={saving} width="100%">
+                <input id={inputId} type="date" disabled={saving} value={typeof value === 'string' ? value.slice(0, 10) : ''} onChange={event => set(change.attribute, event.target.value)}/>
+              </Field>
+            }
+            return <TextInput
+              key={change.attribute}
+              label={label}
+              isRequired={change.attribute === 'pl_name'}
+              isDisabled={saving}
+              width="100%"
+              value={typeof value === 'string' ? value : ''}
+              onChange={next => set(change.attribute, next.slice(0, 200))}
+            />
+          })}
+        </VStack>
+        {error && <Banner status="error" role="alert" title={error}/>}
+        <HStack gap={2} hAlign="end" wrap="wrap">
+          <Button type="button" variant="secondary" label="キャンセル" onClick={onCancel} isDisabled={saving}/>
+          <Button type="submit" variant="primary" label={saving ? '再提出中…' : '再提出する'} isLoading={saving} isDisabled={saving}/>
+        </HStack>
+      </VStack>
+    </form>
+  </Card>
 }
 
 const cancellationLabels = {
@@ -122,20 +200,58 @@ export function ApprovalRequestCard({item, api, actor, users = [], onChanged}: {
   }
 
   return <article className="approval-card">
-    <div className="approval-card-heading">
-      <div><span className={'state ' + approvalStatusClass(request.status)}><i/>{request.status}</span><h3>{request.name}</h3><p>{approvalRequestTypeLabels[request.requestType] ?? request.requestType}{request.partnerName ? ` · ${request.partnerName}` : ''}</p></div>
-      <div className="approval-card-actions">
-        {canSubmitDraft && <button className="primary-button" type="button" disabled={busy} onClick={() => void submitDraft()}>{busy ? '提出中…' : '提出する'}</button>}
-        {canResubmit && !resubmitting && <button className="primary-button" type="button" onClick={() => setResubmitting(true)}>修正して再提出</button>}
-        {labels && !cancelOpen && <button className="secondary-button" type="button" onClick={() => setCancelOpen(true)}>{labels.open}</button>}
-      </div>
-    </div>
-    <p className="approval-meta"><span>申請者：{request.requestingUserName ?? '—'}</span><span>申請日時：{formatApprovalDate(request.requestedAt)}</span>{latestSubmission?.versionNumber !== undefined && <span>提出：{latestSubmission.versionNumber}回目</span>}</p>
-    {changeSet && <div className="approval-change"><b>{draftSubmission && request.status === '差戻し' ? '変更内容（修正後・未提出）' : '変更内容'}</b><ChangeSummary users={users} changeSet={changeSet}/></div>}
-    {resubmitting && changeSet && api && <ResubmitForm item={item} changeSet={changeSet} api={api} users={users} onCancel={() => setResubmitting(false)} onDone={message => { setResubmitting(false); onChanged?.(message) }}/>}
-    {cancelOpen && labels && <div className="approval-cancellation"><label>{labels.reason}<textarea rows={3} maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} placeholder={cancellation?.kind === 'administrator-cancel' ? '例：承認者が休職中のため' : undefined}/></label><div className="form-actions"><button className="secondary-button" type="button" disabled={busy} onClick={() => setCancelOpen(false)}>閉じる</button><button className="secondary-button danger-button" type="button" disabled={reasonMissing || busy} onClick={() => void cancel()}>{busy ? labels.busy : labels.confirm}</button></div></div>}
-    {error && <p className="approval-editor-error" role="alert">{error}</p>}
-    {request.cancellationReason && <p className="caption">{statusReasonLabel(request.status)}：{request.cancellationReason}</p>}
+    <VStack gap={3}>
+      <HStack gap={3} hAlign="between" vAlign="start" wrap="wrap">
+        <VStack gap={1} maxWidth="100%" style={{minWidth: 0, flex: '1 1 220px'}}>
+          <HStack gap={2} vAlign="center" wrap="wrap">
+            <Badge variant={approvalStatusVariant(request.status)} label={request.status}/>
+          </HStack>
+          <Heading level={3} wordBreak="break-word">{request.name}</Heading>
+          <Text type="supporting" color="secondary" wordBreak="break-word">{approvalRequestTypeLabels[request.requestType] ?? request.requestType}{request.partnerName ? ` · ${request.partnerName}` : ''}</Text>
+        </VStack>
+        <HStack gap={2} vAlign="center" hAlign="end" wrap="wrap" className="approval-card-actions">
+          {canSubmitDraft && <Button variant="primary" size="sm" type="button" label={busy ? '提出中…' : '提出する'} isLoading={busy} isDisabled={busy} onClick={() => void submitDraft()}/>}
+          {canResubmit && !resubmitting && <Button variant="primary" size="sm" type="button" label="修正して再提出" onClick={() => setResubmitting(true)}/>}
+          {labels && !cancelOpen && <Button variant="secondary" size="sm" type="button" label={labels.open} onClick={() => setCancelOpen(true)}/>}
+        </HStack>
+      </HStack>
+      <HStack gap={4} wrap="wrap">
+        <Text type="supporting" color="secondary">申請者：{request.requestingUserName ?? '—'}</Text>
+        <Text type="supporting" color="secondary">申請日時：{formatApprovalDate(request.requestedAt)}</Text>
+        {latestSubmission?.versionNumber !== undefined && <Text type="supporting" color="secondary">提出：{latestSubmission.versionNumber}回目</Text>}
+      </HStack>
+      {changeSet && <>
+        <Divider/>
+        <Card variant="muted" padding={4}>
+          <VStack gap={2}>
+            <Text type="supporting" weight="semibold" color="secondary">{draftSubmission && request.status === '差戻し' ? '変更内容（修正後・未提出）' : '変更内容'}</Text>
+            <ChangeSummary users={users} changeSet={changeSet}/>
+          </VStack>
+        </Card>
+      </>}
+      {resubmitting && changeSet && api && <ResubmitForm item={item} changeSet={changeSet} api={api} users={users} onCancel={() => setResubmitting(false)} onDone={message => { setResubmitting(false); onChanged?.(message) }}/>}
+      {cancelOpen && labels && <Card variant="muted" padding={4}>
+        <VStack gap={3}>
+          <TextArea
+            label={labels.reason}
+            isRequired={Boolean(cancellation?.reasonRequired)}
+            rows={3}
+            htmlMaxLength={2000}
+            width="100%"
+            value={reason}
+            onChange={setReason}
+            isDisabled={busy}
+            placeholder={cancellation?.kind === 'administrator-cancel' ? '例：承認者が休職中のため' : undefined}
+          />
+          <HStack gap={2} hAlign="end" wrap="wrap">
+            <Button variant="secondary" type="button" label="閉じる" isDisabled={busy} onClick={() => setCancelOpen(false)}/>
+            <Button variant="destructive" type="button" label={busy ? labels.busy : labels.confirm} isLoading={busy} isDisabled={reasonMissing || busy} onClick={() => void cancel()}/>
+          </HStack>
+        </VStack>
+      </Card>}
+      {error && <Banner status="error" role="alert" title={error}/>}
+      {request.cancellationReason && <Banner status={request.status === '反映失敗' ? 'error' : 'info'} title={`${statusReasonLabel(request.status)}：${request.cancellationReason}`}/>}
+    </VStack>
   </article>
 }
 
@@ -158,15 +274,44 @@ export function ApprovalCenterView({state, writeApi, actor, focusRequestId, user
   const handleChanged = (next: string) => { setMessage(next); onRefresh() }
 
   return <section className="panel table-panel approval-list-panel" aria-label="承認申請">
-      <div className="table-tools"><div><h2>承認申請 <span>{state.status === 'ready' ? listed.length + (focused ? 1 : 0) : '…'}</span></h2></div><div className="table-filters"><SearchField label="承認申請を検索" placeholder="申請名・取引先・申請者で検索" value={query} onChange={setQuery}/><RefreshButton onClick={onRefresh} disabled={state.status === 'loading'}/></div></div>
-      {state.status === 'ready' && <div className="detail-tabs panel-tabs approval-filters" aria-label="申請の絞り込み">{(Object.keys(filterLabels) as ApprovalFilter[]).map(key => <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>{filterLabels[key]} <span>{counts[key]}</span></button>)}</div>}
-      {message && <p className="approval-editor-success" role="status">{message}</p>}
-      {state.status === 'ready' && state.submissionSummaryUnavailable && <p className="form-note" role="status">変更内容を読み込めなかったため、申請の一覧だけを表示しています。</p>}
-      {(state.status === 'idle' || state.status === 'loading') && <p className="empty-state" role="status">読み込み中…</p>}
-      {state.status === 'error' && <p className="empty-state" role="alert">{state.message}</p>}
+      <div className="table-tools">
+        <div><h2>承認申請 <span>{state.status === 'ready' ? listed.length + (focused ? 1 : 0) : '…'}</span></h2></div>
+        <div className="table-filters">
+          <SearchField label="承認申請を検索" placeholder="申請名・取引先・申請者で検索" value={query} onChange={setQuery}/>
+          <RefreshButton onClick={onRefresh} disabled={state.status === 'loading'}/>
+        </div>
+      </div>
+      {state.status === 'ready' && <VStack paddingInline={5}>
+        <TabList value={filter} onChange={next => setFilter(next as ApprovalFilter)} hasDivider aria-label="申請の絞り込み">
+          {(Object.keys(filterLabels) as ApprovalFilter[]).map(key => <Tab key={key} value={key} label={filterLabels[key]} endContent={<Badge variant="neutral" label={counts[key]}/>}/>)}
+        </TabList>
+      </VStack>}
+      {message && <VStack paddingInline={5} paddingBlockStart={3}>
+        <Banner status="success" role="status" title={message}/>
+      </VStack>}
+      {state.status === 'ready' && state.submissionSummaryUnavailable && <VStack paddingInline={5} paddingBlockStart={3}>
+        <Banner status="warning" role="status" title="変更内容を読み込めなかったため、申請の一覧だけを表示しています。"/>
+      </VStack>}
+      {(state.status === 'idle' || state.status === 'loading') && <VStack paddingInline={5} paddingBlock={4}>
+        <Loading label="読み込み中…"/>
+      </VStack>}
+      {state.status === 'error' && <VStack paddingInline={5} paddingBlock={4}>
+        <LoadError message={state.message} onRetry={onRefresh}/>
+      </VStack>}
       {state.status === 'ready' && focusRequestId && (focused
-        ? <div className="approval-focus"><p className="form-note">承認依頼のリンクから開いた申請</p><ApprovalRequestCard item={focused} api={writeApi} actor={actor} users={users} onChanged={handleChanged}/></div>
-        : <p className="form-note" role="status">リンクの申請が見つかりませんでした。閲覧できる権限がないか、申請が無くなっている可能性があります。</p>)}
-      {state.status === 'ready' && <div className="approval-list">{listed.map(item => <ApprovalRequestCard key={item.request.id} item={item} api={writeApi} actor={actor} users={users} onChanged={handleChanged}/>)}{!listed.length && <p className="empty-state">該当する申請はありません。</p>}{filter === 'pending' && <p className="form-note">承認はTeams・Outlookの承認依頼から行います。</p>}</div>}
+        ? <div className="approval-focus">
+          <VStack gap={2} paddingBlockStart={3}>
+            <Banner status="info" title="承認依頼のリンクから開いた申請"/>
+            <ApprovalRequestCard item={focused} api={writeApi} actor={actor} users={users} onChanged={handleChanged}/>
+          </VStack>
+        </div>
+        : <VStack paddingInline={5} paddingBlockStart={3}>
+          <Banner status="warning" role="status" title="リンクの申請が見つかりませんでした。閲覧できる権限がないか、申請が無くなっている可能性があります。"/>
+        </VStack>)}
+      {state.status === 'ready' && <div className="approval-list">
+        {listed.map(item => <ApprovalRequestCard key={item.request.id} item={item} api={writeApi} actor={actor} users={users} onChanged={handleChanged}/>)}
+        {!listed.length && <EmptyState isCompact headingLevel={3} icon={<Inbox size={24} aria-hidden="true" strokeWidth={1.8}/>} title="該当する申請はありません。"/>}
+        {filter === 'pending' && <Banner status="info" title="承認はTeams・Outlookの承認依頼から行います。"/>}
+      </div>}
     </section>
 }

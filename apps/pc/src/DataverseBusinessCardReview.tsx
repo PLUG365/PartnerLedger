@@ -1,4 +1,18 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Card } from '@astryxdesign/core/Card'
+import { VStack } from '@astryxdesign/core/VStack'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Heading } from '@astryxdesign/core/Heading'
+import { Text } from '@astryxdesign/core/Text'
+import { Badge, type BadgeVariant } from '@astryxdesign/core/Badge'
+import { Button } from '@astryxdesign/core/Button'
+import { TextInput, type TextInputType } from '@astryxdesign/core/TextInput'
+import { Selector } from '@astryxdesign/core/Selector'
+import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { Divider } from '@astryxdesign/core/Divider'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { BusinessCardReviewReadError, type BusinessCardReviewItem, type BusinessCardReviewReadApi } from './businessCardReview'
 import type { BusinessCardOcrFields } from './businessCardOcrResult'
 import type { BusinessCardReviewConfirmationResult, BusinessCardReviewConfirmationApi } from './businessCardReviewConfirmation'
@@ -58,6 +72,17 @@ const fieldOrder: (keyof BusinessCardOcrFields)[] = [
   'lastName',
 ]
 
+function fieldInputType(key: keyof BusinessCardOcrFields): TextInputType {
+  if (key === 'email') return 'email'
+  if (key === 'website') return 'url'
+  if (key === 'businessPhone' || key === 'mobilePhone' || key === 'fax') return 'tel'
+  return 'text'
+}
+
+function reviewStatusVariant(status: BusinessCardReviewItem['reviewStatus']): BadgeVariant {
+  return status === '確認確定' ? 'success' : 'info'
+}
+
 function formatDate(value?: string): string {
   if (!value) return '未取得'
   const date = new Date(value)
@@ -66,25 +91,85 @@ function formatDate(value?: string): string {
 
 function OcrFields({title, fields}: {title: string; fields: BusinessCardOcrFields}) {
   const entries = fieldOrder.filter(key => fields[key] !== undefined).map(key => [key, fields[key]!] as const)
-  return <section className="review-fields" aria-label={title}>
-    <h3>{title}</h3>
-    {entries.length ? <dl className="detail-grid">{entries.map(([key, value]) => <div key={key}><dt>{fieldLabels[key]}</dt><dd>{value}</dd></div>)}</dl> : <p className="empty-state">表示できる項目はありません。</p>}
-  </section>
+  return <VStack as="section" gap={3} aria-label={title}>
+    <Heading level={3}>{title}</Heading>
+    {entries.length ? (
+      <dl className="detail-grid" style={{gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))'}}>
+        {entries.map(([key, value]) => (
+          <div key={key} style={{minWidth: 0}}>
+            <dt><Text type="supporting" color="secondary">{fieldLabels[key]}</Text></dt>
+            <dd style={{overflowWrap: 'anywhere'}}><Text>{value}</Text></dd>
+          </div>
+        ))}
+      </dl>
+    ) : (
+      <Text type="supporting" color="secondary" as="p">表示できる項目はありません。</Text>
+    )}
+  </VStack>
 }
 
 type PartnerSearchStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 /** 既存の取引先から追加先を選ぶ欄。候補は利用者が見られる取引先だけ（検索はDataverseの権限で絞られる）。 */
 export function ExistingPartnerPicker({query, candidates, selectedId, searching, searchFailed = false, locked, saving, onQueryChange, onSearch, onSelect}: {query: string; candidates: CardPartnerCandidate[]; selectedId: string; searching: boolean; searchFailed?: boolean; locked: boolean; saving: boolean; onQueryChange: (value: string) => void; onSearch: () => void; onSelect: (id: string) => void}) {
-  return <div className="existing-partner-picker">
-    <div className="partner-search-row"><label>取引先を検索<input value={query} disabled={locked} onChange={event => onQueryChange(event.target.value)}/></label><button className="secondary-button" type="button" disabled={locked || searching || !query.trim()} onClick={onSearch}>{searching ? '検索中…' : '検索'}</button></div>
-    {searching && !candidates.length
-      ? <p className="caption" role="status">検索しています…</p>
-      : candidates.length
-      ? <ul className="partner-candidates">{candidates.map(candidate => <li key={candidate.id}><label><input type="radio" name="existing-partner" checked={selectedId === candidate.id} disabled={locked} onChange={() => onSelect(candidate.id)}/><span><b>{candidate.name}</b>{candidate.mainOwnerName ? <small>主担当：{candidate.mainOwnerName}</small> : null}</span></label></li>)}</ul>
-      : searchFailed ? null : <p className="caption">該当する取引先はありません。</p>}
-    <button className="primary-button" type="submit" disabled={locked || !selectedId}>{saving ? '登録中…' : locked ? '登録済み' : '担当者を追加する'}</button>
-  </div>
+  return <VStack gap={3} width="100%">
+    <HStack gap={3} vAlign="end" wrap="wrap" width="100%">
+      <div style={{flex: '1 1 220px', minWidth: 0}}>
+        <TextInput
+          label="取引先を検索"
+          value={query}
+          isDisabled={locked}
+          onChange={onQueryChange}
+          width="100%"
+        />
+      </div>
+      <Button
+        variant="secondary"
+        type="button"
+        label={searching ? '検索中…' : '検索'}
+        isDisabled={(locked || !query.trim()) && !searching}
+        isLoading={searching}
+        onClick={onSearch}
+      />
+    </HStack>
+    {searching && !candidates.length ? (
+      <HStack gap={2} vAlign="center" role="status">
+        <Spinner size="sm"/>
+        <Text type="supporting" color="secondary">検索しています…</Text>
+      </HStack>
+    ) : candidates.length ? (
+      <Card variant="muted" padding={3} style={{maxHeight: 220, overflowY: 'auto'}}>
+        <RadioList
+          label="既存の取引先候補"
+          isLabelHidden
+          htmlName="existing-partner"
+          value={selectedId}
+          onChange={onSelect}
+          isDisabled={locked}
+        >
+          {candidates.map(candidate => (
+            <RadioListItem
+              key={candidate.id}
+              value={candidate.id}
+              label={candidate.name}
+              description={candidate.mainOwnerName ? `主担当：${candidate.mainOwnerName}` : undefined}
+            />
+          ))}
+        </RadioList>
+      </Card>
+    ) : searchFailed ? null : (
+      <Text type="supporting" color="secondary" as="p">該当する取引先はありません。</Text>
+    )}
+    <HStack hAlign="start">
+      <Button
+        variant="primary"
+        type="submit"
+        label={saving ? '登録中…' : locked ? '登録済み' : '担当者を追加する'}
+        isDisabled={(locked || !selectedId) && !saving}
+        isLoading={saving}
+      />
+    </HStack>
+  </VStack>
 }
 
 function FormalRegistrationForm({item, api, owners, ownersState, partnerSearchApi, onRegistered}: {item: BusinessCardReviewItem; api: BusinessCardFormalRegistrationApi; owners: BusinessCardRegistrationOwner[]; ownersState: BusinessCardRegistrationOwnerState; partnerSearchApi?: CardPartnerSearchApi; onRegistered?: () => void}) {
@@ -155,29 +240,123 @@ function FormalRegistrationForm({item, api, owners, ownersState, partnerSearchAp
 
   const locked = saving || result?.success === true
   const showChooser = searchedOnOpen && (candidates.length > 0 || manualSearch)
-  return <section className="review-formal-registration" aria-label="取引先・担当者として登録">
-    <h3>取引先・担当者として登録</h3>
-    {!searchedOnOpen && <p className="caption" role="status">同じ会社の取引先を探しています…</p>}
-    {searchedOnOpen && searchStatus === 'error' && <p className="warning" role="alert">取引先を検索できませんでした。新しい取引先として登録するか、もう一度検索してください。</p>}
-    {showChooser && <div className="registration-destination" role="radiogroup" aria-label="登録先">
-      <label><input type="radio" name="registration-destination" checked={mode === 'existing'} disabled={locked} onChange={() => setMode('existing')}/> 既存の取引先に担当者として追加</label>
-      <label><input type="radio" name="registration-destination" checked={mode === 'new'} disabled={locked} onChange={() => setMode('new')}/> 新しい取引先として登録</label>
-    </div>}
-    {searchedOnOpen && partnerSearchApi && !showChooser && <p>{searchStatus === 'ready' ? '見られる取引先に同じ会社は見つかりませんでした。新しい取引先として登録します。' : ''}<button className="link-button" type="button" disabled={locked} onClick={() => { setManualSearch(true); setMode('existing') }}>既存の取引先を名前で探す</button></p>}
-    {searchedOnOpen && mode === 'existing' && <form onSubmit={submit}>
-      <ExistingPartnerPicker query={query} candidates={candidates} selectedId={partnerId} searching={searchStatus === 'loading'} searchFailed={searchStatus === 'error'} locked={locked} saving={saving} onQueryChange={setQuery} onSearch={() => { setManualSearch(true); void runSearch(query, false) }} onSelect={setPartnerId}/>
-    </form>}
-    {searchedOnOpen && mode === 'new' && <>
-      <p>取引先は「未承認」、担当者は「在籍」で登録します。</p>
-      {ownersState === 'loading' && <p className="caption">主担当の候補を読み込んでいます…</p>}
-      {ownersState === 'error' && <p className="warning" role="alert">主担当の候補を読み込めませんでした。再読み込みしてください。</p>}
-      {ownersState === 'ready' && <form onSubmit={submit}>
-        <label>主担当<span className="required">必須</span><select aria-label="主担当" value={mainOwnerId} disabled={locked} onChange={event => setMainOwnerId(event.target.value)}><option value="" disabled>主担当を選択</option>{owners.map(owner => <option key={owner.id} value={owner.id}>{owner.name}{owner.email ? `（${owner.email}）` : ''}</option>)}</select></label>
-        <button className="primary-button" type="submit" disabled={locked || !mainOwnerId}>{saving ? '登録中…' : locked ? '登録済み' : '登録する'}</button>
-      </form>}
-    </>}
-    {result && <p className={result.success ? 'success-note' : 'warning'} role="status">{result.success ? (result.addedToExistingPartner ? '選んだ取引先に担当者を追加しました。' : '取引先・担当者を登録しました。') : result.message}</p>}
-  </section>
+  return <VStack as="section" gap={3} aria-label="取引先・担当者として登録">
+    <Heading level={3}>取引先・担当者として登録</Heading>
+    {!searchedOnOpen && (
+      <HStack gap={2} vAlign="center" role="status">
+        <Spinner size="sm"/>
+        <Text type="supporting" color="secondary">同じ会社の取引先を探しています…</Text>
+      </HStack>
+    )}
+    {searchedOnOpen && searchStatus === 'error' && (
+      <Banner
+        status="error"
+        role="alert"
+        title="取引先を検索できませんでした。新しい取引先として登録するか、もう一度検索してください。"
+      />
+    )}
+    {showChooser && (
+      <RadioList
+        label="登録先"
+        isLabelHidden
+        orientation="horizontal"
+        htmlName="registration-destination"
+        value={mode}
+        onChange={next => setMode(next === 'existing' ? 'existing' : 'new')}
+        isDisabled={locked}
+      >
+        <RadioListItem value="existing" label="既存の取引先に担当者として追加"/>
+        <RadioListItem value="new" label="新しい取引先として登録"/>
+      </RadioList>
+    )}
+    {searchedOnOpen && partnerSearchApi && !showChooser && (
+      <HStack gap={2} vAlign="center" wrap="wrap">
+        {searchStatus === 'ready' && (
+          <Text type="supporting" color="secondary">
+            見られる取引先に同じ会社は見つかりませんでした。新しい取引先として登録します。
+          </Text>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          type="button"
+          label="既存の取引先を名前で探す"
+          isDisabled={locked}
+          onClick={() => { setManualSearch(true); setMode('existing') }}
+        />
+      </HStack>
+    )}
+    {searchedOnOpen && mode === 'existing' && (
+      <form onSubmit={submit}>
+        <ExistingPartnerPicker
+          query={query}
+          candidates={candidates}
+          selectedId={partnerId}
+          searching={searchStatus === 'loading'}
+          searchFailed={searchStatus === 'error'}
+          locked={locked}
+          saving={saving}
+          onQueryChange={setQuery}
+          onSearch={() => { setManualSearch(true); void runSearch(query, false) }}
+          onSelect={setPartnerId}
+        />
+      </form>
+    )}
+    {searchedOnOpen && mode === 'new' && (
+      <VStack gap={3}>
+        <Text type="supporting" color="secondary" as="p">取引先は「未承認」、担当者は「在籍」で登録します。</Text>
+        {ownersState === 'loading' && (
+          <HStack gap={2} vAlign="center" role="status">
+            <Spinner size="sm"/>
+            <Text type="supporting" color="secondary">主担当の候補を読み込んでいます…</Text>
+          </HStack>
+        )}
+        {ownersState === 'error' && (
+          <Banner
+            status="error"
+            role="alert"
+            title="主担当の候補を読み込めませんでした。再読み込みしてください。"
+          />
+        )}
+        {ownersState === 'ready' && (
+          <form onSubmit={submit}>
+            <HStack gap={3} vAlign="end" wrap="wrap">
+              <div style={{flex: '1 1 240px', minWidth: 0}}>
+                <Selector
+                  label="主担当"
+                  isRequired
+                  presentation="adaptive"
+                  placeholder="主担当を選択"
+                  options={owners.map(owner => ({
+                    value: owner.id,
+                    label: owner.email ? `${owner.name}（${owner.email}）` : owner.name,
+                  }))}
+                  value={mainOwnerId || undefined}
+                  isDisabled={locked}
+                  onChange={setMainOwnerId}
+                  width="100%"
+                />
+              </div>
+              <Button
+                variant="primary"
+                type="submit"
+                label={saving ? '登録中…' : locked ? '登録済み' : '登録する'}
+                isDisabled={(locked || !mainOwnerId) && !saving}
+                isLoading={saving}
+              />
+            </HStack>
+          </form>
+        )}
+      </VStack>
+    )}
+    {result && (
+      <Banner
+        status={result.success ? 'success' : 'error'}
+        role={result.success ? 'status' : 'alert'}
+        title={result.success ? (result.addedToExistingPartner ? '選んだ取引先に担当者を追加しました。' : '取引先・担当者を登録しました。') : result.message}
+      />
+    )}
+  </VStack>
 }
 
 function ReviewConfirmationForm({item, onConfirm, formalRegistrationApi, partnerSearchApi, registrationOwners = [], registrationOwnerState = 'idle', onRegistered}: {item: BusinessCardReviewItem; onConfirm?: (fields: BusinessCardOcrFields) => Promise<BusinessCardReviewConfirmationResult>; formalRegistrationApi?: BusinessCardFormalRegistrationApi; partnerSearchApi?: CardPartnerSearchApi; registrationOwners?: BusinessCardRegistrationOwner[]; registrationOwnerState?: BusinessCardRegistrationOwnerState; onRegistered?: () => void}) {
@@ -201,35 +380,124 @@ function ReviewConfirmationForm({item, onConfirm, formalRegistrationApi, partner
     }
   }
   return <>
-    <form className="review-confirmation-form" aria-label="名刺の内容を確定" onSubmit={submit}>
-      <h3>内容を確認して確定</h3>
-      <p>読み取り結果を確認し、必要なら修正して確定してください。</p>
-      <div className="field-grid">{editableKeys.map(key => <label key={key}>{fieldLabels[key]}<input value={fields[key] ?? ''} disabled={saving || confirmed} onChange={event => setFields(current => ({...current, [key]: event.target.value}))}/></label>)}</div>
-      <button className="primary-button" type="submit" disabled={saving || confirmed || !onConfirm}>{confirmed ? '確定済み' : saving ? '保存中…' : '確定する'}</button>
-      {result && <p className={result.success ? 'success-note' : 'warning'} role="status">{result.success ? '確定しました。続けて取引先・担当者として登録できます。' : result.message}</p>}
+    <Divider/>
+    <form aria-label="名刺の内容を確定" onSubmit={submit}>
+      <VStack gap={4}>
+        <VStack gap={1}>
+          <Heading level={3}>内容を確認して確定</Heading>
+          <Text type="supporting" color="secondary" as="p">読み取り結果を確認し、必要なら修正して確定してください。</Text>
+        </VStack>
+        <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16}}>
+          {editableKeys.map((key, index) => (
+            <div key={key} style={{minWidth: 0, gridColumn: index === 0 ? '1 / -1' : undefined}}>
+              <TextInput
+                label={fieldLabels[key]}
+                type={fieldInputType(key)}
+                value={fields[key] ?? ''}
+                isDisabled={saving || confirmed}
+                onChange={value => setFields(current => ({...current, [key]: value}))}
+                width="100%"
+              />
+            </div>
+          ))}
+        </div>
+        <HStack hAlign="start">
+          <Button
+            variant="primary"
+            type="submit"
+            label={confirmed ? '確定済み' : saving ? '保存中…' : '確定する'}
+            isDisabled={(confirmed || !onConfirm) && !saving}
+            isLoading={saving}
+          />
+        </HStack>
+        {result && (
+          <Banner
+            status={result.success ? 'success' : 'error'}
+            role={result.success ? 'status' : 'alert'}
+            title={result.success ? '確定しました。続けて取引先・担当者として登録できます。' : result.message}
+          />
+        )}
+      </VStack>
     </form>
-    {formalRegistrationApi && confirmed && <FormalRegistrationForm item={{...item, reviewStatus: '確認確定', correctedFields: fields}} api={formalRegistrationApi} owners={registrationOwners} ownersState={registrationOwnerState} partnerSearchApi={partnerSearchApi} onRegistered={onRegistered}/>}
+    {formalRegistrationApi && confirmed && (
+      <>
+        <Divider/>
+        <FormalRegistrationForm
+          item={{...item, reviewStatus: '確認確定', correctedFields: fields}}
+          api={formalRegistrationApi}
+          owners={registrationOwners}
+          ownersState={registrationOwnerState}
+          partnerSearchApi={partnerSearchApi}
+          onRegistered={onRegistered}
+        />
+      </>
+    )}
   </>
 }
 
 export function BusinessCardReviewContent({state, onRetry, onClose, onConfirm, formalRegistrationApi, partnerSearchApi, registrationOwners, registrationOwnerState, onRegistered}: {state: ReviewLoadState; onRetry: () => void; onClose: () => void; onConfirm?: (fields: BusinessCardOcrFields) => Promise<BusinessCardReviewConfirmationResult>; formalRegistrationApi?: BusinessCardFormalRegistrationApi; partnerSearchApi?: CardPartnerSearchApi; registrationOwners?: BusinessCardRegistrationOwner[]; registrationOwnerState?: BusinessCardRegistrationOwnerState; onRegistered?: () => void}) {
-  return <section className="panel business-card-review-panel" aria-label="名刺の内容">
-    <div className="table-tools home-summary-tools">
-      <div><h2>名刺の内容を確認</h2></div>
-      <div className="heading-actions"><button className="secondary-button" type="button" onClick={onClose}>閉じる</button></div>
-    </div>
-    {state.status === 'loading' && <section className="approval-live-state">読み込み中…</section>}
-    {state.status === 'error' && <section className="approval-live-state" role="alert"><b>{state.message}</b><button className="secondary-button approval-retry-button" type="button" onClick={onRetry}>再読み込み</button></section>}
-    {state.status === 'ready' && !state.item && <p className="empty-state">読み取り結果はまだありません。</p>}
-    {state.status === 'ready' && state.item && <>
-      <dl className="detail-grid review-summary-grid">
-        <div><dt>状態</dt><dd>{state.item.reviewStatus}</dd></div>
-        <div><dt>確認日時</dt><dd>{formatDate(state.item.reviewedAt)}</dd></div>
-      </dl>
-      <OcrFields title="読み取り結果" fields={state.item.ocrFields}/>
-      {state.item.correctedFields && !(onConfirm || formalRegistrationApi) && <OcrFields title="確定した内容" fields={state.item.correctedFields}/>}
-      {onConfirm || formalRegistrationApi ? <ReviewConfirmationForm key={`${state.item.reviewId}-${state.item.reviewStatus}`} item={state.item} onConfirm={onConfirm} formalRegistrationApi={formalRegistrationApi} partnerSearchApi={partnerSearchApi} registrationOwners={registrationOwners} registrationOwnerState={registrationOwnerState} onRegistered={onRegistered}/> : null}
-    </>}
+  return <section aria-label="名刺の内容">
+    <Card variant="transparent" padding={6}>
+      <VStack gap={5}>
+        <HStack hAlign="between" vAlign="center" gap={3}>
+          <Heading level={2}>名刺の内容を確認</Heading>
+          <Button variant="secondary" size="sm" label="閉じる" onClick={onClose}/>
+        </HStack>
+        <Divider/>
+        {state.status === 'loading' && (
+          <HStack gap={3} vAlign="center" paddingBlock={4} role="status">
+            <Spinner size="sm"/>
+            <Text color="secondary">読み込み中…</Text>
+          </HStack>
+        )}
+        {state.status === 'error' && (
+          <VStack gap={3}>
+            <Banner status="error" role="alert" title={state.message}/>
+            <HStack hAlign="start">
+              <Button variant="secondary" label="再読み込み" onClick={onRetry}/>
+            </HStack>
+          </VStack>
+        )}
+        {state.status === 'ready' && !state.item && (
+          <EmptyState title="読み取り結果はまだありません。" isCompact/>
+        )}
+        {state.status === 'ready' && state.item && (
+          <VStack gap={5}>
+            <Card variant="muted" padding={4}>
+              <dl className="detail-grid" style={{gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))'}}>
+                <div style={{minWidth: 0}}>
+                  <dt><Text type="supporting" color="secondary">状態</Text></dt>
+                  <dd><Badge variant={reviewStatusVariant(state.item.reviewStatus)} label={state.item.reviewStatus}/></dd>
+                </div>
+                <div style={{minWidth: 0}}>
+                  <dt><Text type="supporting" color="secondary">確認日時</Text></dt>
+                  <dd><Text>{formatDate(state.item.reviewedAt)}</Text></dd>
+                </div>
+              </dl>
+            </Card>
+            <OcrFields title="読み取り結果" fields={state.item.ocrFields}/>
+            {state.item.correctedFields && !(onConfirm || formalRegistrationApi) && (
+              <>
+                <Divider/>
+                <OcrFields title="確定した内容" fields={state.item.correctedFields}/>
+              </>
+            )}
+            {onConfirm || formalRegistrationApi ? (
+              <ReviewConfirmationForm
+                key={`${state.item.reviewId}-${state.item.reviewStatus}`}
+                item={state.item}
+                onConfirm={onConfirm}
+                formalRegistrationApi={formalRegistrationApi}
+                partnerSearchApi={partnerSearchApi}
+                registrationOwners={registrationOwners}
+                registrationOwnerState={registrationOwnerState}
+                onRegistered={onRegistered}
+              />
+            ) : null}
+          </VStack>
+        )}
+      </VStack>
+    </Card>
   </section>
 }
 

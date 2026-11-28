@@ -57,7 +57,7 @@ describe('名刺の確認画面', () => {
       registrationOwnerState="ready"
     />)
 
-    for (const text of ['取引先・担当者として登録', '主担当', '主担当候補', '>登録する<', '>確定済み<']) expect(html).toContain(text)
+    for (const text of ['取引先・担当者として登録', '主担当', '主担当を選択', 'role="combobox"', '>登録する<', '>確定済み<']) expect(html).toContain(text)
     // 確定した値は入力欄に出ているので、同じ内容の一覧は重ねて出さない。
     expect(html).not.toContain('確定した内容')
     expect(html).not.toContain('正式登録')
@@ -100,7 +100,7 @@ describe('名刺の確認画面', () => {
     const html = renderToStaticMarkup(<ExistingPartnerPicker query="存在しない" candidates={[]} selectedId="" searching={false} locked={false} saving={false} onQueryChange={() => {}} onSearch={() => {}} onSelect={() => {}}/>)
 
     expect(html).toContain('該当する取引先はありません。')
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>担当者を追加する</)
+    expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>[\s\S]*?>担当者を追加する</)
   })
 
   it('検索し直している間は、候補なしではなく検索中と出す', () => {

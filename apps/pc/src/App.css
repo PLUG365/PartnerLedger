@@ -1244,3 +1244,60 @@ th.queue-action-cell, td.queue-action-cell { width: 1%; white-space: nowrap; }
 @media (pointer: coarse) {
   input, select, textarea { font-size: max(16px, 1em) !important; }
 }
+
+/* 2026-11-28 astryx 全面移行：共通シェル・共通部品（UIデザイン基準 DADS 準拠） */
+.prototype-toolbar { height: 64px; padding: 0 24px; background: var(--color-surface); border-bottom: 1px solid var(--color-border); box-shadow: none; }
+.brand { gap: 10px; font-size: 18px; font-weight: 700; color: var(--color-text); }
+.brand-mark { width: 34px; height: 34px; border-radius: 8px; font-size: 22px; background: var(--color-primary); color: var(--color-on-primary); box-shadow: none; }
+.desktop-shell { grid-template-columns: 224px minmax(0, 1fr); background: var(--color-background); }
+.desktop-shell.nav-collapsed { grid-template-columns: 68px minmax(0, 1fr); }
+.side-nav { background: transparent; border-right: 0; padding: 16px 12px 18px; }
+.side-nav nav { gap: 4px; padding: 3px; }
+.side-nav nav button { min-height: 44px; padding: 10px 14px; border-radius: 8px; gap: 12px; font-size: 15px; font-weight: 600; color: var(--color-text-secondary); }
+.side-nav .nav-label { font-size: 15px; }
+.side-nav nav button:hover:not(:disabled) { background: var(--color-surface); color: var(--color-text); }
+.side-nav nav .nav-active { background: var(--color-primary-soft); color: var(--color-primary); font-weight: 700; box-shadow: none; }
+.side-nav nav .nav-active:hover:not(:disabled) { background: var(--color-primary-soft); color: var(--color-primary); }
+.desktop-content { padding: 20px 32px 24px; }
+.breadcrumb { margin-bottom: 16px; }
+.breadcrumb nav, .breadcrumb ol, .breadcrumb li, .breadcrumb span { color: var(--color-text-secondary); }
+.breadcrumb [aria-current='page'] { color: var(--color-text); font-weight: 600; }
+.app-notice { margin-bottom: 16px; }
+.table-tools h2 { font-size: 20px; line-height: 1.4; }
+.partner-detail-header { padding: 20px 24px 12px; }
+.astryx-card-button { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; text-align: left; border-radius: var(--radius-md); cursor: pointer; }
+.astryx-card-button:hover:not(:disabled) { filter: none; }
+.astryx-card-button:hover:not(:disabled) .astryx-card { border-color: var(--color-primary); }
+.detail-grid .contract-link-item { grid-column: 1 / -1; }
+.header-search input { border-color: var(--color-border-strong); background: var(--color-surface); font-size: 14px; }
+.header-search input:focus { outline: none; border-color: var(--color-primary); box-shadow: none; }
+.user-menu-panel { display: flex; align-items: center; gap: 12px; min-width: 260px; max-width: min(360px, calc(100vw - 24px)); }
+.user-menu-info { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.search-field-astryx { min-width: 240px; max-width: 100%; }
+.table-filters .search-field-astryx { flex: 1 1 240px; }
+.directory-live-state { margin-top: 4px; }
+.operation-overlay-card { max-width: 420px; text-align: center; }
+/* 掲示板の長いURLや長文が横にはみ出さないように折り返す */
+.message-list article, .message-list article p { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+/* 入力済みテキストと未入力プレースホルダーを判別しやすくする（AA 4.5:1 以上を維持） */
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-placeholder);
+  opacity: 1;
+}
+.astryx-selector.xv1l7n4 {
+  color: var(--color-placeholder);
+}
+@media (max-width: 850px) {
+  .desktop-shell, .desktop-shell.nav-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .side-nav { background: var(--color-surface); border-bottom: 1px solid var(--color-border); padding: 6px 12px; }
+  .side-nav nav { padding: 0; }
+  .side-nav nav button { min-height: 44px; min-width: 44px; padding: 8px 10px; }
+  .side-nav nav .nav-active { box-shadow: inset 0 -2px var(--color-primary); }
+  .desktop-content { padding: 16px 14px 20px; }
+}
+@media (max-width: 650px) {
+  .prototype-toolbar { height: 56px; padding: 8px 12px; }
+  .table-filters { flex-wrap: wrap; width: 100%; }
+  .search-field-astryx { min-width: 0; width: 100%; }
+}

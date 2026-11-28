@@ -1,0 +1,148 @@
+import {useState, type FormEvent} from 'react'
+import {Banner} from '@astryxdesign/core/Banner'
+import {Button} from '@astryxdesign/core/Button'
+import {Card} from '@astryxdesign/core/Card'
+import {Grid} from '@astryxdesign/core/Grid'
+import {Heading} from '@astryxdesign/core/Heading'
+import {HStack} from '@astryxdesign/core/HStack'
+import {Selector} from '@astryxdesign/core/Selector'
+import {TextInput} from '@astryxdesign/core/TextInput'
+import {VStack} from '@astryxdesign/core/VStack'
+import {type PartnerRegistrationOwner, type PartnerRegistrationOwnerLoadState} from '../../dataverseRegistrationOwnersApi'
+import {createPartnerRegistrationIdempotencyKey, PartnerRegistrationApiError, type PartnerLedgerRegistrationApi} from '../../partnerRegistrationApi'
+
+export function RegistrationForm({api, owners, ownersState, onCancel, onSaved}: {api: PartnerLedgerRegistrationApi; owners: PartnerRegistrationOwner[]; ownersState: PartnerRegistrationOwnerLoadState; onCancel: () => void; onSaved: (partnerId: string) => void}) {
+  const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle')
+  const [error, setError] = useState<PartnerRegistrationApiError>()
+  const [result, setResult] = useState<{partnerId: string; isReplay: boolean}>()
+  const [name, setName] = useState('')
+  const [industry, setIndustry] = useState('')
+  const [mainOwnerId, setMainOwnerId] = useState('')
+  const [address, setAddress] = useState('')
+  const [phone, setPhone] = useState('')
+  const [idempotencyKey] = useState(() => createPartnerRegistrationIdempotencyKey())
+  const selectedOwnerId = mainOwnerId || owners[0]?.id || ''
+  const ownerOptions = owners.map(owner => ({value: owner.id, label: owner.name}))
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (status === 'submitting' || status === 'success' || ownersState !== 'ready' || !owners.length) return
+    setStatus('submitting')
+    setError(undefined)
+    try {
+      const saved = await api.registerPartner({
+        name,
+        industry,
+        address,
+        phone,
+        mainOwnerId: selectedOwnerId,
+        idempotencyKey,
+      })
+      setResult(saved)
+      setStatus('success')
+    } catch (caught) {
+      const nextError = caught instanceof PartnerRegistrationApiError
+        ? caught
+        : new PartnerRegistrationApiError('登録できませんでした。入力内容はそのままなので、もう一度お試しください。', 'unknown')
+      setError(nextError)
+      setStatus('error')
+    }
+  }
+
+  const busy = status === 'submitting'
+  const locked = busy || status === 'success'
+  const ownerMessage = ownersState === 'loading'
+    ? '主担当候補を読み込んでいます。'
+    : ownersState === 'error'
+      ? '主担当候補を取得できません。ページを再読み込みして再試行してください。'
+      : !owners.length
+        ? '選択できる有効な主担当がありません。'
+        : undefined
+
+  return <section>
+    <Card padding={6} maxWidth={760}>
+      <form onSubmit={submit}>
+        <VStack gap={5}>
+          <Heading level={2}>取引先情報</Heading>
+          <VStack gap={4}>
+            <TextInput
+              label="会社名"
+              htmlName="name"
+              width="100%"
+              value={name}
+              onChange={setName}
+              placeholder="例：株式会社〇〇"
+              isRequired
+              isDisabled={locked}
+            />
+            <Grid columns={{minWidth: 260, max: 2}} gap={4}>
+              <TextInput
+                label="業種"
+                htmlName="industry"
+                width="100%"
+                value={industry}
+                onChange={setIndustry}
+                placeholder="例：IT・卸売など"
+                isDisabled={locked}
+              />
+              <Selector
+                label="主担当"
+                htmlName="mainOwnerId"
+                width="100%"
+                presentation="adaptive"
+                options={ownerOptions}
+                value={selectedOwnerId || undefined}
+                onChange={setMainOwnerId}
+                placeholder="主担当を選択"
+                isRequired
+                isLoading={ownersState === 'loading'}
+                isDisabled={locked || ownersState !== 'ready'}
+              />
+              <TextInput
+                label="住所"
+                htmlName="address"
+                width="100%"
+                value={address}
+                onChange={setAddress}
+                placeholder="例：東京都千代田区…"
+                isDisabled={locked}
+              />
+              <TextInput
+                label="代表電話"
+                htmlName="phone"
+                type="tel"
+                width="100%"
+                value={phone}
+                onChange={setPhone}
+                placeholder="例：03-0000-0000"
+                isDisabled={locked}
+              />
+            </Grid>
+          </VStack>
+          {ownerMessage && (
+            ownersState === 'error'
+              ? <Banner status="error" role="alert" title={ownerMessage} />
+              : <Banner status="info" role="status" title={ownerMessage} />
+          )}
+          <HStack gap={3} hAlign="end" wrap="wrap">
+            <Button type="button" variant="secondary" label="キャンセル" onClick={onCancel} />
+            <Button
+              type="submit"
+              variant="primary"
+              label={busy ? '登録中…' : status === 'success' ? '登録済み' : '登録'}
+              isLoading={busy}
+              isDisabled={!busy && (status === 'success' || ownersState !== 'ready' || !owners.length)}
+            />
+          </HStack>
+          {status === 'error' && error && <Banner status="error" role="alert" title={error.message} />}
+          {status === 'success' && result && <VStack gap={3}>
+            <Banner status="success" role="status" title="取引先を登録しました。新しい取引先は「未承認」の状態で始まります。" />
+            <HStack hAlign="start">
+              <Button type="button" variant="secondary" label="取引先リストで確認" onClick={() => onSaved(result.partnerId)} />
+            </HStack>
+          </VStack>}
+        </VStack>
+      </form>
+    </Card>
+  </section>
+}

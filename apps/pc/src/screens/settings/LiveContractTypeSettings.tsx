@@ -1,0 +1,187 @@
+import {useCallback, useEffect, useState, type FormEvent} from 'react'
+import {Badge} from '@astryxdesign/core/Badge'
+import {Banner} from '@astryxdesign/core/Banner'
+import {Button} from '@astryxdesign/core/Button'
+import {Card} from '@astryxdesign/core/Card'
+import {Divider} from '@astryxdesign/core/Divider'
+import {EmptyState} from '@astryxdesign/core/EmptyState'
+import {Heading} from '@astryxdesign/core/Heading'
+import {HStack} from '@astryxdesign/core/HStack'
+import {Spinner} from '@astryxdesign/core/Spinner'
+import {Text} from '@astryxdesign/core/Text'
+import {TextInput} from '@astryxdesign/core/TextInput'
+import {VStack} from '@astryxdesign/core/VStack'
+import {ContractTypeManagementError, type ContractTypeAdminItem, type ContractTypeManagementApi} from '../../contractTypeManagement'
+import {RefreshButton} from '../../TableControls'
+
+export function LiveContractTypeSettings({api}: {api: ContractTypeManagementApi}) {
+  const [state, setState] = useState<{status: 'idle' | 'loading' | 'ready' | 'error'; items: ContractTypeAdminItem[]; message?: string; messageKind?: 'success' | 'error'}>({status: 'idle', items: []})
+  const [newName, setNewName] = useState('')
+  const [newDisplayOrder, setNewDisplayOrder] = useState('')
+  const [editingId, setEditingId] = useState<string>()
+  const [editingName, setEditingName] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async (message?: string) => {
+    const messageKind = message ? 'success' as const : undefined
+    setState(current => ({status: 'loading', items: current.items, message, messageKind}))
+    try {
+      const items = await api.list()
+      setState({status: 'ready', items, message, messageKind})
+    } catch (error) {
+      setState({status: 'error', items: [], message: error instanceof ContractTypeManagementError ? error.message : '契約種類を読み込めませんでした。', messageKind: 'error'})
+    }
+  }, [api])
+
+  useEffect(() => { void load() }, [load])
+
+  const hasName = (name: string, exceptId?: string) => state.items.some(item => item.id !== exceptId && item.name.localeCompare(name.trim(), 'ja', {sensitivity: 'base'}) === 0)
+  const run = async (operation: () => Promise<void>, successMessage: string) => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await operation()
+      await load(successMessage)
+    } catch (error) {
+      setState(current => ({...current, status: current.status === 'idle' ? 'error' : current.status, message: error instanceof ContractTypeManagementError ? error.message : '契約種類を保存できませんでした。', messageKind: 'error'}))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const add = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (state.status !== 'ready') return
+    const name = newName.trim()
+    if (hasName(name)) { setState(current => ({...current, message: '同じ契約種類名は追加できません。', messageKind: 'error'})); return }
+    const displayOrder = newDisplayOrder.trim() ? Number(newDisplayOrder) : undefined
+    if (displayOrder !== undefined && (!Number.isInteger(displayOrder) || displayOrder < 0)) { setState(current => ({...current, message: '表示順は0以上の整数で指定してください。', messageKind: 'error'})); return }
+    await run(async () => { await api.create({name, displayOrder}); setNewName(''); setNewDisplayOrder('') }, '契約種類を追加しました。')
+  }
+
+  const rename = async (id: string) => {
+    const name = editingName.trim()
+    if (hasName(name, id)) { setState(current => ({...current, message: '同じ契約種類名は設定できません。', messageKind: 'error'})); return }
+    await run(async () => { await api.rename(id, name); setEditingId(undefined); setEditingName('') }, '契約種類名を変更しました。')
+  }
+
+  const retire = async (item: ContractTypeAdminItem) => {
+    if (item.state === 'Inactive') return
+    await run(() => api.retire(item.id), '契約種類を廃止しました。既存契約の記録は保持します。')
+  }
+
+  const activeCount = state.items.filter(item => item.state === 'Active').length
+  const isErrorMessage = state.status === 'error' || state.messageKind === 'error'
+  return <section aria-label="契約種類の管理" style={{minWidth: 0}}>
+    <Card padding={5}>
+      <VStack gap={4}>
+        <HStack hAlign="between" vAlign="start" gap={3} wrap="wrap">
+          <VStack gap={1} style={{minWidth: 0, flex: '1 1 200px'}}>
+            <Heading level={2}>契約種類</Heading>
+            <Text type="supporting" color="secondary" as="p">契約を登録するときに選べる種類です。追加・名前の変更・廃止はシステム管理者が行います。</Text>
+          </VStack>
+          <RefreshButton onClick={() => void load()} disabled={busy}/>
+        </HStack>
+        {state.status === 'error' && (
+          <Banner status="error" role="alert" title={state.message ?? '契約種類を読み込めませんでした。'} description="再読み込みしてください。"/>
+        )}
+        {state.status !== 'error' && state.message && (
+          <Banner
+            status={isErrorMessage ? 'error' : 'success'}
+            role={isErrorMessage ? 'alert' : 'status'}
+            title={state.message}
+          />
+        )}
+        {state.status === 'loading' && (
+          <HStack gap={3} vAlign="center" role="status">
+            <Spinner size="sm"/>
+            <Text color="secondary">読み込み中…</Text>
+          </HStack>
+        )}
+        {state.status !== 'error' && (
+          <VStack gap={4}>
+            <form onSubmit={add}>
+              <HStack gap={3} vAlign="end" wrap="wrap">
+                <div style={{flex: '2 1 180px', minWidth: 0}}>
+                  <TextInput
+                    label="契約種類名"
+                    isRequired
+                    value={newName}
+                    onChange={value => setNewName(value.slice(0, 200))}
+                    placeholder="例：秘密保持契約"
+                    isDisabled={busy || state.status !== 'ready'}
+                    width="100%"
+                  />
+                </div>
+                <div style={{flex: '1 1 110px', minWidth: 0}}>
+                  <TextInput
+                    label="表示順"
+                    inputMode="numeric"
+                    value={newDisplayOrder}
+                    onChange={setNewDisplayOrder}
+                    placeholder="任意"
+                    isDisabled={busy || state.status !== 'ready'}
+                    width="100%"
+                  />
+                </div>
+                <Button variant="primary" type="submit" label={busy ? '保存中…' : '追加'} isDisabled={busy || state.status !== 'ready'} isLoading={busy}/>
+              </HStack>
+            </form>
+            <Text type="supporting" color="secondary" as="p">
+              有効 {activeCount}件 ／ 全{state.items.length}件。廃止しても、登録済みの契約はそのまま残ります。
+            </Text>
+            <Divider/>
+            {state.items.length > 0 ? (
+              <VStack as="ul" gap={0} style={{margin: 0, padding: 0, listStyle: 'none'}}>
+                {state.items.map((item, index) => (
+                  <li key={item.id} style={{minWidth: 0}}>
+                    {index > 0 && <Divider/>}
+                    {editingId === item.id ? (
+                      <HStack gap={2} vAlign="center" wrap="wrap" paddingBlock={3}>
+                        <div style={{flex: '1 1 180px', minWidth: 0}}>
+                          <TextInput
+                            label={`${item.name}の契約種類名`}
+                            isLabelHidden
+                            value={editingName}
+                            onChange={value => setEditingName(value.slice(0, 200))}
+                            isDisabled={busy}
+                            width="100%"
+                          />
+                        </div>
+                        <HStack gap={2} wrap="wrap">
+                          <Button variant="primary" size="sm" type="button" label="保存" onClick={() => void rename(item.id)} isDisabled={busy}/>
+                          <Button variant="secondary" size="sm" type="button" label="取消" onClick={() => {setEditingId(undefined); setEditingName('')}} isDisabled={busy}/>
+                        </HStack>
+                      </HStack>
+                    ) : (
+                      <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap" paddingBlock={3}>
+                        <VStack gap={1} style={{flex: '1 1 160px', minWidth: 0}}>
+                          <Text weight="semibold" style={{overflowWrap: 'anywhere'}}>{item.name}</Text>
+                          <HStack gap={2} vAlign="center" wrap="wrap">
+                            <Badge
+                              variant={item.state === 'Active' ? (item.selectable ? 'success' : 'warning') : 'neutral'}
+                              label={item.state === 'Active' ? (item.selectable ? '有効' : '有効（選択不可）') : '廃止'}
+                            />
+                            {item.displayOrder !== undefined && (
+                              <Text type="supporting" color="secondary">{`表示順 ${item.displayOrder}`}</Text>
+                            )}
+                          </HStack>
+                        </VStack>
+                        <HStack gap={2} wrap="wrap">
+                          <Button variant="secondary" size="sm" type="button" label="名称変更" onClick={() => {setEditingId(item.id); setEditingName(item.name)}} isDisabled={busy}/>
+                          <Button variant="destructive" size="sm" type="button" label="廃止" onClick={() => void retire(item)} isDisabled={busy || item.state === 'Inactive'}/>
+                        </HStack>
+                      </HStack>
+                    )}
+                  </li>
+                ))}
+              </VStack>
+            ) : state.status !== 'loading' ? (
+              <EmptyState isCompact title="契約種類がありません。追加できます。"/>
+            ) : null}
+          </VStack>
+        )}
+      </VStack>
+    </Card>
+  </section>
+}

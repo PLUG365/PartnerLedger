@@ -3,6 +3,11 @@ import type { PartnerDirectoryItem } from './partnerDirectory'
 
 export type PartnerEditTarget = 'companyName' | 'tradingStatus' | 'address' | 'phone' | 'mainOwner'
 
+export function selectableMainOwners<T extends {id: string}>(owners: T[], currentMainOwnerId?: string): T[] {
+  const current = currentMainOwnerId?.toLowerCase()
+  return owners.filter(owner => owner.id.toLowerCase() !== current)
+}
+
 export type PartnerDirectUpdateInput = {
   partner: PartnerDirectoryItem
   target: PartnerEditTarget

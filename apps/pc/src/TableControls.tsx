@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter, RotateCw, Search, X } from 'lucide-react'
+import { Button } from '@astryxdesign/core/Button'
+import { TextInput } from '@astryxdesign/core/TextInput'
 import { filterOptions, type TableColumn, type TableViewState } from './tableView'
 
 type HeaderProps<T> = {
@@ -71,7 +73,10 @@ function ColumnFilter<T>({column, rows, selected, onChange}: {column: TableColum
         {options.map(option => <label key={option.value}><input type="checkbox" checked={selected.includes(option.value)} onChange={() => toggleValue(option.value)}/><span>{option.value}</span><small>{option.count}</small></label>)}
         {!options.length && <p className="empty-state">候補がありません。</p>}
       </div>
-      <div className="column-filter-actions"><button className="secondary-button" type="button" disabled={!selected.length} onClick={() => onChange([])}>解除</button><button className="primary-button" type="button" onClick={() => setPosition(undefined)}>閉じる</button></div>
+      <div className="column-filter-actions">
+        <Button label="解除" variant="secondary" size="sm" isDisabled={!selected.length} onClick={() => onChange([])}/>
+        <Button label="閉じる" variant="primary" size="sm" onClick={() => setPosition(undefined)}/>
+      </div>
     </div>}
   </>
 }
@@ -83,9 +88,9 @@ export function FilterSummary({count, total, activeFilters, onClear}: {count: nu
 }
 
 export function RefreshButton({onClick, disabled}: {onClick: () => void; disabled?: boolean}) {
-  return <button className="secondary-button refresh-button" type="button" aria-label="再読み込み" title="再読み込み" onClick={onClick} disabled={disabled}><RotateCw className="nav-icon" aria-hidden="true" strokeWidth={1.8}/><span className="refresh-label">再読み込み</span></button>
+  return <Button className="refresh-button" variant="secondary" label="再読み込み" icon={<RotateCw className="nav-icon" aria-hidden="true" strokeWidth={1.8}/>} onClick={onClick} isDisabled={disabled}/>
 }
 
 export function SearchField({label, placeholder, value, onChange}: {label: string; placeholder: string; value: string; onChange: (value: string) => void}) {
-  return <label className="search-field"><Search className="field-icon" aria-hidden="true" strokeWidth={1.8}/><input aria-label={label} placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)}/>{value && <button aria-label="検索をクリア" type="button" onClick={() => onChange('')}><X className="nav-icon" aria-hidden="true" strokeWidth={1.8}/></button>}</label>
+  return <TextInput containerClassName="search-field-astryx" label={label} isLabelHidden placeholder={placeholder} value={value} onChange={onChange} startIcon={<Search size={16} aria-hidden="true" strokeWidth={1.8}/>} hasClear/>
 }

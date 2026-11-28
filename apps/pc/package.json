@@ -11,12 +11,16 @@
     "preview:ui": "vite --config vite.preview.config.ts"
   },
   "dependencies": {
+    "@astryxdesign/core": "0.7.17",
+    "@astryxdesign/theme-neutral": "0.7.17",
     "@microsoft/power-apps": "^1.2.5",
+    "@stylexjs/stylex": "0.19.2",
     "lucide-react": "^1.43.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "0.7.17",
     "@eslint/js": "^9.39.1",
     "@microsoft/power-apps-cli": "1.0.1",
     "@microsoft/power-apps-vite": "^1.0.2",
