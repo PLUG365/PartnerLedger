@@ -1234,3 +1234,13 @@ th.queue-action-cell, td.queue-action-cell { width: 1%; white-space: nowrap; }
 .review-drawer { width: min(720px, calc(100vw - 32px)); padding: 0; }
 .review-drawer .business-card-review-panel { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
 @media (max-width: 650px) { .review-drawer { width: calc(100vw - 16px); } }
+
+/* 2026-11-28 iPhoneで入力欄にフォーカスすると画面が拡大される対策。
+   iOS Safari は文字サイズ16px未満の入力欄にフォーカスすると自動で拡大する。
+   PC画面の密度は保ち、タッチ端末だけ16px以上にする。各画面の入力欄の指定より確実に勝たせるため !important を使う。
+   利用者のピンチ拡大は止めない（viewport に maximum-scale を付けない）。
+   :root の font-size が 14px のため 1rem は14pxになる。基準は rem ではなく 16px に固定する
+   （max(1rem, 1em) では14pxになり、iPhoneで16/14=1.143倍に拡大されたのを実機で計測して確認）。 */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: max(16px, 1em) !important; }
+}
