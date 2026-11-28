@@ -76,7 +76,7 @@ export function createCardPartnerSearchApi(service: StandardCardPartnerSearchSer
       try {
         result = await service.getAll({
           select: ['pl_partnerid', 'pl_name', '_pl_mainownerlookup_value'],
-          filter: `statecode eq 0 and contains(pl_name,'${containsLiteral(term)}')`,
+          filter: `statecode eq 0 and pl_tradingstatuscode ne 100000003 and contains(pl_name,'${containsLiteral(term)}')`,
           orderBy: ['pl_name asc'],
           top: 20,
         })

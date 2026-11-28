@@ -55,7 +55,7 @@ Auto-created Access Teamは採用しない。行ごとのTemplateと個人メン
 | 論理テーブル | 責務 | 主なLookup／関連 | 状態・不変条件 |
 | --- | --- | --- | --- |
 | 取引先 | 会社情報、正規化名、取引状態、確認状態、主担当、登録元 | 主管Team、主担当User | 取引状態と会社確認状態を分離。終了はアーカイブ表示で、物理削除しない |
-| 担当者 | 氏名、部署、役職、連絡先、担当者固有の登録者・登録日 | 取引先（必須。登録後不変） | 在籍／休職／退職。退職はアーカイブ表示 |
+| 担当者 | 氏名、部署、役職、連絡先、担当者固有の登録者・登録日、削除理由・削除日時・削除実行者 | 取引先（必須。登録後不変）、削除実行User | 在籍／休職／退職／削除済み。退職はアーカイブ表示、削除済みは物理削除せず管理者のみ復元可能 |
 | 契約 | 契約名、種類、終了日、解約通知期限、更新判断期限、自動更新、外部リンク | 取引先、契約種類、主管Team | 1社に複数契約。同じ契約種類も複数可。期限超過は状態と別の算出表示 |
 | 名刺取込バッチ | 単票／一括の受付単位、処理順、件数 | 登録User | 受付中／受付完了。画像明細から進捗を集計 |
 | 名刺取込 | 不変の取込ID、現行入力版、登録先、登録完了記録 | バッチ、取引先、担当者 | 未登録／登録済み。取込ID＋入力版でOCRジョブを一意化 |
@@ -96,7 +96,7 @@ Auto-created Access Teamは採用しない。行ごとのTemplateと個人メン
 | --- | --- | --- | --- |
 | 業務状態 | `pl_Partner.pl_TradingStatusCode` | 未承認／取引中／休止中／終了 | Choice適用済み。取引先画面・集計で使う |
 | 同一性確認 | （廃止）`pl_Partner.pl_IdentityStatusCode` | — | 2026-09-26に列ごと削除（ユーザー判断）。確認済みにする機能が初回リリースに無く、常に未確認だったため。未承認かどうかは取引状態で分かる |
-| 担当者状態 | `pl_Contact.pl_StatusCode` | 在籍／休職／退職 | Choice適用済み。退職はアーカイブ表示 |
+| 担当者状態 | `pl_Contact.pl_StatusCode` | 在籍（`100000000`）／休職（`100000001`）／退職（`100000002`）／削除済み（`100000003`） | Choice適用済み。退職はアーカイブ表示、削除済みは論理削除（`statecode=1`、`pl_DeletedReason`/`pl_DeletedAt`/`pl_DeletedByLookup`と`pl_OperationLog`で監査、管理者のみ復元可。2026-11-29追加） |
 | 契約状態 | `pl_Contract.pl_ContractStatusCode` | 締結済み／終了 | Choice適用済み。期限3種と分離する |
 | 内部処理状態 | `pl_CaptureBatch.pl_BatchStatusCode`、`pl_CardCapture.pl_CaptureStatusCode`、`pl_CardInputVersion.pl_ImageStateCode`、`pl_CardInputVersion.pl_InputStateCode`、`pl_OcrJob.pl_JobStatusCode`、`pl_BusinessCardReview.pl_ReviewStatusCode`、`pl_Request.pl_RequestStatusCode`ほか | 受付・同期・OCR・確認・申請の有限状態 | 画面表示とサーバー状態機械の契約を先に固定し、Choice化対象を個別に決定 |
 

@@ -22,6 +22,19 @@ export type ArchiveContactItem = {
   state: 'Active' | 'Inactive'
 }
 
+export type DeletedContactItem = {
+  id: string
+  name: string
+  partnerId: string
+  partnerName: string
+  departmentRole?: string
+  status: '削除済み'
+  deletedReason?: string
+  deletedAt?: string
+  deletedByName?: string
+  state: 'Active' | 'Inactive'
+}
+
 export type ArchiveDirectoryOperationResult = {
   success: boolean
   data: unknown
@@ -31,17 +44,19 @@ export type ArchiveDirectoryOperationResult = {
 export type ArchiveDirectoryInvoker = {
   listArchivedPartners: () => Promise<ArchiveDirectoryOperationResult>
   listArchivedContacts: () => Promise<ArchiveDirectoryOperationResult>
+  listDeletedContacts?: () => Promise<ArchiveDirectoryOperationResult>
 }
 
 export type ArchiveDirectoryApi = {
   listArchivedPartners: () => Promise<ArchivePartnerItem[]>
   listArchivedContacts: () => Promise<ArchiveContactItem[]>
+  listDeletedContacts?: () => Promise<DeletedContactItem[]>
 }
 
 export type ArchiveDirectoryLoadState =
   | {status: 'idle'}
   | {status: 'loading'}
-  | {status: 'ready'; partners: ArchivePartnerItem[]; contacts: ArchiveContactItem[]}
+  | {status: 'ready'; partners: ArchivePartnerItem[]; contacts: ArchiveContactItem[]; deletedContacts?: DeletedContactItem[]}
   | {status: 'error'; message: string}
 
 export class ArchiveDirectoryError extends Error {
@@ -59,6 +74,7 @@ const formattedMainOwnerName = '_pl_mainownerlookup_value@OData.Community.Displa
 const formattedRegisteredByName = '_pl_registeredbylookup_value@OData.Community.Display.V1.FormattedValue'
 const formattedOwnerName = '_ownerid_value@OData.Community.Display.V1.FormattedValue'
 const formattedCreatedByName = '_createdby_value@OData.Community.Display.V1.FormattedValue'
+const formattedDeletedByName = '_pl_deletedbylookup_value@OData.Community.Display.V1.FormattedValue'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -99,6 +115,13 @@ function requireRetiredStatus(value: Record<string, unknown>): void {
   const code = value.pl_statuscode
   const isRetired = name === '退職' || code === 100000002 || code === '100000002'
   if (!isRetired) throw new ArchiveDirectoryError('アーカイブ担当者の在籍状態が不正です。', 'invalid-response')
+}
+
+function requireDeletedStatus(value: Record<string, unknown>): void {
+  const name = optionalString(value.pl_statuscodename, '在籍状態')
+  const code = value.pl_statuscode
+  const isDeleted = name === '削除済み' || code === 100000003 || code === '100000003'
+  if (!isDeleted) throw new ArchiveDirectoryError('削除済み担当者の在籍状態が不正です。', 'invalid-response')
 }
 
 function optionalDate(value: unknown, field: string): string | undefined {
@@ -153,6 +176,30 @@ function parseArchivedContact(value: unknown, index: number): ArchiveContactItem
   }
 }
 
+function parseDeletedContact(value: unknown, index: number): DeletedContactItem {
+  if (!isRecord(value)) throw new ArchiveDirectoryError('削除済み担当者一覧の' + (index + 1) + '件目が不正です。', 'invalid-response')
+  const id = requireGuid(value.pl_contactid, 'ContactId')
+  const name = requireString(value.pl_name, '担当者名')
+  const partnerId = requireGuid(value._pl_partnerlookup_value, '親取引先Id')
+  const state = requireState(value.statecode, '担当者の状態')
+  requireDeletedStatus(value)
+  return {
+    id,
+    name,
+    partnerId,
+    partnerName: optionalString(value.pl_partnerlookupname, '親取引先名')
+      ?? optionalString(value[formattedPartnerLookupName], '親取引先名')
+      ?? '取引先名未取得',
+    departmentRole: optionalString(value.pl_departmentrole, '部署・役職'),
+    status: '削除済み',
+    deletedReason: optionalString(value.pl_deletedreason, '削除理由'),
+    deletedAt: optionalDate(value.pl_deletedat, '削除日時'),
+    deletedByName: optionalString(value.pl_deletedbylookupname, '削除実行者')
+      ?? optionalString(value[formattedDeletedByName], '削除実行者'),
+    state,
+  }
+}
+
 function parseUnique<T>(data: unknown, label: string, parse: (value: unknown, index: number) => T, idOf: (item: T) => string): T[] {
   if (!Array.isArray(data)) throw new ArchiveDirectoryError(label + 'の配列応答がありません。', 'invalid-response')
   const items = data.map(parse)
@@ -167,6 +214,10 @@ export function parseArchivedPartners(data: unknown): ArchivePartnerItem[] {
 
 export function parseArchivedContacts(data: unknown): ArchiveContactItem[] {
   return parseUnique(data, '退職担当者一覧', parseArchivedContact, item => item.id)
+}
+
+export function parseDeletedContacts(data: unknown): DeletedContactItem[] {
+  return parseUnique(data, '削除済み担当者一覧', parseDeletedContact, item => item.id)
 }
 
 function requireOperationSuccess(result: ArchiveDirectoryOperationResult, operation: string): void {
@@ -194,6 +245,17 @@ export function createArchiveDirectoryApi(invoker: ArchiveDirectoryInvoker): Arc
       }
       requireOperationSuccess(result, '退職担当者一覧')
       return parseArchivedContacts(result.data)
+    },
+    listDeletedContacts: async () => {
+      if (!invoker.listDeletedContacts) return []
+      let result: ArchiveDirectoryOperationResult
+      try {
+        result = await invoker.listDeletedContacts()
+      } catch {
+        throw new ArchiveDirectoryError('削除済み担当者一覧を取得できませんでした。', 'transport-error')
+      }
+      requireOperationSuccess(result, '削除済み担当者一覧')
+      return parseDeletedContacts(result.data)
     },
   }
 }

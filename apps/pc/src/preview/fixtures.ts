@@ -53,10 +53,10 @@ const partners: Row[] = partnerSeeds.map(([name, industry, address, phone, statu
 })
 
 // ---- 担当者 ----
-const contactStatus = { '在籍': 100000000, '休職': 100000001, '退職': 100000002 } as const
+const contactStatus = { '在籍': 100000000, '休職': 100000001, '退職': 100000002, '削除済み': 100000003 } as const
 type ContactStatus = keyof typeof contactStatus
-// [氏名, 取引先の番号, 部署・役職, メール, 電話, 在籍状態, statecode]
-const contactSeeds: Array<[string, number, string, string, string, ContactStatus, number]> = [
+// [氏名, 取引先の番号, 部署・役職, メール, 電話, 在籍状態, statecode, 削除理由?]
+const contactSeeds: Array<[string, number, string, string, string, ContactStatus, number, string?]> = [
   ['見本 次郎', 0, '営業部 部長', 'jiro@example.invalid', '03-0000-1001', '在籍', 0],
   ['サンプル 三郎', 1, '', '', '', '在籍', 0],
   ['とても長い氏名の確認用担当者さんのお名前', 0, '経営企画本部 デジタルトランスフォーメーション推進室 室長代理', 'long.name.contact@example.invalid', '090-0000-1003', '在籍', 0],
@@ -64,14 +64,25 @@ const contactSeeds: Array<[string, number, string, string, string, ContactStatus
   ['見本 五郎', 4, '代表取締役', 'goro@example.invalid', '011-000-1005', '在籍', 0],
   ['退職済み 六郎', 0, '元・営業部', 'rokuro@example.invalid', '03-0000-1006', '退職', 0],
   ['アーカイブ 七海', 6, '元・店長', '', '052-000-1007', '退職', 1],
+  ['誤登録 八郎', 0, '営業部', 'hachiro@example.invalid', '03-0000-1008', '削除済み', 1, '名刺取込時に誤って二重登録したため削除しました（長文折り返し確認用のサンプル理由テキスト）。'],
 ]
 const contactId = (index: number) => id(200 + index)
-const contacts: Row[] = contactSeeds.map(([name, partnerIndex, role, email, phone, status, state], i) => ({
+const contacts: Row[] = contactSeeds.map(([name, partnerIndex, role, email, phone, status, state, deletedReason], i) => ({
   pl_contactid: contactId(i), pl_name: name, _pl_partnerlookup_value: partnerId(partnerIndex),
   pl_partnerlookupname: partnerSeeds[partnerIndex][0], [`_pl_partnerlookup_value${FV}`]: partnerSeeds[partnerIndex][0],
   pl_departmentrole: role, pl_email: email, pl_phone: phone,
   pl_statuscode: contactStatus[status], pl_statuscodename: status, [`pl_statuscode${FV}`]: status,
-  pl_registeredat: `2026-11-${String(20 + i).padStart(2, '0')}T09:00:00Z`, statecode: state,
+  pl_registeredat: `2026-11-${String(20 + i).padStart(2, '0')}T09:00:00Z`,
+  _createdby_value: i === 0 ? PREVIEW_USER_ID : users[1].id,
+  [`_createdby_value${FV}`]: i === 0 ? users[0].name : users[1].name,
+  ...(status === '削除済み' ? {
+    pl_deletedreason: deletedReason ?? '誤登録',
+    pl_deletedat: '2026-11-28T09:00:00Z',
+    _pl_deletedbylookup_value: PREVIEW_USER_ID,
+    pl_deletedbylookupname: users[0].name,
+    [`_pl_deletedbylookup_value${FV}`]: users[0].name,
+  } : {}),
+  statecode: state,
 }))
 
 // ---- 契約種類・契約 ----

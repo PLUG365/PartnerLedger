@@ -118,6 +118,30 @@ const client = {
     return ok(row)
   },
   async updateRecordAsync(table: string, recordId: string, changes: Record<string, unknown>): Promise<Result<unknown>> {
+    const key = primaryKey(table)
+    const row = (tables[table] ?? []).find(r => String(r[key] ?? '').toLowerCase() === recordId.toLowerCase())
+    if (row) {
+      Object.assign(row, changes)
+      if (table === 'pl_contacts' && typeof changes.pl_statuscode === 'number') {
+        const label = changes.pl_statuscode === 100000000 ? '在籍'
+          : changes.pl_statuscode === 100000001 ? '休職'
+            : changes.pl_statuscode === 100000002 ? '退職'
+              : changes.pl_statuscode === 100000003 ? '削除済み'
+                : undefined
+        if (label) {
+          row.pl_statuscodename = label
+          row['pl_statuscode@OData.Community.Display.V1.FormattedValue'] = label
+        }
+        if (changes.pl_statuscode === 100000003) {
+          row.pl_deletedat = new Date().toISOString()
+          row.pl_deletedbylookupname = '確認 太郎'
+        } else if (changes.pl_statuscode === 100000000) {
+          row.pl_deletedreason = null
+          row.pl_deletedat = null
+          row.pl_deletedbylookupname = null
+        }
+      }
+    }
     log('update', table, recordId, changes)
     return ok({ ...changes })
   },

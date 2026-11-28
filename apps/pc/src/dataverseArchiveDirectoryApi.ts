@@ -28,6 +28,18 @@ export const archiveContactSelect = [
   'statecode',
 ]
 
+export const deletedContactSelect = [
+  'pl_contactid',
+  'pl_name',
+  '_pl_partnerlookup_value',
+  'pl_departmentrole',
+  'pl_statuscode',
+  'pl_deletedreason',
+  'pl_deletedat',
+  '_pl_deletedbylookup_value',
+  'statecode',
+]
+
 function asPartnerResult(result: IOperationResult<Pl_partners[]>): ArchiveDirectoryOperationResult {
   return {success: result.success, data: result.data, error: result.error}
 }
@@ -45,8 +57,14 @@ const generatedArchiveDirectoryApi: ArchiveDirectoryApi = createArchiveDirectory
   })),
   listArchivedContacts: async () => asContactResult(await Pl_contactsService.getAll({
     select: archiveContactSelect,
-    filter: 'statecode eq 1 or pl_statuscode eq 100000002',
+    filter: 'pl_statuscode eq 100000002',
     orderBy: ['pl_name asc'],
+    maxPageSize: 100,
+  })),
+  listDeletedContacts: async () => asContactResult(await Pl_contactsService.getAll({
+    select: deletedContactSelect,
+    filter: 'pl_statuscode eq 100000003',
+    orderBy: ['pl_deletedat desc', 'pl_name asc'],
     maxPageSize: 100,
   })),
 })

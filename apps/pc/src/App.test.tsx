@@ -479,3 +479,47 @@ describe('承認設定の画面', () => {
     expect(html).toContain('ほかの管理者が先に変更しました。')
   })
 })
+
+describe('担当者の論理削除と管理者復元UI', () => {
+  const creatorId = '11111111-1111-4111-8111-111111111111'
+  const otherId = '22222222-2222-4222-8222-222222222222'
+  const createdContact = {...contact, createdById: creatorId}
+
+  it('登録本人とシステム管理者にのみ削除ボタンを表示し、それ以外には表示しない', () => {
+    const creatorHtml = renderToStaticMarkup(<LiveContactDetail contact={createdContact} currentUserId={creatorId} isAdministrator={false} onClose={() => {}}/>)
+    expect(creatorHtml).toContain('この担当者を削除')
+    expectPlainLanguage(creatorHtml)
+
+    const adminHtml = renderToStaticMarkup(<LiveContactDetail contact={createdContact} currentUserId={otherId} isAdministrator={true} onClose={() => {}}/>)
+    expect(adminHtml).toContain('この担当者を削除')
+
+    const otherHtml = renderToStaticMarkup(<LiveContactDetail contact={createdContact} currentUserId={otherId} isAdministrator={false} onClose={() => {}}/>)
+    expect(otherHtml).not.toContain('この担当者を削除')
+  })
+
+  it('アーカイブの削除した担当者タブはシステム管理者にのみ表示する', () => {
+    const archiveReady = {
+      status: 'ready' as const,
+      partners: [],
+      contacts: [],
+      deletedContacts: [{
+        id: '99999999-9999-4999-8999-999999999999',
+        name: '誤登録 担当者',
+        partnerId: partner.id,
+        partnerName: partner.name,
+        status: '削除済み' as const,
+        deletedReason: '二重登録のため',
+        deletedAt: '2026-11-28T09:00:00Z',
+        deletedByName: '管理 太郎',
+        state: 'Inactive' as const,
+      }],
+    }
+    const generalHtml = renderToStaticMarkup(<LiveArchiveView state={archiveReady} canRestoreDeleted={false} onRefresh={() => {}}/>)
+    expect(generalHtml).not.toContain('削除した担当者')
+    expectPlainLanguage(generalHtml)
+
+    const adminHtml = renderToStaticMarkup(<LiveArchiveView state={archiveReady} canRestoreDeleted={true} onRefresh={() => {}}/>)
+    expect(adminHtml).toContain('削除した担当者')
+    expectPlainLanguage(adminHtml)
+  })
+})

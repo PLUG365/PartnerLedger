@@ -87,7 +87,15 @@ describe('Dataverse担当者一覧の読み取り契約', () => {
     expect(parseContactDirectory([{...validRecord, pl_partnerlookupname: undefined}])[0].partnerName).toBe('取引先名未取得')
     expect(() => parseContactDirectory([{...validRecord, pl_partnerlookupname: undefined, [formattedPartnerLookupName]: 123}])).toThrowError(/親取引先名/)
     expect(() => parseContactDirectory([{...validRecord, pl_statuscode: 'invalid'}])).toThrowError(/在籍状態/)
+    expect(() => parseContactDirectory([{...validRecord, pl_statuscode: 100000003}])).toThrowError(/在籍状態/)
+    expect(() => parseContactDirectory([{...validRecord, pl_statuscodename: '削除済み'}])).toThrowError(/在籍状態/)
+    expect(() => parseContactDirectory([{...validRecord, _createdby_value: 'not-a-guid'}])).toThrowError(/登録者Id/)
     expect(() => parseContactDirectory([{...validRecord, statecode: 1}])).toThrowError(/状態/)
     expect(() => parseContactDirectory([validRecord, validRecord])).toThrowError(/重複/)
+  })
+
+  it('登録者Id（_createdby_value）が有効なGUIDなら保持する', () => {
+    const creatorId = '66666666-6666-4666-8666-666666666666'
+    expect(parseContactDirectory([{...validRecord, _createdby_value: creatorId}])[0].createdById).toBe(creatorId)
   })
 })

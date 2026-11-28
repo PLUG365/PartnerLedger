@@ -60,6 +60,8 @@ namespace PartnerLedger.Plugins
             ContactStandardCreateContract.ApplyServerDerivedAttributes(target!, result.Value, initiatingUserId);
         }
 
+        private const int EndedPartnerTradingStatusCode = 100000003;
+
         private static void EnsureParentReadableAndActive(
             IOrganizationService service,
             Guid partnerId)
@@ -70,7 +72,7 @@ namespace PartnerLedger.Plugins
                 parent = service.Retrieve(
                     "pl_partner",
                     partnerId,
-                    new ColumnSet("statecode"));
+                    new ColumnSet("statecode", "pl_tradingstatuscode"));
             }
             catch (Exception exception)
             {
@@ -83,6 +85,13 @@ namespace PartnerLedger.Plugins
             {
                 throw new InvalidPluginExecutionException(
                     "非アクティブな取引先へ担当者を登録できません。");
+            }
+
+            var tradingStatus = parent.GetAttributeValue<OptionSetValue>("pl_tradingstatuscode");
+            if (tradingStatus != null && tradingStatus.Value == EndedPartnerTradingStatusCode)
+            {
+                throw new InvalidPluginExecutionException(
+                    "取引終了した取引先へ担当者を登録できません。");
             }
         }
 

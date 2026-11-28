@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Query;
 
 namespace PartnerLedger.Plugins
 {
     /// <summary>
-    /// 担当者の標準Updateで、作成時の所属・登録日・再送キー・実行主体を不変にする。
-    /// 作成後の氏名・在籍状態・連絡先の編集は標準CRUDの範囲に残すが、所属変更は
-    /// 退職＋新規登録の業務導線へ分離する。画面のread-only表示だけに依存しない。
+    /// 担当者の標準Updateで、作成時の所属・登録日・再送キー・実行主体を不変にし、
+    /// 退職（100000002）・論理削除（100000003）・管理者による復元をサーバー側で強制する。
+    /// 画面の表示制御だけに依存しない。
     /// </summary>
     public sealed class ContactStandardUpdateGuardPlugin : PluginBase
     {
@@ -30,33 +31,76 @@ namespace PartnerLedger.Plugins
                 ? context.InputParameters["Target"] as Entity
                 : null;
             Entity? existing = null;
-            if (target != null && target.Attributes.Contains(ContactStandardCreateContract.StatusAttribute))
+            if (target != null && target.Id != Guid.Empty)
             {
-                if (target.Id == Guid.Empty)
-                {
-                    throw new InvalidPluginExecutionException("標準担当者Updateの対象IDがありません。");
-                }
+                var preImage = context.PreEntityImages != null && context.PreEntityImages.Contains(PreImageAlias)
+                    ? context.PreEntityImages[PreImageAlias]
+                    : null;
 
-                // The guard step runs as the Calling User, preserving the same record
-                // access boundary as the standard Update. Use a narrow pre-image instead
-                // of retrieving the row with elevated privileges. The step registration
-                // must provide exactly the columns required by ValidateRetirementTransition.
-                if (context.PreEntityImages == null || !context.PreEntityImages.Contains(PreImageAlias))
-                {
-                    throw new InvalidPluginExecutionException(
-                        "担当者の現在状態を確認できるPre Imageがないため、在籍状態を変更できません。");
-                }
+                // 削除・復元・削除済み行の改ざん防止では createdby と現在状態の両方が必要。
+                // PreImage が無い場合も SystemService で最新行を取得して Fail-Closed にする。
+                var requiresFullExisting = preImage == null
+                    || IsDeleteRequest(target)
+                    || IsRestoreRequest(target, preImage)
+                    || IsDeletedExisting(preImage)
+                    || target.Attributes.Contains(ContactDeletionContract.DeletedReasonAttribute);
 
-                existing = context.PreEntityImages[PreImageAlias];
+                if (requiresFullExisting)
+                {
+                    existing = localPluginContext.SystemService.Retrieve(
+                        ContactStandardCreateContract.EntityName,
+                        target.Id,
+                        new ColumnSet(
+                            StateAttribute,
+                            StatusReasonAttribute,
+                            ContactStandardCreateContract.StatusAttribute,
+                            "createdby",
+                            ContactStandardCreateContract.PartnerLookupAttribute));
+                }
+                else if (target.Attributes.Contains(ContactStandardCreateContract.StatusAttribute))
+                {
+                    if (preImage == null)
+                    {
+                        throw new InvalidPluginExecutionException(
+                            "担当者の現在状態を確認できるPre Imageがないため、在籍状態を変更できません。");
+                    }
+
+                    existing = preImage;
+                }
+                else
+                {
+                    existing = preImage;
+                }
+            }
+            else if (target != null && target.Attributes.Contains(ContactStandardCreateContract.StatusAttribute))
+            {
+                throw new InvalidPluginExecutionException("標準担当者Updateの対象IDがありません。");
             }
 
-            Validate(target, existing);
+            ValidateAndProcess(
+                target,
+                existing,
+                context.InitiatingUserId,
+                DateTime.UtcNow,
+                localPluginContext.SystemService);
         }
 
         public static void Validate(Entity? target)
             => Validate(target, null);
 
         public static void Validate(Entity? target, Entity? existing)
+            => ValidateAndProcess(target, existing, Guid.Empty, DateTime.UtcNow, null);
+
+        /// <summary>
+        /// 担当者の標準Update・退職・論理削除・復元を一貫して検証し、
+        /// 削除／復元時はサーバー由来属性（日時・実行者）の設定と監査ログ記録を行う。
+        /// </summary>
+        public static void ValidateAndProcess(
+            Entity? target,
+            Entity? existing,
+            Guid initiatingUserId,
+            DateTime nowUtc,
+            IOrganizationService? systemService)
         {
             if (target == null)
             {
@@ -70,9 +114,6 @@ namespace PartnerLedger.Plugins
 
             foreach (var attributeName in target.Attributes.Keys)
             {
-                // Dataverseの標準Updateは、変更列とは別にTargetへ主キー属性を付与する。
-                // これは変更可能な業務列ではないが、標準パイプラインの技術属性として
-                // 型だけを検証して受け入れる。主キー以外の権威列は引き続き拒否する。
                 if (attributeName == ContactStandardCreateContract.PrimaryIdAttribute)
                 {
                     if (!(target[attributeName] is Guid))
@@ -89,24 +130,195 @@ namespace PartnerLedger.Plugins
                     continue;
                 }
 
-                if (AllowedUpdateAttributes.Contains(attributeName)) continue;
+                if (AllowedUpdateAttributes.Contains(attributeName)
+                    || attributeName == ContactDeletionContract.DeletedReasonAttribute)
+                {
+                    continue;
+                }
+
                 if (ImmutableAttributes.Contains(attributeName))
                 {
                     throw new InvalidPluginExecutionException(
-                        "担当者の所属・登録日・登録要求キー・実行主体は作成後に変更できません: " + attributeName);
+                        "担当者の所属・登録日・登録要求キー・実行主体・削除記録列は直接変更できません: " + attributeName);
                 }
 
                 throw new InvalidPluginExecutionException(
                     "標準担当者Updateで許可されていない列です: " + attributeName);
             }
 
+            // 削除遷移（→ 削除済み 100000003）
+            if (IsDeleteRequest(target))
+            {
+                ProcessDelete(target, existing, initiatingUserId, nowUtc, systemService);
+                return;
+            }
+
+            // 既に削除済みの行に対する操作（復元のみ管理者へ許可、それ以外は拒否）
+            if (IsDeletedExisting(existing))
+            {
+                ProcessRestore(target, existing!, initiatingUserId, systemService);
+                return;
+            }
+
+            // 通常更新・退職更新で pl_deletedreason を指定するのは禁止
+            if (target.Attributes.Contains(ContactDeletionContract.DeletedReasonAttribute))
+            {
+                throw new InvalidPluginExecutionException(
+                    "削除理由は担当者の削除時にのみ指定できます。");
+            }
+
             ValidateEditableValue(target, ContactStandardCreateContract.NameAttribute, required: true, maxLength: 850);
-            ValidateStatus(target);
+            ValidateStandardStatus(target);
             ValidateEditableValue(target, ContactStandardCreateContract.DepartmentRoleAttribute, required: false, maxLength: 200);
             ValidateEditableValue(target, ContactStandardCreateContract.EmailAttribute, required: false, maxLength: 200);
             ValidateEditableValue(target, ContactStandardCreateContract.PhoneAttribute, required: false, maxLength: 200);
             ValidateRetirementTransition(target, existing);
         }
+
+        private static void ProcessDelete(
+            Entity target,
+            Entity? existing,
+            Guid initiatingUserId,
+            DateTime nowUtc,
+            IOrganizationService? systemService)
+        {
+            if (target.Id == Guid.Empty)
+            {
+                throw new InvalidPluginExecutionException("削除対象の担当者IDがありません。");
+            }
+
+            if (existing == null || systemService == null || initiatingUserId == Guid.Empty)
+            {
+                throw new InvalidPluginExecutionException("担当者の削除を実行できる権限・現在状態を確認できませんでした。");
+            }
+
+            // 削除時は専用列以外の同時更新を禁止する
+            foreach (var attributeName in target.Attributes.Keys)
+            {
+                if (!AllowedDeleteAttributes.Contains(attributeName))
+                {
+                    throw new InvalidPluginExecutionException(
+                        "担当者の削除と同時に他の項目を変更できません: " + attributeName);
+                }
+            }
+
+            if (GetOptionValue(target, ContactStandardCreateContract.StatusAttribute) != ContactDeletionContract.DeletedContactStatus
+                || GetOptionValue(target, StateAttribute) != InactiveState
+                || GetOptionValue(target, StatusReasonAttribute) != InactiveStatusReason)
+            {
+                throw new InvalidPluginExecutionException(
+                    "担当者を削除する場合は削除済み状態・statecode(1)・statuscode(2)を同時に指定してください。");
+            }
+
+            var currentStatus = GetOptionValue(existing, ContactStandardCreateContract.StatusAttribute);
+            var currentState = GetOptionValue(existing, StateAttribute);
+            if (currentStatus == ContactDeletionContract.RetiredContactStatus
+                || currentStatus == ContactDeletionContract.DeletedContactStatus
+                || (currentState.HasValue && currentState.Value != ActiveState))
+            {
+                throw new InvalidPluginExecutionException("退職済み・削除済みの担当者は削除できません。");
+            }
+
+            var createdById = existing.GetAttributeValue<EntityReference>("createdby")?.Id;
+            var isAdministrator = ApprovalCancellationService.IsAdministrator(systemService, initiatingUserId);
+            if (!ContactDeletionContract.CanDelete(createdById, initiatingUserId, isAdministrator))
+            {
+                throw new InvalidPluginExecutionException(
+                    "担当者の削除は登録した本人またはシステム管理者のみ実行できます。");
+            }
+
+            var rawReason = target.Attributes.Contains(ContactDeletionContract.DeletedReasonAttribute)
+                ? target[ContactDeletionContract.DeletedReasonAttribute]
+                : null;
+            var normalizedReason = ContactDeletionContract.ValidateAndNormalizeReason(rawReason);
+
+            if (ContactDeletionContract.HasActiveApprovalForContact(systemService, target.Id))
+            {
+                throw new InvalidPluginExecutionException(
+                    "進行中の承認申請の対象になっているため、この担当者は削除できません。");
+            }
+
+            var normalizedUtc = nowUtc.Kind == DateTimeKind.Utc ? nowUtc : nowUtc.ToUniversalTime();
+            target[ContactDeletionContract.DeletedReasonAttribute] = normalizedReason;
+            target[ContactDeletionContract.DeletedAtAttribute] = normalizedUtc;
+            target[ContactDeletionContract.DeletedByLookupAttribute] = new EntityReference("systemuser", initiatingUserId);
+
+            OperationLogRepository.Record(
+                systemService,
+                ContactDeletionContract.DeleteOperationCode,
+                "Success",
+                null,
+                initiatingUserId,
+                ContactDeletionContract.BuildDeleteAuditName(target.Id, normalizedReason));
+        }
+
+        private static void ProcessRestore(
+            Entity target,
+            Entity existing,
+            Guid initiatingUserId,
+            IOrganizationService? systemService)
+        {
+            if (target.Id == Guid.Empty)
+            {
+                throw new InvalidPluginExecutionException("復元対象の担当者IDがありません。");
+            }
+
+            // 削除済み行に対して復元以外の列編集を試みた場合も明確に拒否する
+            foreach (var attributeName in target.Attributes.Keys)
+            {
+                if (!AllowedRestoreAttributes.Contains(attributeName))
+                {
+                    throw new InvalidPluginExecutionException(
+                        "削除済み担当者の項目は変更できません。復元してから編集してください: " + attributeName);
+                }
+            }
+
+            if (GetOptionValue(target, ContactStandardCreateContract.StatusAttribute) != ContactDeletionContract.ActiveContactStatus
+                || GetOptionValue(target, StateAttribute) != ActiveState
+                || GetOptionValue(target, StatusReasonAttribute) != ActiveStatusReason)
+            {
+                throw new InvalidPluginExecutionException(
+                    "削除済み担当者を復元する場合は在籍状態・statecode(0)・statuscode(1)を同時に指定してください。");
+            }
+
+            if (systemService == null || initiatingUserId == Guid.Empty)
+            {
+                throw new InvalidPluginExecutionException("担当者の復元を実行できる権限を確認できませんでした。");
+            }
+
+            var isAdministrator = ApprovalCancellationService.IsAdministrator(systemService, initiatingUserId);
+            if (!ContactDeletionContract.CanRestore(initiatingUserId, isAdministrator))
+            {
+                throw new InvalidPluginExecutionException(
+                    "削除済み担当者の復元はシステム管理者のみ実行できます。");
+            }
+
+            // 復元時は削除記録列をクリアし、履歴は OperationLog に永久保持する
+            target[ContactDeletionContract.DeletedReasonAttribute] = null;
+            target[ContactDeletionContract.DeletedAtAttribute] = null;
+            target[ContactDeletionContract.DeletedByLookupAttribute] = null;
+
+            OperationLogRepository.Record(
+                systemService,
+                ContactDeletionContract.RestoreOperationCode,
+                "Success",
+                null,
+                initiatingUserId,
+                ContactDeletionContract.BuildRestoreAuditName(target.Id));
+        }
+
+        private static bool IsDeleteRequest(Entity target)
+            => target.Attributes.Contains(ContactStandardCreateContract.StatusAttribute)
+               && GetOptionValue(target, ContactStandardCreateContract.StatusAttribute) == ContactDeletionContract.DeletedContactStatus;
+
+        private static bool IsDeletedExisting(Entity? existing)
+            => existing != null
+               && GetOptionValue(existing, ContactStandardCreateContract.StatusAttribute) == ContactDeletionContract.DeletedContactStatus;
+
+        private static bool IsRestoreRequest(Entity target, Entity? preImage)
+            => IsDeletedExisting(preImage)
+               || (GetOptionValue(target, StateAttribute) == ActiveState
+                   && GetOptionValue(target, ContactStandardCreateContract.StatusAttribute) == ContactDeletionContract.ActiveContactStatus);
 
         private static void ValidateEditableValue(Entity target, string attributeName, bool required, int maxLength)
         {
@@ -141,11 +353,13 @@ namespace PartnerLedger.Plugins
             target[attributeName] = required || normalized.Length > 0 ? normalized : null;
         }
 
-        private static void ValidateStatus(Entity target)
+        private static void ValidateStandardStatus(Entity target)
         {
             if (!target.Attributes.Contains(ContactStandardCreateContract.StatusAttribute)) return;
             if (!(target[ContactStandardCreateContract.StatusAttribute] is OptionSetValue status)
-                || (status.Value != 100000000 && status.Value != 100000001 && status.Value != 100000002))
+                || (status.Value != ContactDeletionContract.ActiveContactStatus
+                    && status.Value != ContactDeletionContract.OnLeaveContactStatus
+                    && status.Value != ContactDeletionContract.RetiredContactStatus))
             {
                 throw new InvalidPluginExecutionException("担当者の在籍状態が不正です。");
             }
@@ -160,7 +374,7 @@ namespace PartnerLedger.Plugins
             if (!hasState && !hasStatusReason)
             {
                 if (hasContactStatus
-                    && GetOptionValue(target, ContactStandardCreateContract.StatusAttribute) == RetiredContactStatus)
+                    && GetOptionValue(target, ContactStandardCreateContract.StatusAttribute) == ContactDeletionContract.RetiredContactStatus)
                 {
                     throw new InvalidPluginExecutionException(
                         "退職へ変更する場合はDataverseの非アクティブ状態も同時に指定してください。");
@@ -169,7 +383,7 @@ namespace PartnerLedger.Plugins
                 if (existing != null
                     && GetOptionValue(existing, StateAttribute) == InactiveState
                     && hasContactStatus
-                    && GetOptionValue(target, ContactStandardCreateContract.StatusAttribute) != RetiredContactStatus)
+                    && GetOptionValue(target, ContactStandardCreateContract.StatusAttribute) != ContactDeletionContract.RetiredContactStatus)
                 {
                     throw new InvalidPluginExecutionException("退職済み担当者を再有効化できません。");
                 }
@@ -183,7 +397,7 @@ namespace PartnerLedger.Plugins
                     "担当者を退職にする場合は在籍状態・statecode・statuscodeを同時に指定してください。");
             }
 
-            if (GetOptionValue(target, ContactStandardCreateContract.StatusAttribute) != RetiredContactStatus
+            if (GetOptionValue(target, ContactStandardCreateContract.StatusAttribute) != ContactDeletionContract.RetiredContactStatus
                 || GetOptionValue(target, StateAttribute) != InactiveState
                 || GetOptionValue(target, StatusReasonAttribute) != InactiveStatusReason)
             {
@@ -204,11 +418,30 @@ namespace PartnerLedger.Plugins
             ContactStandardCreateContract.PhoneAttribute,
         };
 
+        private static readonly HashSet<string> AllowedDeleteAttributes = new HashSet<string>(StringComparer.Ordinal)
+        {
+            ContactStandardCreateContract.PrimaryIdAttribute,
+            ContactStandardCreateContract.StatusAttribute,
+            StateAttribute,
+            StatusReasonAttribute,
+            ContactDeletionContract.DeletedReasonAttribute,
+        };
+
+        private static readonly HashSet<string> AllowedRestoreAttributes = new HashSet<string>(StringComparer.Ordinal)
+        {
+            ContactStandardCreateContract.PrimaryIdAttribute,
+            ContactStandardCreateContract.StatusAttribute,
+            StateAttribute,
+            StatusReasonAttribute,
+        };
+
         private static readonly HashSet<string> ImmutableAttributes = new HashSet<string>(StringComparer.Ordinal)
         {
             ContactStandardCreateContract.PartnerLookupAttribute,
             ContactStandardCreateContract.RegisteredAtAttribute,
             ContactStandardCreateContract.RegistrationKeyAttribute,
+            ContactDeletionContract.DeletedAtAttribute,
+            ContactDeletionContract.DeletedByLookupAttribute,
             "ownerid",
             "createdby",
             "createdon",
@@ -223,9 +456,10 @@ namespace PartnerLedger.Plugins
 
         private const string StateAttribute = "statecode";
         private const string StatusReasonAttribute = "statuscode";
+        private const int ActiveState = 0;
+        private const int ActiveStatusReason = 1;
         private const int InactiveState = 1;
         private const int InactiveStatusReason = 2;
-        private const int RetiredContactStatus = 100000002;
         public const string PreImageAlias = "ContactStandardUpdateGuardPreImage";
     }
 }

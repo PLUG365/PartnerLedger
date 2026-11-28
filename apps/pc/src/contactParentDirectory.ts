@@ -25,6 +25,11 @@ export function parseContactRegistrationParents(data: unknown): ContactRegistrat
     const state = value.statecode
     if (!isDataverseGuid(id) || !name) throw new ContactParentDirectoryError(`${index + 1}件目の取引先IDまたは名前が不正です。`)
     if (!(state === 0 || state === '0')) throw new ContactParentDirectoryError(`${index + 1}件目の取引先状態が不正です。`)
+    const tradingCode = value.pl_tradingstatuscode
+    const tradingName = typeof value.pl_tradingstatuscodename === 'string' ? value.pl_tradingstatuscodename.trim() : ''
+    if (tradingCode === 100000003 || tradingCode === '100000003' || tradingName === '終了') {
+      throw new ContactParentDirectoryError(`${index + 1}件目の取引先は取引終了済みです。`)
+    }
     return {id, name}
   })
   const ids = new Set(parents.map(parent => parent.id))
