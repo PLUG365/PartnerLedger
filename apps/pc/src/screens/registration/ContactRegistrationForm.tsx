@@ -95,7 +95,7 @@ export function ContactRegistrationForm({api, parents, parentsState, initialPart
                 width="100%"
                 value={name}
                 onChange={setName}
-                placeholder="氏名"
+                placeholder="例：山田 太郎"
                 isRequired
                 isDisabled={locked}
               />
@@ -116,7 +116,7 @@ export function ContactRegistrationForm({api, parents, parentsState, initialPart
                 width="100%"
                 value={departmentRole}
                 onChange={setDepartmentRole}
-                placeholder="部署・役職"
+                placeholder="例：営業部 部長"
                 isDisabled={locked}
               />
               <TextInput
@@ -126,7 +126,7 @@ export function ContactRegistrationForm({api, parents, parentsState, initialPart
                 width="100%"
                 value={email}
                 onChange={setEmail}
-                placeholder="name@example.com"
+                placeholder="例：name@example.com"
                 isDisabled={locked}
               />
               <TextInput
@@ -136,7 +136,7 @@ export function ContactRegistrationForm({api, parents, parentsState, initialPart
                 width="100%"
                 value={phone}
                 onChange={setPhone}
-                placeholder="03-0000-0000"
+                placeholder="例：03-0000-0000"
                 isDisabled={locked}
               />
             </Grid>

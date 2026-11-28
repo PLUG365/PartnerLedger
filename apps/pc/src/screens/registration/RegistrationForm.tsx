@@ -71,7 +71,7 @@ export function RegistrationForm({api, owners, ownersState, onCancel, onSaved}: 
               width="100%"
               value={name}
               onChange={setName}
-              placeholder="株式会社〇〇"
+              placeholder="例：株式会社〇〇"
               isRequired
               isDisabled={locked}
             />
@@ -82,7 +82,7 @@ export function RegistrationForm({api, owners, ownersState, onCancel, onSaved}: 
                 width="100%"
                 value={industry}
                 onChange={setIndustry}
-                placeholder="業種"
+                placeholder="例：IT・卸売など"
                 isDisabled={locked}
               />
               <Selector
@@ -104,7 +104,7 @@ export function RegistrationForm({api, owners, ownersState, onCancel, onSaved}: 
                 width="100%"
                 value={address}
                 onChange={setAddress}
-                placeholder="都道府県・市区町村"
+                placeholder="例：東京都千代田区…"
                 isDisabled={locked}
               />
               <TextInput
@@ -114,7 +114,7 @@ export function RegistrationForm({api, owners, ownersState, onCancel, onSaved}: 
                 width="100%"
                 value={phone}
                 onChange={setPhone}
-                placeholder="03-0000-0000"
+                placeholder="例：03-0000-0000"
                 isDisabled={locked}
               />
             </Grid>
