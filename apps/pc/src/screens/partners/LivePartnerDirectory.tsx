@@ -10,6 +10,7 @@ import {ColumnHeader, FilterSummary, RefreshButton, SearchField} from '../../Tab
 import {activeFilterCount, applyTableView, useTableView, type TableColumn} from '../../tableView'
 import {LoadError, Loading, RowOpenButton} from '../shared/components'
 import {formatDirectoryDate} from '../shared/helpers'
+import {PersonName} from '../shared/PersonName'
 
 const tradingOrder: Record<string, number> = {未承認: 0, 取引中: 1, 休止中: 2, 終了: 3}
 
@@ -59,7 +60,7 @@ export function LivePartnerDirectory({state, query, selectedId, onQueryChange, o
           </tr>
         </thead>
         <tbody>
-          {listed.map(partner => <tr key={partner.id} className={selectedId === partner.id ? 'row-selected' : ''}><td className="row-open-cell"><RowOpenButton label={partner.name + 'の詳細を開く'} onClick={() => onShowDetail(partner.id)}/></td><td><button className="company-link" type="button" onClick={() => onShowDetail(partner.id)}><span className="company-symbol">{nameInitial(partner.name)}</span><span><b>{partner.name}</b>{partner.industry && <small>{partner.industry}</small>}</span></button></td><td><Badge variant={tradingStatusBadgeVariant(partner.tradingStatus)} label={partner.tradingStatus}/></td><td>{partner.mainOwnerName ?? '—'}</td><td>{partner.registeredBy ?? '—'}<small className="live-directory-date">{formatDirectoryDate(partner.registeredAt)}</small></td></tr>)}
+          {listed.map(partner => <tr key={partner.id} className={selectedId === partner.id ? 'row-selected' : ''}><td className="row-open-cell"><RowOpenButton label={partner.name + 'の詳細を開く'} onClick={() => onShowDetail(partner.id)}/></td><td><button className="company-link" type="button" onClick={() => onShowDetail(partner.id)}><span className="company-symbol">{nameInitial(partner.name)}</span><span><b>{partner.name}</b>{partner.industry && <small>{partner.industry}</small>}</span></button></td><td><Badge variant={tradingStatusBadgeVariant(partner.tradingStatus)} label={partner.tradingStatus}/></td><td><PersonName userId={partner.mainOwnerId} name={partner.mainOwnerName}/></td><td>{partner.registeredBy ?? '—'}<small className="live-directory-date">{formatDirectoryDate(partner.registeredAt)}</small></td></tr>)}
         </tbody>
       </table>
     </div>

@@ -258,8 +258,11 @@ export const tables: Record<string, Row[]> = {
   systemusers: [
     ...users.map((u, i) => ({
       systemuserid: u.id, fullname: u.name, internalemailaddress: `user${i + 1}@example.invalid`, isdisabled: false, applicationid: null, accessmode: 0,
+      jobtitle: ['営業部 部長', '経理課', '', '海外事業本部 デジタルトランスフォーメーション推進室 室長代理'][i] || null,
       // 本人（確認 太郎）だけ、承認の取消を管理者として行える見本にする。
       azureactivedirectoryobjectid: i === 0 ? PREVIEW_USER_OBJECT_ID : id(90 + i), __isadmin: i === 0,
+      // 承認グループのメンバー（一度でも環境を開いた人）の見本。
+      __approvalmember: i === 1 || i === 3,
     })),
     { systemuserid: id(20), fullname: 'サポート用アカウント（共有先に出ない）', internalemailaddress: '', isdisabled: false, applicationid: null, accessmode: 3, azureactivedirectoryobjectid: id(120), __isadmin: false },
     { systemuserid: id(21), fullname: '無効なユーザー', internalemailaddress: '', isdisabled: true, applicationid: null, accessmode: 0, azureactivedirectoryobjectid: id(121), __isadmin: false },
@@ -267,6 +270,7 @@ export const tables: Record<string, Row[]> = {
   teams: [
     ...teams.map(t => ({ teamid: t.id, name: t.name, teamtype: t.type, azureactivedirectoryobjectid: id(130 + Number(t.id.slice(-2))) })),
     { teamid: id(54), name: '所有者チーム（共有先に出ない）', teamtype: 0, azureactivedirectoryobjectid: null },
+    { teamid: id(55), name: '承認グループ（見本）', teamtype: 3, azureactivedirectoryobjectid: id(155), __approverteam: true },
   ],
   pl_partners: partners,
   pl_contacts: contacts,

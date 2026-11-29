@@ -13,6 +13,16 @@ import type { StandardApprovalWriteApi } from './standardApprovalTransitionApi'
 import { ThemeSwitcher, UserMenu } from './HeaderTools'
 import { ContactDuplicateWarningPanel, PartnerDuplicateWarningPanel } from './screens/registration/DuplicateWarningPanel'
 import type { ReopenPartnerApis } from './screens/archive/ReopenPartnerPanel'
+import { HelpView } from './screens/help/HelpView'
+
+describe('ヘルプ画面', () => {
+  it('5つの節と目次を出し、内部の用語を出さない', () => {
+    const html = renderToStaticMarkup(<HelpView/>)
+    for (const text of ['基本の使い方', '承認者と管理者', '承認者・管理者の変え方', '申請の流れ', 'インポート後にやること', 'ヘルプの目次', 'PL システム管理', '反映失敗']) expect(html).toContain(text)
+    expect(html).not.toContain('`')
+    expectPlainLanguage(html)
+  })
+})
 
 // 利用者に見せない技術用語・試作時の文言。どの画面にも出てはいけない。
 const forbiddenTexts = ['モック', 'Dataverse', '標準CRUD', '標準Read', '標準Create', '標準Update', '冪等', '要求キー', 'LIVE ', 'STANDARD ', 'Custom API', 'ACL版', 'PartnerId', 'ContactId', 'デモ', '架空']

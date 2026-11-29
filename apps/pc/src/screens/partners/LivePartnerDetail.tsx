@@ -46,6 +46,7 @@ import {LivePartnerShareSettingsPanel} from './LivePartnerShareSettingsPanel'
 import {formatDirectoryDate} from '../shared/helpers'
 import {type ContractTypeReadLoadState, LiveContractReadSection} from './LiveContractReadSection'
 import {LiveContractRegistrationForm} from './LiveContractRegistrationForm'
+import {PersonName} from '../shared/PersonName'
 
 export type PartnerEditTarget = 'companyName' | 'tradingStatus' | 'address' | 'phone' | 'mainOwner'
 
@@ -233,7 +234,7 @@ export function LivePartnerDetail({partner, initialTab, contractReadApi = datave
               <Info label="住所" value={partner.address ?? '未登録'}/>
               <Info label="代表電話" value={partner.phone ?? '未登録'}/>
               <Info label="取引状態" value={partner.tradingStatus}/>
-              <Info label="主担当" value={partner.mainOwnerName ?? '—'}/>
+              <Info label="主担当" value={<PersonName userId={partner.mainOwnerId} name={partner.mainOwnerName}/>}/>
               <Info label="登録者" value={partner.registeredBy ?? '—'}/>
               <Info label="登録日" value={formatDirectoryDate(partner.registeredAt)}/>
             </dl>

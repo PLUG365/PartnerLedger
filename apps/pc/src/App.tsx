@@ -56,6 +56,9 @@ import {HomeView} from './screens/home/HomeView'
 import {NewRegistrationView} from './screens/registration/NewRegistrationView'
 import {LiveArchiveView} from './screens/archive/LiveArchiveView'
 import type {ReopenPartnerApis} from './screens/archive/ReopenPartnerPanel'
+import {HelpView} from './screens/help/HelpView'
+import {PeopleApiContext} from './screens/shared/peopleContext'
+import {dataversePeopleApi} from './dataversePeopleApi'
 import {LiveSettingsView} from './screens/settings/LiveSettingsView'
 import {RegistrationForm} from './screens/registration/RegistrationForm'
 
@@ -78,7 +81,7 @@ export {LiveApprovalPolicySettings} from './screens/settings/LiveApprovalPolicyS
 export {LiveContractTypeSettings} from './screens/settings/LiveContractTypeSettings'
 export {LiveSettingsView} from './screens/settings/LiveSettingsView'
 
-type DesktopView = 'home' | 'ledger' | 'approvals' | 'new' | 'company-register' | 'contact-register' | 'card-register' | 'contacts' | 'trash' | 'settings'
+type DesktopView = 'home' | 'ledger' | 'approvals' | 'new' | 'company-register' | 'contact-register' | 'card-register' | 'contacts' | 'trash' | 'settings' | 'help'
 
 function initialCaptureIdParam(): string | null {
   return typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('captureId')
@@ -114,6 +117,7 @@ const breadcrumbLabels: Record<DesktopView, string[]> = {
   contacts: ['担当者リスト'],
   trash: ['アーカイブ'],
   settings: ['設定'],
+  help: ['ヘルプ'],
 }
 
 /** アーカイブの「取引を再開」で使う。取引状態の変更と同じ経路（承認ONなら申請、OFFなら直接更新）。 */
@@ -317,7 +321,7 @@ export default function App() {
   const navButton = (target: DesktopView, label: string, icon: NavIconName, activeViews: DesktopView[] = [target]) =>
     <button title={label} aria-label={label} aria-current={activeViews.includes(view) ? 'page' : undefined} className={activeViews.includes(view) ? 'nav-active' : ''} onClick={() => navigate(target)}><NavIcon name={icon} /><span className="nav-label">{label}</span></button>
 
-  return <AstryxRoot mode={theme}><div className="app-shell">
+  return <AstryxRoot mode={theme}><PeopleApiContext.Provider value={dataversePeopleApi}><div className="app-shell">
     <header className="prototype-toolbar">
       <a className="brand" href="#main" aria-label="PartnerLedger メインへ"><span className="brand-mark">pl<span>.</span></span><span>PartnerLedger</span></a>
       <div className="header-tools">
@@ -337,6 +341,7 @@ export default function App() {
           {navButton('contacts', '担当者リスト', 'users')}
           {navButton('trash', 'アーカイブ', 'archive')}
           {navButton('settings', '設定', 'settings')}
+          {navButton('help', 'ヘルプ', 'help')}
         </nav>
       </aside>
       <main id="main" className="desktop-content">
@@ -365,7 +370,8 @@ export default function App() {
         </>}
         {view === 'trash' && <LiveArchiveView state={archiveState} canRestoreDeleted={approvalActor?.isAdministrator ?? false} restoreApi={dataverseContactDeletionApi} reopenApis={archiveReopenApis} onRestored={handleDeletedContactRestored} onPartnerReopened={handlePartnerReopened} onRefresh={reloadArchive}/>}
         {view === 'settings' && <LiveSettingsView approvalPolicyReadApi={dataverseContractApprovalPolicyReadApi} approvalSettingsWriteApi={dataverseApprovalSettingsWriteApi} canEditApprovalPolicy={approvalActor?.isAdministrator ?? false} contractTypeManagementApi={dataverseContractTypeManagementApi}/>}
+        {view === 'help' && <HelpView peopleApi={dataversePeopleApi}/>}
       </main>
     </div>
-  </div></AstryxRoot>
+  </div></PeopleApiContext.Provider></AstryxRoot>
 }

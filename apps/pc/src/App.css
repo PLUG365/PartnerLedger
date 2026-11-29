@@ -1296,8 +1296,98 @@ textarea::placeholder {
   .side-nav nav .nav-active { box-shadow: inset 0 -2px var(--color-primary); }
   .desktop-content { padding: 16px 14px 20px; }
 }
+/* ヘルプを足してメニューが8つになったので、375px幅でも横にはみ出さないよう、狭い画面では余白と間を詰める（押せる幅44pxは保つ）。 */
+@media (max-width: 420px) {
+  .side-nav { padding-inline: 8px; }
+  .side-nav nav { gap: 0; justify-content: space-between; }
+  .side-nav nav button { padding-inline: 0; }
+}
 @media (max-width: 650px) {
   .prototype-toolbar { height: 56px; padding: 8px 12px; }
   .table-filters { flex-wrap: wrap; width: 100%; }
   .search-field-astryx { min-width: 0; width: 100%; }
 }
+
+/* 社内の人の名前（人物カードを開く）。文字の見た目のまま、点線の下線で押せることを示す。 */
+.person-name { all: unset; cursor: pointer; color: inherit; font: inherit; text-decoration: underline dotted; text-decoration-color: var(--color-text-secondary); text-underline-offset: 3px; overflow-wrap: anywhere; border-radius: 4px; }
+.person-name:hover { color: var(--color-text-accent); text-decoration-color: currentColor; }
+.person-name:focus-visible { outline: 1.5px solid var(--focus-outline-color); outline-offset: 2px; }
+@media (pointer: coarse) { .person-name { padding-block: 10px; } }
+
+/* ---- ヘルプ（2026-11-29）。図は部品と CSS で描く。色は既存のトークンだけを使う。 ---- */
+.help-view { min-width: 0; }
+.help-section { scroll-margin-top: 16px; min-width: 0; }
+.help-anchor { outline: none; scroll-margin-top: 16px; min-width: 0; }
+.help-section-number, .help-step-number {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 28px; height: 28px; border-radius: 999px; font-weight: 700; font-size: 14px;
+  background: var(--color-accent-muted); color: var(--color-text-accent);
+}
+.help-toc { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.help-toc-item {
+  display: flex; gap: 12px; align-items: center; text-align: left; min-height: 56px; padding: 12px 14px;
+  border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-background-card); color: inherit; cursor: pointer; font: inherit;
+}
+.help-toc-item:hover { border-color: var(--color-accent); }
+.help-toc-item:focus-visible { outline: 1.5px solid var(--focus-outline-color); outline-offset: 2px; }
+.help-toc-item b { display: block; font-size: 15px; font-weight: 600; }
+.help-toc-item small { display: block; font-size: 13px; color: var(--color-text-secondary); margin-top: 2px; }
+
+.help-flow { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.help-flow-item { display: flex; align-items: center; gap: 8px; flex: 1 1 150px; min-width: 0; }
+.help-flow-box {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid var(--color-border); background: var(--color-background-muted); overflow-wrap: anywhere;
+}
+.help-tone-accent { border-color: var(--color-accent); background: var(--color-accent-muted); }
+.help-tone-success { border-color: var(--color-success, var(--color-border)); }
+.help-flow-arrow { flex: none; color: var(--color-text-secondary); }
+@media (max-width: 767px) {
+  .help-flow { flex-direction: column; }
+  .help-flow-item { flex: none; flex-direction: column; align-items: stretch; }
+  /* 上に固定のヘッダーとメニューがあるので、目次から飛んだときに見出しが隠れないよう余白を取る。 */
+  .help-section, .help-anchor { scroll-margin-top: 136px; }
+  .help-flow-arrow { align-self: center; transform: rotate(90deg); }
+}
+
+.help-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 12px; }
+.help-grid-2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.help-grid > * { min-width: 0; }
+.help-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+
+.help-table { width: 100%; border-collapse: collapse; }
+.help-table th, .help-table td { padding: 10px 12px; border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: middle; font-size: 14px; }
+.help-table thead th { font-size: 13px; color: var(--color-text-secondary); font-weight: 600; white-space: nowrap; }
+.help-table tbody th { font-weight: 600; min-width: 12em; }
+.help-table td:has(.help-mark) { text-align: center; width: 6.5em; }
+.help-mark { display: inline-flex; color: var(--color-text-secondary); }
+.help-mark-on { color: var(--color-text-accent); }
+
+.help-steps, .help-checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.help-steps li, .help-checklist li { display: flex; gap: 12px; align-items: flex-start; min-width: 0; overflow-wrap: anywhere; }
+.help-checklist li { padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.help-checklist li:last-child { border-bottom: none; }
+.help-checklist-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+
+.help-branches { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--color-border-emphasized); }
+.help-branches ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 8px 16px; }
+.help-branches li { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.help-branches li > :first-child { flex: none; }
+/* 狭い画面では、申請の状態の表を1行ずつのまとまりにして、横スクロールで文字が切れないようにする。 */
+@media (max-width: 600px) {
+  .help-table-stack thead { display: none; }
+  .help-table-stack, .help-table-stack tbody, .help-table-stack tr, .help-table-stack th, .help-table-stack td { display: block; width: 100%; }
+  .help-table-stack tr { padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+  .help-table-stack th, .help-table-stack td { border: none; padding: 2px 0; min-width: 0; }
+  .help-table-stack td::before { content: attr(data-label) "："; color: var(--color-text-secondary); font-size: 13px; }
+}
+@media (max-width: 600px) {
+  .help-table tbody th { min-width: 0; }
+  .help-table-stack tbody th { min-width: 0; }
+  .help-table th, .help-table td { padding: 8px 6px; }
+  .help-table thead th { white-space: normal; font-size: 12px; }
+  .help-table td:has(.help-mark) { width: 3.6em; }
+}
+/* 全体の table は折り返さない設定なので、ヘルプの表だけ折り返す。 */
+.help-table { white-space: normal; }
+.help-table th, .help-table td { overflow-wrap: anywhere; }

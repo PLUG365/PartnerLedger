@@ -22,6 +22,7 @@ import { approvalRequestTypeLabels, changeAttributeLabel, choiceLabels, dateAttr
 import { LoadError, Loading } from './screens/shared/components'
 import type { StandardApprovalWriteApi } from './standardApprovalTransitionApi'
 import { RefreshButton, SearchField } from './TableControls'
+import { PersonName } from './screens/shared/PersonName'
 
 type ApprovalUser = {id: string; name: string}
 
@@ -216,7 +217,7 @@ export function ApprovalRequestCard({item, api, actor, users = [], onChanged}: {
         </HStack>
       </HStack>
       <HStack gap={4} wrap="wrap">
-        <Text type="supporting" color="secondary">申請者：{request.requestingUserName ?? '—'}</Text>
+        <Text type="supporting" color="secondary">申請者：<PersonName userId={request.requestingUserId} name={request.requestingUserName}/></Text>
         <Text type="supporting" color="secondary">申請日時：{formatApprovalDate(request.requestedAt)}</Text>
         {latestSubmission?.versionNumber !== undefined && <Text type="supporting" color="secondary">提出：{latestSubmission.versionNumber}回目</Text>}
       </HStack>

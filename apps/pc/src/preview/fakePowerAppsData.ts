@@ -47,7 +47,11 @@ const unescapeLike = (text: string) => text.replace(/\[([[%_])\]/g, '$1')
 
 function compileFilter(filter: string): (row: Row) => boolean {
   // 利用者のロール確認（管理者かどうか）は、見本では行の __isadmin で判定する。
-  const tokens = tokenize(filter.replace(/systemuserroles_association\/any\([^)]*\)/g, '__isadmin eq true'))
+  // 承認グループ（PL 承認 を持つチーム）とそのメンバーも、見本では印の列で判定する。
+  const tokens = tokenize(filter
+    .replace(/systemuserroles_association\/any\([^)]*\)/g, '__isadmin eq true')
+    .replace(/teamroles_association\/any\([^)]*\)/g, '__approverteam eq true')
+    .replace(/teammembership_association\/any\([^)]*\)/g, '__approvalmember eq true'))
   let position = 0
   const peek = () => tokens[position]
   const next = () => tokens[position++]

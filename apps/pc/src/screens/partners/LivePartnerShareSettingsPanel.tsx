@@ -19,6 +19,7 @@ import type {PartnerShareSettingReadApi, PartnerShareSettingView} from '../../pa
 import {AsyncOperationOverlay} from '../../AsyncOperationOverlay'
 import {Loading} from '../shared/components'
 import {type PartnerSharePrincipalLoadState, PartnerPrincipalCombobox} from './PartnerPrincipalCombobox'
+import {PersonName} from '../shared/PersonName'
 
 type PartnerShareSettingLoadState =
   | {status: 'loading'}
@@ -165,7 +166,11 @@ export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = datave
                     <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap" style={{minWidth: 0}}>
                       <HStack gap={2} vAlign="center" style={{minWidth: 0, flex: '1 1 180px'}}>
                         <span className="access-principal-icon" aria-hidden="true">{setting.principalKind === 'User' ? '個' : 'G'}</span>
-                        <Text weight="semibold" style={{minWidth: 0, overflowWrap: 'anywhere'}}>{principalLabel}</Text>
+                        <Text weight="semibold" style={{minWidth: 0, overflowWrap: 'anywhere'}}>
+                          {setting.principalKind === 'User' && setting.principalName
+                            ? <><PersonName userId={setting.principalId} name={setting.principalName}/>（個人）</>
+                            : principalLabel}
+                        </Text>
                       </HStack>
                       <HStack gap={1.5} vAlign="center" wrap="wrap">
                         <Badge variant={active ? 'success' : 'neutral'} label={active ? '有効' : '取消済み'}/>

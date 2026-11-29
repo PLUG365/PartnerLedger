@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react'
 import {RefreshButton} from '../../TableControls'
 import {PanelRightOpen} from 'lucide-react'
 import {Banner} from '@astryxdesign/core/Banner'
@@ -7,7 +8,7 @@ import {VStack} from '@astryxdesign/core/VStack'
 import {Spinner} from '@astryxdesign/core/Spinner'
 import {Text} from '@astryxdesign/core/Text'
 
-export function Info({label, value}: {label: string; value: string}) {return <div><dt>{label}</dt><dd>{value}</dd></div>}
+export function Info({label, value}: {label: string; value: ReactNode}) {return <div><dt>{label}</dt><dd>{value}</dd></div>}
 
 export function LoadError({message, onRetry}: {message: string; onRetry?: () => void}) {
   return <VStack gap={3} className="directory-live-state">
