@@ -9,12 +9,35 @@ import {Selector} from '@astryxdesign/core/Selector'
 import {TextInput} from '@astryxdesign/core/TextInput'
 import {VStack} from '@astryxdesign/core/VStack'
 import {type PartnerRegistrationOwner, type PartnerRegistrationOwnerLoadState} from '../../dataverseRegistrationOwnersApi'
+import {dataversePartnerDuplicateCheckApi} from '../../dataversePartnerDuplicateCheckApi'
+import {
+  hasAnyPartnerDuplicate,
+  PartnerDuplicateCheckError,
+  type PartnerDuplicateCheckApi,
+  type PartnerDuplicateCheckResult,
+} from '../../partnerDuplicateCheck'
 import {createPartnerRegistrationIdempotencyKey, PartnerRegistrationApiError, type PartnerLedgerRegistrationApi} from '../../partnerRegistrationApi'
+import {PartnerDuplicateWarningPanel} from './DuplicateWarningPanel'
 
-export function RegistrationForm({api, owners, ownersState, onCancel, onSaved}: {api: PartnerLedgerRegistrationApi; owners: PartnerRegistrationOwner[]; ownersState: PartnerRegistrationOwnerLoadState; onCancel: () => void; onSaved: (partnerId: string) => void}) {
-  const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle')
-  const [error, setError] = useState<PartnerRegistrationApiError>()
+export function RegistrationForm({
+  api,
+  duplicateCheckApi = dataversePartnerDuplicateCheckApi,
+  owners,
+  ownersState,
+  onCancel,
+  onSaved,
+}: {
+  api: PartnerLedgerRegistrationApi
+  duplicateCheckApi?: PartnerDuplicateCheckApi
+  owners: PartnerRegistrationOwner[]
+  ownersState: PartnerRegistrationOwnerLoadState
+  onCancel: () => void
+  onSaved: (partnerId: string) => void
+}) {
+  const [status, setStatus] = useState<'idle' | 'checking' | 'submitting' | 'success' | 'error'>('idle')
+  const [error, setError] = useState<PartnerRegistrationApiError | PartnerDuplicateCheckError>()
   const [result, setResult] = useState<{partnerId: string; isReplay: boolean}>()
+  const [duplicateWarning, setDuplicateWarning] = useState<PartnerDuplicateCheckResult>()
   const [name, setName] = useState('')
   const [industry, setIndustry] = useState('')
   const [mainOwnerId, setMainOwnerId] = useState('')
@@ -24,9 +47,7 @@ export function RegistrationForm({api, owners, ownersState, onCancel, onSaved}: 
   const selectedOwnerId = mainOwnerId || owners[0]?.id || ''
   const ownerOptions = owners.map(owner => ({value: owner.id, label: owner.name}))
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (status === 'submitting' || status === 'success' || ownersState !== 'ready' || !owners.length) return
+  const executeRegister = async (duplicateCheckLogId?: string) => {
     setStatus('submitting')
     setError(undefined)
     try {
@@ -37,7 +58,9 @@ export function RegistrationForm({api, owners, ownersState, onCancel, onSaved}: 
         phone,
         mainOwnerId: selectedOwnerId,
         idempotencyKey,
+        ...(duplicateCheckLogId ? {duplicateCheckLogId} : {}),
       })
+      setDuplicateWarning(undefined)
       setResult(saved)
       setStatus('success')
     } catch (caught) {
@@ -49,7 +72,36 @@ export function RegistrationForm({api, owners, ownersState, onCancel, onSaved}: 
     }
   }
 
-  const busy = status === 'submitting'
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (status === 'checking' || status === 'submitting' || status === 'success' || ownersState !== 'ready' || !owners.length) return
+    if (!name.trim()) {
+      setError(new PartnerRegistrationApiError('会社名を指定してください。', 'required'))
+      setStatus('error')
+      return
+    }
+    setStatus('checking')
+    setError(undefined)
+    setDuplicateWarning(undefined)
+    try {
+      const checked = await duplicateCheckApi.checkPartner({companyName: name, phone})
+      if (hasAnyPartnerDuplicate(checked)) {
+        setDuplicateWarning(checked)
+        setStatus('idle')
+        return
+      }
+    } catch (caught) {
+      const nextError = caught instanceof PartnerDuplicateCheckError
+        ? caught
+        : new PartnerDuplicateCheckError('重複チェックを実行できませんでした。通信状況を確認してもう一度お試しください。', 'transport-error')
+      setError(nextError)
+      setStatus('error')
+      return
+    }
+    await executeRegister()
+  }
+
+  const busy = status === 'checking' || status === 'submitting'
   const locked = busy || status === 'success'
   const ownerMessage = ownersState === 'loading'
     ? '主担当候補を読み込んでいます。'
@@ -70,7 +122,7 @@ export function RegistrationForm({api, owners, ownersState, onCancel, onSaved}: 
               htmlName="name"
               width="100%"
               value={name}
-              onChange={setName}
+              onChange={value => { setName(value); setDuplicateWarning(undefined) }}
               placeholder="例：株式会社〇〇"
               isRequired
               isDisabled={locked}
@@ -113,7 +165,7 @@ export function RegistrationForm({api, owners, ownersState, onCancel, onSaved}: 
                 type="tel"
                 width="100%"
                 value={phone}
-                onChange={setPhone}
+                onChange={value => { setPhone(value); setDuplicateWarning(undefined) }}
                 placeholder="例：03-0000-0000"
                 isDisabled={locked}
               />
@@ -124,16 +176,26 @@ export function RegistrationForm({api, owners, ownersState, onCancel, onSaved}: 
               ? <Banner status="error" role="alert" title={ownerMessage} />
               : <Banner status="info" role="status" title={ownerMessage} />
           )}
-          <HStack gap={3} hAlign="end" wrap="wrap">
-            <Button type="button" variant="secondary" label="キャンセル" onClick={onCancel} />
-            <Button
-              type="submit"
-              variant="primary"
-              label={busy ? '登録中…' : status === 'success' ? '登録済み' : '登録'}
-              isLoading={busy}
-              isDisabled={!busy && (status === 'success' || ownersState !== 'ready' || !owners.length)}
+          {duplicateWarning && status !== 'success' && (
+            <PartnerDuplicateWarningPanel
+              result={duplicateWarning}
+              busy={status === 'submitting'}
+              onDiscard={onCancel}
+              onProceed={() => void executeRegister(duplicateWarning.checkLogId || undefined)}
             />
-          </HStack>
+          )}
+          {!duplicateWarning && (
+            <HStack gap={3} hAlign="end" wrap="wrap">
+              <Button type="button" variant="secondary" label="キャンセル" onClick={onCancel} />
+              <Button
+                type="submit"
+                variant="primary"
+                label={status === 'checking' ? '確認中…' : status === 'submitting' ? '登録中…' : status === 'success' ? '登録済み' : '登録'}
+                isLoading={busy}
+                isDisabled={!busy && (status === 'success' || ownersState !== 'ready' || !owners.length)}
+              />
+            </HStack>
+          )}
           {status === 'error' && error && <Banner status="error" role="alert" title={error.message} />}
           {status === 'success' && result && <VStack gap={3}>
             <Banner status="success" role="status" title="取引先を登録しました。新しい取引先は「未承認」の状態で始まります。" />

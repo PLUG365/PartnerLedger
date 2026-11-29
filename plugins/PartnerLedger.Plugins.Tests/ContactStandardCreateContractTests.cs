@@ -187,6 +187,22 @@ namespace PartnerLedger.Plugins.Tests
             Assert.Contains("異なる内容", exception.Message);
         }
 
+        [Fact]
+        public void 取引終了した親取引先への担当者作成はプラグインで拒否する()
+        {
+            var service = new FakeOrganizationService();
+            service.Seed(new Entity("pl_partner", PartnerId)
+            {
+                ["statecode"] = new OptionSetValue(0),
+                ["pl_tradingstatuscode"] = new OptionSetValue(100000003),
+            });
+
+            var exception = Assert.Throws<InvalidPluginExecutionException>(() =>
+                ContactStandardCreatePlugin.ValidateAndApply(ValidTarget(), CallerId, DateTime.UtcNow, service));
+
+            Assert.Contains("取引終了", exception.Message);
+        }
+
         private static Entity ValidTarget()
             => new Entity(ContactStandardCreateContract.EntityName)
             {

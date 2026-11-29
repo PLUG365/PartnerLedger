@@ -16,6 +16,7 @@ export type ContactDirectoryItem = {
   phone?: string
   status: ContactDirectoryStatus
   registeredAt?: string
+  createdById?: string
 }
 
 export type ContactDirectoryOperationResult = {
@@ -73,8 +74,11 @@ function optionalString(value: unknown, field: string): string | undefined {
 
 function requireStatus(nameValue: unknown, codeValue: unknown): ContactDirectoryStatus {
   const name = optionalString(nameValue, '在籍状態')
-  if (name && statuses.includes(name as ContactDirectoryStatus)) return name as ContactDirectoryStatus
   const code = typeof codeValue === 'number' || typeof codeValue === 'string' ? String(codeValue) : undefined
+  if (name === '削除済み' || code === '100000003') {
+    throw new ContactDirectoryError('在籍状態が不正です。', 'invalid-response')
+  }
+  if (name && statuses.includes(name as ContactDirectoryStatus)) return name as ContactDirectoryStatus
   const resolved = code ? statusByCode[code] : undefined
   if (resolved) return resolved
   if (name === undefined && (codeValue === undefined || codeValue === null || codeValue === '')) return '未設定'
@@ -111,6 +115,11 @@ function parseItem(value: unknown, index: number): ContactDirectoryItem {
     throw new ContactDirectoryError(`担当者一覧の${index + 1}件目の登録日が不正です。`, 'invalid-response')
   }
 
+  const createdById = optionalString(value._createdby_value, '登録者Id')
+  if (createdById !== undefined && !isDataverseGuid(createdById)) {
+    throw new ContactDirectoryError(`担当者一覧の${index + 1}件目の登録者Idが不正です。`, 'invalid-response')
+  }
+
   return {
     id,
     name,
@@ -121,6 +130,7 @@ function parseItem(value: unknown, index: number): ContactDirectoryItem {
     phone: optionalString(value.pl_phone, '電話番号'),
     status: requireStatus(value.pl_statuscodename, value.pl_statuscode),
     registeredAt,
+    ...(createdById ? {createdById} : {}),
   }
 }
 

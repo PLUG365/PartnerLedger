@@ -10,10 +10,18 @@ import {IconButton} from '@astryxdesign/core/IconButton'
 import {Selector} from '@astryxdesign/core/Selector'
 import {Tab, TabList} from '@astryxdesign/core/TabList'
 import {Text} from '@astryxdesign/core/Text'
+import {TextArea} from '@astryxdesign/core/TextArea'
 import {TextInput} from '@astryxdesign/core/TextInput'
 import {VStack} from '@astryxdesign/core/VStack'
+import {
+  canDeleteContact,
+  CONTACT_DELETE_REASON_MAX_LENGTH,
+  ContactDeletionApiError,
+  type ContactDeletionApi,
+} from '../../contactDeletionApi'
 import {type ContactDirectoryItem} from '../../contactDirectory'
 import {ContactUpdateApiError, type ContactUpdateApi, type ContactUpdateRequest, type ContactUpdateResult} from '../../contactUpdateApi'
+import {dataverseContactDeletionApi} from '../../dataverseContactDeletionApi'
 import {dataverseContactUpdateApi} from '../../dataverseContactUpdateApi'
 import {dataverseBulletinBoardApi, type BulletinBoardApi} from '../../dataverseBulletinBoardApi'
 import {nameInitial} from '../../displayText'
@@ -32,16 +40,40 @@ function contactStatusBadgeVariant(status: ContactDirectoryItem['status']): Badg
   return status === '在籍' ? 'success' : status === '休職' ? 'neutral' : status === '退職' ? 'error' : 'warning'
 }
 
-export function LiveContactDetail({contact, api = dataverseContactUpdateApi, bulletinBoardApi = dataverseBulletinBoardApi, onUpdated = () => {}, onClose}: {contact: ContactDirectoryItem; api?: ContactUpdateApi; bulletinBoardApi?: BulletinBoardApi; onUpdated?: (result: ContactUpdateResult) => void; onClose: () => void}) {
+export function LiveContactDetail({
+  contact,
+  api = dataverseContactUpdateApi,
+  deleteApi = dataverseContactDeletionApi,
+  bulletinBoardApi = dataverseBulletinBoardApi,
+  currentUserId,
+  isAdministrator = false,
+  onUpdated = () => {},
+  onDeleted = () => {},
+  onClose,
+}: {
+  contact: ContactDirectoryItem
+  api?: ContactUpdateApi
+  deleteApi?: ContactDeletionApi
+  bulletinBoardApi?: BulletinBoardApi
+  currentUserId?: string
+  isAdministrator?: boolean
+  onUpdated?: (result: ContactUpdateResult) => void
+  onDeleted?: (contactId: string) => void
+  onClose: () => void
+}) {
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteReason, setDeleteReason] = useState('')
+  const [deleting, setDeleting] = useState(false)
   const [tab, setTab] = useState<'基本情報' | '掲示板'>('基本情報')
   const [name, setName] = useState(contact.name)
   const [status, setStatus] = useState(contact.status === '未設定' ? '' : contact.status)
   const [departmentRole, setDepartmentRole] = useState(contact.departmentRole ?? '')
   const [email, setEmail] = useState(contact.email ?? '')
   const [phone, setPhone] = useState(contact.phone ?? '')
+  const deletable = canDeleteContact(contact, currentUserId, isAdministrator)
 
   const openEdit = () => {
     setName(contact.name)
@@ -50,7 +82,27 @@ export function LiveContactDetail({contact, api = dataverseContactUpdateApi, bul
     setEmail(contact.email ?? '')
     setPhone(contact.phone ?? '')
     setMessage('')
+    setDeleteOpen(false)
     setEditing(true)
+  }
+
+  const executeDelete = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (deleting) return
+    if (!deleteReason.trim()) {
+      setMessage('削除理由を入力してください。')
+      return
+    }
+    setDeleting(true)
+    setMessage('')
+    try {
+      await deleteApi.deleteContact({contactId: contact.id, reason: deleteReason})
+      onDeleted(contact.id)
+    } catch (error) {
+      setMessage(error instanceof ContactDeletionApiError ? error.message : '担当者を削除できませんでした。権限と接続を確認してもう一度お試しください。')
+    } finally {
+      setDeleting(false)
+    }
   }
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
@@ -146,7 +198,57 @@ export function LiveContactDetail({contact, api = dataverseContactUpdateApi, bul
           </dl>
           <div className="contact-detail-section">
             <VStack gap={3} hAlign="start">
-              <Button variant="secondary" label="担当者を編集" onClick={openEdit}/>
+              <HStack gap={2} wrap="wrap">
+                <Button variant="secondary" label="担当者を編集" isDisabled={deleting} onClick={openEdit}/>
+                {deletable && !deleteOpen && (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    label="この担当者を削除"
+                    onClick={() => { setDeleteOpen(true); setDeleteReason(''); setMessage('') }}
+                  />
+                )}
+              </HStack>
+              {deletable && deleteOpen && (
+                <Card variant="muted" padding={4} style={{width: '100%', minWidth: 0}}>
+                  <form onSubmit={event => void executeDelete(event)}>
+                    <VStack gap={3}>
+                      <Banner
+                        status="warning"
+                        title="この担当者を一覧・検索から外します（削除後、システム管理者のみアーカイブから復元できます）。"
+                      />
+                      <TextArea
+                        label="削除理由"
+                        htmlName="deleteReason"
+                        isRequired
+                        rows={3}
+                        htmlMaxLength={CONTACT_DELETE_REASON_MAX_LENGTH}
+                        width="100%"
+                        placeholder="例：誤って二重登録したため"
+                        value={deleteReason}
+                        onChange={setDeleteReason}
+                        isDisabled={deleting}
+                      />
+                      <HStack gap={2} hAlign="end" wrap="wrap">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          label="キャンセル"
+                          isDisabled={deleting}
+                          onClick={() => { setDeleteOpen(false); setDeleteReason(''); setMessage('') }}
+                        />
+                        <Button
+                          type="submit"
+                          variant="destructive"
+                          label={deleting ? '削除中…' : '削除する'}
+                          isLoading={deleting}
+                          isDisabled={!deleteReason.trim() || deleting}
+                        />
+                      </HStack>
+                    </VStack>
+                  </form>
+                </Card>
+              )}
               {message && <Banner status="error" role="alert" title={message}/>}
             </VStack>
           </div>

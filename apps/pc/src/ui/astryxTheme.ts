@@ -15,7 +15,7 @@ export const dadsTheme = defineTheme({
     '--color-background-surface': ['#FFFFFF', '#1F2937'],
     '--color-background-card': ['#FFFFFF', '#1F2937'],
     '--color-background-muted': ['#F1F4F8', '#1A2436'],
-    '--color-background-popover': ['#FFFFFF', '#1F2937'],
+    '--color-background-popover': ['#FFFFFF', '#263346'],
     '--color-text-primary': ['#1A1A1A', '#F9FAFB'],
     '--color-text-secondary': ['#525252', '#CBD5E1'],
     '--color-accent': ['#0031D8', '#66A6FF'],

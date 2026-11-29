@@ -47,7 +47,10 @@ namespace PartnerLedger.Plugins
             var partner = service.Retrieve(
                 PartnerStandardCreateContract.EntityName,
                 partnerId,
-                new ColumnSet(PartnerStandardCreateContract.MainOwnerAttribute));
+                new ColumnSet(
+                    PartnerStandardCreateContract.MainOwnerAttribute,
+                    PartnerStandardCreateContract.DuplicateCheckLogIdAttribute,
+                    PartnerStandardCreateContract.RegistrationKeyAttribute));
             var mainOwner = partner.GetAttributeValue<EntityReference>(PartnerStandardCreateContract.MainOwnerAttribute);
 
             CompleteInitialShareSetup(
@@ -56,6 +59,18 @@ namespace PartnerLedger.Plugins
                 context.InitiatingUserId,
                 mainOwner?.Id ?? Guid.Empty,
                 approverTeamId);
+
+            var duplicateCheckLogId = partner.GetAttributeValue<string>(PartnerStandardCreateContract.DuplicateCheckLogIdAttribute);
+            if (!string.IsNullOrWhiteSpace(duplicateCheckLogId))
+            {
+                var registrationKey = partner.GetAttributeValue<string>(PartnerStandardCreateContract.RegistrationKeyAttribute);
+                PartnerDuplicateCheckContract.ValidateAndRecordOverride(
+                    service,
+                    context.InitiatingUserId,
+                    partnerId,
+                    duplicateCheckLogId,
+                    registrationKey);
+            }
         }
 
         /// <summary>

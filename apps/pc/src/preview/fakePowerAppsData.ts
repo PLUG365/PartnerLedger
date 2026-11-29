@@ -5,6 +5,7 @@
 // 実機の Dataverse は filter で行を絞って返す。アプリ側のパーサーは「絞られている前提」で
 // 矛盾する行（非Activeなど）を拒否するので、見本でも簡易な OData filter（eq / ne / and / or / contains）を評価する。
 import { directContractUpdateSettings, tables } from './fixtures'
+import { normalizePartnerNameForCheck, normalizePhoneDigits } from '../partnerDuplicateCheck'
 
 type Result<T> = { success: boolean; data: T; error?: unknown }
 type Row = Record<string, unknown>
@@ -118,6 +119,30 @@ const client = {
     return ok(row)
   },
   async updateRecordAsync(table: string, recordId: string, changes: Record<string, unknown>): Promise<Result<unknown>> {
+    const key = primaryKey(table)
+    const row = (tables[table] ?? []).find(r => String(r[key] ?? '').toLowerCase() === recordId.toLowerCase())
+    if (row) {
+      Object.assign(row, changes)
+      if (table === 'pl_contacts' && typeof changes.pl_statuscode === 'number') {
+        const label = changes.pl_statuscode === 100000000 ? '在籍'
+          : changes.pl_statuscode === 100000001 ? '休職'
+            : changes.pl_statuscode === 100000002 ? '退職'
+              : changes.pl_statuscode === 100000003 ? '削除済み'
+                : undefined
+        if (label) {
+          row.pl_statuscodename = label
+          row['pl_statuscode@OData.Community.Display.V1.FormattedValue'] = label
+        }
+        if (changes.pl_statuscode === 100000003) {
+          row.pl_deletedat = new Date().toISOString()
+          row.pl_deletedbylookupname = '確認 太郎'
+        } else if (changes.pl_statuscode === 100000000) {
+          row.pl_deletedreason = null
+          row.pl_deletedat = null
+          row.pl_deletedbylookupname = null
+        }
+      }
+    }
     log('update', table, recordId, changes)
     return ok({ ...changes })
   },
@@ -127,6 +152,46 @@ const client = {
   },
   async executeAsync(request: unknown): Promise<Result<unknown>> {
     log('execute', request)
+    const dvReq = (request as {dataverseRequest?: {action?: string; parameters?: {operationName?: string; body?: Record<string, unknown>}}})?.dataverseRequest
+    if (dvReq?.action === 'customapi' && dvReq.parameters?.operationName === 'pl_CheckPartnerDuplicate') {
+      const body = dvReq.parameters.body ?? {}
+      const targetName = normalizePartnerNameForCheck(typeof body.pl_companyname === 'string' ? body.pl_companyname : '')
+      const targetPhone = normalizePhoneDigits(typeof body.pl_phone === 'string' ? body.pl_phone : '')
+      const visibleMatches: Array<{partnerId: string; partnerName: string; mainOwnerName?: string; reasons: string[]}> = []
+
+      for (const row of tables.pl_partners ?? []) {
+        if (row.statecode !== 0 || row.pl_tradingstatuscode === 100000003) continue
+        const reasons: string[] = []
+        if (targetName && normalizePartnerNameForCheck(String(row.pl_name ?? '')) === targetName) reasons.push('name')
+        if (targetPhone && normalizePhoneDigits(String(row.pl_phone ?? '')) === targetPhone) reasons.push('phone')
+        if (reasons.length > 0) {
+          visibleMatches.push({
+            partnerId: String(row.pl_partnerid),
+            partnerName: String(row.pl_name),
+            mainOwnerName: typeof row.pl_mainownerlookupname === 'string' ? row.pl_mainownerlookupname : undefined,
+            reasons,
+          })
+        }
+      }
+
+      // プレビュー用の閲覧権限外サンプル取引先（U3 確認用）
+      const hiddenReasons: string[] = []
+      if (targetName && targetName === normalizePartnerNameForCheck('非公開テスト株式会社')) hiddenReasons.push('name')
+      if (targetPhone && targetPhone === normalizePhoneDigits('03-9999-8888')) hiddenReasons.push('phone')
+      const hasHiddenMatch = hiddenReasons.length > 0
+
+      return ok({
+        pl_resultjson: JSON.stringify({
+          checkLogId: newId(),
+          visibleMatches,
+          hasHiddenMatch,
+          hiddenReasons,
+          contactsToRequestAccess: hasHiddenMatch
+            ? [{mainOwnerName: '見本 花子', mainOwnerEmail: 'user2@example.invalid'}]
+            : [],
+        }),
+      })
+    }
     return ok({ partnerId: newId(), contactId: newId(), isReplay: false })
   },
 }

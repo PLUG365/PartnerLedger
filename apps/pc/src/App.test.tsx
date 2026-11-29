@@ -11,6 +11,7 @@ import { LiveContractApprovalDraftForm } from './LiveContractApprovalDraftForm'
 import type { ApprovalInboxItem } from './approvalReadModel'
 import type { StandardApprovalWriteApi } from './standardApprovalTransitionApi'
 import { ThemeSwitcher, UserMenu } from './HeaderTools'
+import { ContactDuplicateWarningPanel, PartnerDuplicateWarningPanel } from './screens/registration/DuplicateWarningPanel'
 
 // 利用者に見せない技術用語・試作時の文言。どの画面にも出てはいけない。
 const forbiddenTexts = ['モック', 'Dataverse', '標準CRUD', '標準Read', '標準Create', '標準Update', '冪等', '要求キー', 'LIVE ', 'STANDARD ', 'Custom API', 'ACL版', 'PartnerId', 'ContactId', 'デモ', '架空']
@@ -477,5 +478,108 @@ describe('承認設定の画面', () => {
   it('保存の結果を表示する', () => {
     const html = renderToStaticMarkup(<ApprovalPolicySettingsForm policy={current} draft={flagsOf(current)} canEdit={true} saving={false} message={{kind: 'error', text: 'ほかの管理者が先に変更しました。再読み込みしてから、もう一度変更してください。'}} onToggle={noop} onSave={noop} onRevert={noop}/>)
     expect(html).toContain('ほかの管理者が先に変更しました。')
+  })
+})
+
+describe('担当者の論理削除と管理者復元UI', () => {
+  const creatorId = '11111111-1111-4111-8111-111111111111'
+  const otherId = '22222222-2222-4222-8222-222222222222'
+  const createdContact = {...contact, createdById: creatorId}
+
+  it('登録本人とシステム管理者にのみ削除ボタンを表示し、それ以外には表示しない', () => {
+    const creatorHtml = renderToStaticMarkup(<LiveContactDetail contact={createdContact} currentUserId={creatorId} isAdministrator={false} onClose={() => {}}/>)
+    expect(creatorHtml).toContain('この担当者を削除')
+    expectPlainLanguage(creatorHtml)
+
+    const adminHtml = renderToStaticMarkup(<LiveContactDetail contact={createdContact} currentUserId={otherId} isAdministrator={true} onClose={() => {}}/>)
+    expect(adminHtml).toContain('この担当者を削除')
+
+    const otherHtml = renderToStaticMarkup(<LiveContactDetail contact={createdContact} currentUserId={otherId} isAdministrator={false} onClose={() => {}}/>)
+    expect(otherHtml).not.toContain('この担当者を削除')
+  })
+
+  it('アーカイブの削除した担当者タブはシステム管理者にのみ表示する', () => {
+    const archiveReady = {
+      status: 'ready' as const,
+      partners: [],
+      contacts: [],
+      deletedContacts: [{
+        id: '99999999-9999-4999-8999-999999999999',
+        name: '誤登録 担当者',
+        partnerId: partner.id,
+        partnerName: partner.name,
+        status: '削除済み' as const,
+        deletedReason: '二重登録のため',
+        deletedAt: '2026-11-28T09:00:00Z',
+        deletedByName: '管理 太郎',
+        state: 'Inactive' as const,
+      }],
+    }
+    const generalHtml = renderToStaticMarkup(<LiveArchiveView state={archiveReady} canRestoreDeleted={false} onRefresh={() => {}}/>)
+    expect(generalHtml).not.toContain('削除した担当者')
+    expectPlainLanguage(generalHtml)
+
+    const adminHtml = renderToStaticMarkup(<LiveArchiveView state={archiveReady} canRestoreDeleted={true} onRefresh={() => {}}/>)
+    expect(adminHtml).toContain('削除した担当者')
+    expectPlainLanguage(adminHtml)
+  })
+})
+
+describe('登録時の重複チェック警告UI（U1〜U5 / U3）', () => {
+  it('閲覧権限外の取引先と一致したときは主担当の氏名・メールと2択ボタンをBannerの外に表示する', () => {
+    const html = renderToStaticMarkup(
+      <PartnerDuplicateWarningPanel
+        result={{
+          checkLogId: '99999999-9999-4999-8999-999999999999',
+          visibleMatches: [],
+          hasHiddenMatch: true,
+          hiddenReasons: ['name'],
+          contactsToRequestAccess: [{mainOwnerName: '見本 花子', mainOwnerEmail: 'hanako@example.invalid'}],
+        }}
+        onDiscard={() => {}}
+        onProceed={() => {}}
+      />,
+    )
+    expect(html).toContain('すでに別の担当者が同じ取引先を登録している可能性があります。')
+    expect(html).toContain('会社名が同じ')
+    expect(html).toContain('見本 花子')
+    expect(html).toContain('hanako@example.invalid')
+    expect(html).toContain('破棄して戻る')
+    expect(html).toContain('別の会社なので、このまま登録')
+    expectPlainLanguage(html)
+  })
+
+  it('権限外一致で主担当メールが空のときはシステム管理者への案内を表示する', () => {
+    const html = renderToStaticMarkup(
+      <PartnerDuplicateWarningPanel
+        result={{
+          checkLogId: '99999999-9999-4999-8999-999999999999',
+          visibleMatches: [],
+          hasHiddenMatch: true,
+          hiddenReasons: ['phone'],
+          contactsToRequestAccess: [],
+        }}
+        onDiscard={() => {}}
+        onProceed={() => {}}
+      />,
+    )
+    expect(html).toContain('代表電話が同じ')
+    expect(html).toContain('システム管理者へお問い合わせください。')
+    expectPlainLanguage(html)
+  })
+
+  it('担当者登録の重複警告では一致候補と2択ボタンを表示する', () => {
+    const html = renderToStaticMarkup(
+      <ContactDuplicateWarningPanel
+        candidates={[{contactId: contact.id, name: '井上 真帆', departmentRole: '営業部', email: 'm.inoue@example.com', reasons: ['name', 'email']}]}
+        onDiscard={() => {}}
+        onProceed={() => {}}
+      />,
+    )
+    expect(html).toContain('同じ取引先に似た担当者がすでに登録されています。')
+    expect(html).toContain('氏名が同じ・メールアドレスが同じ')
+    expect(html).toContain('破棄して戻る')
+    expect(html).toContain('別の担当者としてこのまま登録')
+    expectPlainLanguage(html)
   })
 })

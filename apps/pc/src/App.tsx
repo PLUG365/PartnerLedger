@@ -37,6 +37,7 @@ import {dataverseStandardPartnerRegistrationApi} from './standardPartnerRegistra
 import {dataverseStandardContactRegistrationApi} from './standardContactRegistrationApi'
 import {type ContactUpdateResult} from './contactUpdateApi'
 import {dataverseContactUpdateApi} from './dataverseContactUpdateApi'
+import {dataverseContactDeletionApi} from './dataverseContactDeletionApi'
 import {dataverseBulletinBoardApi} from './dataverseBulletinBoardApi'
 import {HeaderSearch, ThemeSwitcher, UserMenu, type HeaderUser} from './HeaderTools'
 import {searchDirectory} from './headerSearch'
@@ -204,6 +205,8 @@ export default function App() {
     if (result.retired) showContact('', '担当者を退職にしました。アーカイブで確認できます。')
     else showContact(result.contactId, '担当者を更新しました。')
   }
+  const handleLiveContactDeleted = () => showContact('', '担当者を削除しました。一覧と検索から外れています。')
+  const handleDeletedContactRestored = () => { reloadArchive(); reloadContacts() }
   const openBusinessCardReview = (captureId: string) => { setRegistrationOwners([]); setRegistrationOwnerState('loading'); setBusinessCardReviewCaptureId(captureId); setNotice(''); setView('home') }
   const openBusinessCardQueue = () => navigate('home')
   const createDataverseBusinessCardOcrJob = useCallback(async (capture: Extract<BusinessCardCaptureResult, {success: true}>) => {
@@ -228,14 +231,20 @@ export default function App() {
   useEffect(() => {
     if (view !== 'trash') return
     let cancelled = false
+    const isAdmin = approvalActor?.isAdministrator ?? false
     void Promise.all([
       dataverseArchiveDirectoryApi.listArchivedPartners(),
       dataverseArchiveDirectoryApi.listArchivedContacts(),
+      isAdmin && dataverseArchiveDirectoryApi.listDeletedContacts
+        ? dataverseArchiveDirectoryApi.listDeletedContacts()
+        : Promise.resolve(undefined),
     ])
-      .then(([partners, contacts]) => { if (!cancelled) setArchiveState({status: 'ready', partners, contacts}) })
+      .then(([partners, contacts, deletedContacts]) => {
+        if (!cancelled) setArchiveState({status: 'ready', partners, contacts, deletedContacts})
+      })
       .catch(() => { if (!cancelled) setArchiveState({status: 'error', message: loadErrorMessage('アーカイブ')}) })
     return () => { cancelled = true }
-  }, [archiveLoadSequence, view])
+  }, [archiveLoadSequence, view, approvalActor?.isAdministrator])
   useEffect(() => {
     // 主担当の候補は、取引先の登録・名刺の確認に加え、主担当の変更（取引先リスト）と申請の表示（承認申請）でも使う。
     if (view !== 'company-register' && view !== 'ledger' && view !== 'approvals' && !businessCardReviewCaptureId) return
@@ -333,9 +342,9 @@ export default function App() {
         {view === 'card-register' && <DataverseBusinessCardRegistration api={dataverseBusinessCardCaptureApi} bulkApi={dataverseBusinessCardBulkCaptureApi} onCreateOcrJob={createDataverseBusinessCardOcrJob} onOpenQueue={openBusinessCardQueue}/>}
         {view === 'contacts' && <>
           <LiveContactDirectory state={liveContactDirectoryState} query={liveContactQuery} selectedId={selectedContactId} onQueryChange={setLiveContactQuery} onShowDetail={id => { setSelectedContactId(id); setLiveContactDetailOpen(true) }} onRefresh={reloadContacts}/>
-          {liveContactDetailOpen && liveSelectedContact && <><button className="detail-drawer-backdrop" aria-label="詳細を閉じる" onClick={closeLiveContactDetail}/><LiveContactDetail contact={liveSelectedContact} api={dataverseContactUpdateApi} bulletinBoardApi={dataverseBulletinBoardApi} onUpdated={handleLiveContactUpdated} onClose={closeLiveContactDetail}/></>}
+          {liveContactDetailOpen && liveSelectedContact && <><button className="detail-drawer-backdrop" aria-label="詳細を閉じる" onClick={closeLiveContactDetail}/><LiveContactDetail key={liveSelectedContact.id} contact={liveSelectedContact} api={dataverseContactUpdateApi} deleteApi={dataverseContactDeletionApi} bulletinBoardApi={dataverseBulletinBoardApi} currentUserId={approvalActor?.systemUserId} isAdministrator={approvalActor?.isAdministrator ?? false} onUpdated={handleLiveContactUpdated} onDeleted={handleLiveContactDeleted} onClose={closeLiveContactDetail}/></>}
         </>}
-        {view === 'trash' && <LiveArchiveView state={archiveState} onRefresh={reloadArchive}/>}
+        {view === 'trash' && <LiveArchiveView state={archiveState} canRestoreDeleted={approvalActor?.isAdministrator ?? false} restoreApi={dataverseContactDeletionApi} onRestored={handleDeletedContactRestored} onRefresh={reloadArchive}/>}
         {view === 'settings' && <LiveSettingsView approvalPolicyReadApi={dataverseContractApprovalPolicyReadApi} approvalSettingsWriteApi={dataverseApprovalSettingsWriteApi} canEditApprovalPolicy={approvalActor?.isAdministrator ?? false} contractTypeManagementApi={dataverseContractTypeManagementApi}/>}
       </main>
     </div>

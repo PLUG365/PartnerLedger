@@ -10,6 +10,7 @@ export type PartnerRegistrationRequest = {
   phone?: string
   mainOwnerId: string
   idempotencyKey?: string
+  duplicateCheckLogId?: string
 }
 
 export type PartnerRegistrationResult = {
@@ -110,7 +111,19 @@ export function createPartnerLedgerRegistrationApi(invoker: PartnerRegistrationI
       const phone = requireOptionalText(request.phone, '代表電話', 200)
       const idempotencyKey = resolveIdempotencyKey(request.idempotencyKey)
       if (idempotencyKey.length > 200) throw new PartnerRegistrationApiError('登録の識別子が長すぎます。', 'too-long')
-      return normalizeResponse(await invoker.registerPartner({name, industry, address, phone, mainOwnerId, idempotencyKey}))
+      const duplicateCheckLogId = request.duplicateCheckLogId?.trim() || undefined
+      if (duplicateCheckLogId && !isDataverseGuid(duplicateCheckLogId)) {
+        throw new PartnerRegistrationApiError('重複確認の照合記録が正しくありません。', 'invalid-guid')
+      }
+      return normalizeResponse(await invoker.registerPartner({
+        name,
+        industry,
+        address,
+        phone,
+        mainOwnerId,
+        idempotencyKey,
+        ...(duplicateCheckLogId ? {duplicateCheckLogId} : {}),
+      }))
     },
   }
 }

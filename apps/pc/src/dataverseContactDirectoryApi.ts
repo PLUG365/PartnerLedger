@@ -20,10 +20,11 @@ export const contactDirectorySelect = [
   'pl_phone',
   'pl_statuscode',
   'pl_registeredat',
+  '_createdby_value',
   'statecode',
 ]
 
-export const contactDirectoryActiveFilter = 'statecode eq 0 and pl_statuscode ne 100000002'
+export const contactDirectoryActiveFilter = 'statecode eq 0 and pl_statuscode ne 100000002 and pl_statuscode ne 100000003'
 
 function asOperationResult(result: IOperationResult<Pl_contacts[]>): ContactDirectoryOperationResult {
   return {success: result.success, data: result.data, error: result.error}

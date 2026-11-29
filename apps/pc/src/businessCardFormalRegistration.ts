@@ -39,6 +39,7 @@ export type BusinessCardFormalRegistrationRequest = {
   item: BusinessCardReviewItem
   mainOwnerId?: string
   existingPartnerId?: string
+  duplicateCheckLogId?: string
 }
 
 export type BusinessCardFormalRegistrationResult =
@@ -219,6 +220,7 @@ async function resolvePartner(
   key: string,
   fields: NormalizedFields,
   mainOwnerId: string,
+  duplicateCheckLogId?: string,
 ): Promise<{id: string; replay: boolean}> {
   const existing = ensureSingle(await readRows(() => invoker.findPartnerByRegistrationKey(key), '取引先'), '取引先')
   if (existing) return {id: partnerMatches(existing, {key, fields, mainOwnerId}), replay: true}
@@ -231,6 +233,7 @@ async function resolvePartner(
       phone: fields.partnerPhone,
       mainOwnerId,
       idempotencyKey: key,
+      ...(duplicateCheckLogId ? {duplicateCheckLogId} : {}),
     })
     return {id: created.partnerId, replay: created.isReplay}
   } catch (error) {
@@ -292,7 +295,7 @@ export function createBusinessCardFormalRegistrationApi(invoker: BusinessCardFor
         const toExisting = request.existingPartnerId !== undefined
         const partner = toExisting
           ? {id: request.existingPartnerId as string, replay: false}
-          : await resolvePartner(invoker, keys.partnerKey, fields, request.mainOwnerId as string)
+          : await resolvePartner(invoker, keys.partnerKey, fields, request.mainOwnerId as string, request.duplicateCheckLogId)
         let contact: {id: string; replay: boolean}
         try {
           contact = await resolveContact(invoker, keys.contactKey, partner.id, fields)

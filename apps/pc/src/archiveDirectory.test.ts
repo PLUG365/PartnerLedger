@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ArchiveDirectoryError, createArchiveDirectoryApi, parseArchivedContacts, parseArchivedPartners } from './archiveDirectory'
+import { ArchiveDirectoryError, createArchiveDirectoryApi, parseArchivedContacts, parseArchivedPartners, parseDeletedContacts } from './archiveDirectory'
 
 const partnerId = '11111111-1111-4111-8111-111111111111'
 const contactId = '22222222-2222-4222-8222-222222222222'
@@ -69,5 +69,43 @@ describe('archiveDirectory', () => {
     })
     await expect(api.listArchivedPartners()).rejects.toMatchObject({code: 'operation-rejected'})
     await expect(api.listArchivedContacts()).rejects.toMatchObject({code: 'transport-error'})
+  })
+
+  it('削除済み担当者は削除理由・削除日時・削除実行者を保持し、退職行とは分離する', () => {
+    const items = parseDeletedContacts([{
+      pl_contactid: contactId,
+      pl_name: '誤登録 担当者',
+      _pl_partnerlookup_value: parentId,
+      ['_pl_partnerlookup_value@OData.Community.Display.V1.FormattedValue']: '親会社',
+      pl_statuscode: 100000003,
+      pl_deletedreason: '誤って二重登録したため',
+      pl_deletedat: '2026-11-28T03:00:00Z',
+      ['_pl_deletedbylookup_value@OData.Community.Display.V1.FormattedValue']: '管理 太郎',
+      statecode: 1,
+    }])
+    expect(items[0]).toEqual(expect.objectContaining({
+      id: contactId,
+      partnerName: '親会社',
+      status: '削除済み',
+      deletedReason: '誤って二重登録したため',
+      deletedAt: '2026-11-28T03:00:00Z',
+      deletedByName: '管理 太郎',
+      state: 'Inactive',
+    }))
+    // 退職行は削除済み一覧で拒否し、削除済み行は退職一覧で拒否する
+    expect(() => parseDeletedContacts([{
+      pl_contactid: contactId,
+      pl_name: '退職者',
+      _pl_partnerlookup_value: parentId,
+      pl_statuscode: 100000002,
+      statecode: 1,
+    }])).toThrowError(/削除済み担当者/)
+    expect(() => parseArchivedContacts([{
+      pl_contactid: contactId,
+      pl_name: '削除済み者',
+      _pl_partnerlookup_value: parentId,
+      pl_statuscode: 100000003,
+      statecode: 1,
+    }])).toThrowError(/アーカイブ担当者/)
   })
 })

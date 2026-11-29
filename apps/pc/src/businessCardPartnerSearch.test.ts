@@ -26,7 +26,7 @@ describe('名刺の会社名で、見られる取引先を探す', () => {
 
     const found = await api.search("株式会社 O'Brien")
 
-    expect(calls[0]).toMatchObject({filter: "statecode eq 0 and contains(pl_name,'O''Brien')", orderBy: ['pl_name asc'], top: 20})
+    expect(calls[0]).toMatchObject({filter: "statecode eq 0 and pl_tradingstatuscode ne 100000003 and contains(pl_name,'O''Brien')", orderBy: ['pl_name asc'], top: 20})
     expect(found).toEqual([{id: '11111111-1111-4111-8111-111111111111', name: "O'Brien株式会社", mainOwnerName: '田中 健一'}])
   })
 
