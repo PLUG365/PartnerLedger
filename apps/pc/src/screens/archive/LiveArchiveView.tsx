@@ -74,6 +74,8 @@ export function LiveArchiveView({
   const [tab, setTab] = useState<'partners' | 'contacts' | 'deleted'>(initialTab)
   const [query, setQuery] = useState('')
   const [reopenTarget, setReopenTarget] = useState<{id: string; name: string} | undefined>()
+  // 再開した取引先は、読み直しの結果が届く前でもすぐ一覧から外す（直後の読み直しが古い内容を返したことがある、2026-11-29 実機）。
+  const [reopenedIds, setReopenedIds] = useState<ReadonlySet<string>>(new Set())
   const [confirmRestoreId, setConfirmRestoreId] = useState<string | undefined>()
   const [restoringId, setRestoringId] = useState<string | undefined>()
   const [restoreFeedback, setRestoreFeedback] = useState<{kind: 'error' | 'success'; text: string} | undefined>()
@@ -85,8 +87,12 @@ export function LiveArchiveView({
   const activeTab = canRestoreDeleted || tab !== 'deleted' ? tab : 'partners'
   // 取引を終了した取引先の退職者は、サーバーが在籍に戻すのを拒否するので、先に取引先の再開を案内する。
   const archivedPartnerIds = new Set(state.partners.map(partner => partner.id.toLowerCase()))
-  const partners = state.partners.filter(partner => archiveMatches(query, [partner.name, partner.mainOwnerName, partner.registeredBy]))
-  const contacts = state.contacts.filter(contact => archiveMatches(query, [contact.name, contact.partnerName, contact.departmentRole]))
+  const partners = state.partners
+    .filter(partner => !reopenedIds.has(partner.id.toLowerCase()))
+    .filter(partner => archiveMatches(query, [partner.name, partner.mainOwnerName, partner.registeredBy]))
+  const contacts = state.contacts
+    .filter(contact => !(contact.archiveReason === '取引終了' && reopenedIds.has(contact.partnerId.toLowerCase())))
+    .filter(contact => archiveMatches(query, [contact.name, contact.partnerName, contact.departmentRole]))
   const deletedContacts = (state.deletedContacts ?? []).filter(contact => archiveMatches(query, [contact.name, contact.partnerName, contact.deletedReason, contact.deletedByName]))
   const listedPartners = applyTableView(partners, archivePartnerColumns, partnerTable.state)
   const listedContacts = applyTableView(contacts, archiveContactColumns, contactTable.state)
@@ -137,6 +143,7 @@ export function LiveArchiveView({
   const handleReopened = (partnerId: string) => {
     const name = reopenTarget?.name ?? '取引先'
     setReopenTarget(undefined)
+    setReopenedIds(current => new Set([...current, partnerId.toLowerCase()]))
     setRestoreFeedback({kind: 'success', text: `「${name}」の取引を再開しました。取引先リストに表示されます。`})
     onPartnerReopened(partnerId)
   }
