@@ -7,6 +7,7 @@
   <AsyncAutoDelete>0</AsyncAutoDelete>
   <Description>PartnerLedger standard approval decision transition on pl_ApprovalLink.</Description>
   <FilteringAttributes>pl_resultknown,pl_decisioncode</FilteringAttributes>
+  <ImpersonatingUserIdName></ImpersonatingUserIdName>
   <InvocationSource>1</InvocationSource>
   <Mode>0</Mode>
   <Rank>1</Rank>

@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<SdkMessageProcessingStep Name="pl_contact Update PreValidation: ContactStandardUpdateGuard" SdkMessageProcessingStepId="{57a22338-8bb0-f111-aaac-e4fb1eff79c7}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<SdkMessageProcessingStep Name="pl_contact Update PreOperation: ContactStandardUpdateGuard" SdkMessageProcessingStepId="{57a22338-8bb0-f111-aaac-e4fb1eff79c7}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <SdkMessageId>20bebb1b-ea3e-db11-86a7-000a3a5473e8</SdkMessageId>
   <PluginTypeName>PartnerLedger.Plugins.ContactStandardUpdateGuardPlugin, PartnerLedger.Plugins, Version=1.0.0.0, Culture=neutral, PublicKeyToken=5722dc61ee82ff66</PluginTypeName>
   <PluginTypeId>53a22338-8bb0-f111-aaac-e4fb1eff79c7</PluginTypeId>
@@ -7,11 +7,12 @@
   <AsyncAutoDelete>0</AsyncAutoDelete>
   <Description>PartnerLedger standard pl_contact Update allow-list and immutable-field guard.</Description>
   <FilteringAttributes></FilteringAttributes>
-  <InvocationSource>0</InvocationSource>
+  <ImpersonatingUserIdName></ImpersonatingUserIdName>
+  <InvocationSource>1</InvocationSource>
   <Mode>0</Mode>
   <Rank>1</Rank>
   <EventHandlerTypeCode>4602</EventHandlerTypeCode>
-  <Stage>10</Stage>
+  <Stage>20</Stage>
   <IsCustomizable>1</IsCustomizable>
   <IsHidden>0</IsHidden>
   <SupportedDeployment>0</SupportedDeployment>

@@ -7,6 +7,7 @@
   <AsyncAutoDelete>0</AsyncAutoDelete>
   <Description>PartnerLedger standard pl_contact Create validation and retry-key guard.</Description>
   <FilteringAttributes></FilteringAttributes>
+  <ImpersonatingUserIdName></ImpersonatingUserIdName>
   <InvocationSource>0</InvocationSource>
   <Mode>0</Mode>
   <Rank>1</Rank>

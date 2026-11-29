@@ -4,15 +4,12 @@
   <EntityInfo>
     <entity Name="pl_BulletinPost">
       <LocalizedNames>
-        <LocalizedName description="掲示板投稿" languagecode="1033" />
         <LocalizedName description="掲示板投稿" languagecode="1041" />
       </LocalizedNames>
       <LocalizedCollectionNames>
-        <LocalizedCollectionName description="掲示板投稿s" languagecode="1033" />
         <LocalizedCollectionName description="掲示板投稿s" languagecode="1041" />
       </LocalizedCollectionNames>
       <Descriptions>
-        <Description description="Custom entity for 掲示板投稿" languagecode="1033" />
         <Description description="Custom entity for 掲示板投稿" languagecode="1041" />
       </Descriptions>
       <attributes>
@@ -525,7 +522,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="Body" languagecode="1033" />
             <displayname description="本文" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -560,7 +556,6 @@
           <IsRetrievable>1</IsRetrievable>
           <IsLocalizable>0</IsLocalizable>
           <displaynames>
-            <displayname description="掲示板投稿" languagecode="1033" />
             <displayname description="掲示板投稿" languagecode="1041" />
           </displaynames>
           <Descriptions>
@@ -601,11 +596,9 @@
           <MaxLength>36</MaxLength>
           <Length>72</Length>
           <displaynames>
-            <displayname description="Contact key" languagecode="1033" />
             <displayname description="担当者キー" languagecode="1041" />
           </displaynames>
           <Descriptions>
-            <Description description="Validated contact target for a bulletin post" languagecode="1033" />
             <Description description="掲示板投稿の検証済み担当者対象" languagecode="1041" />
           </Descriptions>
         </attribute>
@@ -643,7 +636,6 @@
           <MaxLength>850</MaxLength>
           <Length>1700</Length>
           <displaynames>
-            <displayname description="Name" languagecode="1033" />
             <displayname description="Name" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -653,6 +645,7 @@
           <LogicalName>pl_partnerlookup</LogicalName>
           <RequiredLevel>none</RequiredLevel>
           <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+          <ImeMode>auto</ImeMode>
           <ValidForUpdateApi>1</ValidForUpdateApi>
           <ValidForReadApi>1</ValidForReadApi>
           <ValidForCreateApi>1</ValidForCreateApi>
@@ -679,7 +672,6 @@
           <LookupStyle>single</LookupStyle>
           <LookupTypes />
           <displaynames>
-            <displayname description="Partner" languagecode="1033" />
             <displayname description="取引先" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -717,7 +709,6 @@
           <CanChangeDateTimeBehavior>1</CanChangeDateTimeBehavior>
           <Behavior>1</Behavior>
           <displaynames>
-            <displayname description="RegisteredAt" languagecode="1033" />
             <displayname description="登録日時" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -755,11 +746,9 @@
           <MaxLength>200</MaxLength>
           <Length>400</Length>
           <displaynames>
-            <displayname description="Request key" languagecode="1033" />
             <displayname description="要求キー" languagecode="1041" />
           </displaynames>
           <Descriptions>
-            <Description description="Idempotency key for append-only bulletin posts" languagecode="1033" />
             <Description description="掲示板投稿の二重実行を防ぐ要求キー" languagecode="1041" />
           </Descriptions>
         </attribute>

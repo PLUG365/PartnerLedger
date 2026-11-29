@@ -131,6 +131,7 @@ namespace PartnerLedger.Plugins
                 }
 
                 if (AllowedUpdateAttributes.Contains(attributeName)
+                    || PlatformManagedAttributes.Contains(attributeName)
                     || attributeName == ContactDeletionContract.DeletedReasonAttribute)
                 {
                     continue;
@@ -192,10 +193,11 @@ namespace PartnerLedger.Plugins
                 throw new InvalidPluginExecutionException("担当者の削除を実行できる権限・現在状態を確認できませんでした。");
             }
 
-            // 削除時は専用列以外の同時更新を禁止する
+            // 削除時は専用列以外の同時更新を禁止する（Stage 20 PreOperation でプラットフォームが付与する modified* は除く）
             foreach (var attributeName in target.Attributes.Keys)
             {
-                if (!AllowedDeleteAttributes.Contains(attributeName))
+                if (!AllowedDeleteAttributes.Contains(attributeName)
+                    && !PlatformManagedAttributes.Contains(attributeName))
                 {
                     throw new InvalidPluginExecutionException(
                         "担当者の削除と同時に他の項目を変更できません: " + attributeName);
@@ -263,10 +265,11 @@ namespace PartnerLedger.Plugins
                 throw new InvalidPluginExecutionException("復元対象の担当者IDがありません。");
             }
 
-            // 削除済み行に対して復元以外の列編集を試みた場合も明確に拒否する
+            // 削除済み行に対して復元以外の列編集を試みた場合も明確に拒否する（Stage 20 の modified* は除く）
             foreach (var attributeName in target.Attributes.Keys)
             {
-                if (!AllowedRestoreAttributes.Contains(attributeName))
+                if (!AllowedRestoreAttributes.Contains(attributeName)
+                    && !PlatformManagedAttributes.Contains(attributeName))
                 {
                     throw new InvalidPluginExecutionException(
                         "削除済み担当者の項目は変更できません。復元してから編集してください: " + attributeName);
@@ -435,6 +438,13 @@ namespace PartnerLedger.Plugins
             StatusReasonAttribute,
         };
 
+        private static readonly HashSet<string> PlatformManagedAttributes = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "modifiedby",
+            "modifiedon",
+            "modifiedonbehalfby",
+        };
+
         private static readonly HashSet<string> ImmutableAttributes = new HashSet<string>(StringComparer.Ordinal)
         {
             ContactStandardCreateContract.PartnerLookupAttribute,
@@ -446,9 +456,6 @@ namespace PartnerLedger.Plugins
             "createdby",
             "createdon",
             "createdonbehalfby",
-            "modifiedby",
-            "modifiedon",
-            "modifiedonbehalfby",
             "owningbusinessunit",
             "owningteam",
             "owninguser",

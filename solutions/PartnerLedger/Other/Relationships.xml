@@ -92,6 +92,7 @@
   <EntityRelationship Name="pl_Request_RequestingUser" />
   <EntityRelationship Name="pl_SubmissionVersion_Request" />
   <EntityRelationship Name="pl_SubmissionVersion_SubmittedBy" />
+  <EntityRelationship Name="pl_SystemUser_pl_Contact_DeletedBy" />
   <EntityRelationship Name="team_pl_approvallink" />
   <EntityRelationship Name="team_pl_bulletinpost" />
   <EntityRelationship Name="team_pl_businesscardreview" />

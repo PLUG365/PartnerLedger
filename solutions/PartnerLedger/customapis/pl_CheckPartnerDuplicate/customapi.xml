@@ -1,0 +1,18 @@
+<customapi uniquename="pl_CheckPartnerDuplicate">
+  <allowedcustomprocessingsteptype>0</allowedcustomprocessingsteptype>
+  <bindingtype>0</bindingtype>
+  <description default="登録時の取引先重複チェック（閲覧権限外一致時は主担当の氏名とメールのみ返却）">
+    <label description="登録時の取引先重複チェック（閲覧権限外一致時は主担当の氏名とメールのみ返却）" languagecode="1041" />
+  </description>
+  <displayname default="取引先重複チェック">
+    <label description="取引先重複チェック" languagecode="1041" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <isfunction>0</isfunction>
+  <isprivate>0</isprivate>
+  <name>pl_CheckPartnerDuplicate</name>
+  <plugintypeid>
+    <plugintypeexportkey>f2d4a5bd-93eb-f111-84e9-000d3a786fe3</plugintypeexportkey>
+  </plugintypeid>
+  <workflowsdkstepenabled>0</workflowsdkstepenabled>
+</customapi>

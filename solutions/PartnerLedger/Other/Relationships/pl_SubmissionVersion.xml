@@ -19,7 +19,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="承認連携の対象提出版。" languagecode="1041" />
-        <Description description="Submission version associated with the approval link." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>
@@ -55,7 +54,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="監査対象の提出版。" languagecode="1041" />
-        <Description description="Submission version targeted by the audited operation." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>

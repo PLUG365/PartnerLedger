@@ -4,15 +4,12 @@
   <EntityInfo>
     <entity Name="pl_BusinessCardReview">
       <LocalizedNames>
-        <LocalizedName description="名刺確認版" languagecode="1033" />
         <LocalizedName description="名刺確認版" languagecode="1041" />
       </LocalizedNames>
       <LocalizedCollectionNames>
-        <LocalizedCollectionName description="名刺確認版s" languagecode="1033" />
         <LocalizedCollectionName description="名刺確認版s" languagecode="1041" />
       </LocalizedCollectionNames>
       <Descriptions>
-        <Description description="Custom entity for 名刺確認版" languagecode="1033" />
         <Description description="Custom entity for 名刺確認版" languagecode="1041" />
       </Descriptions>
       <attributes>
@@ -364,8 +361,8 @@
           <IsLocalizable>0</IsLocalizable>
           <LookupStyle>single</LookupStyle>
           <LookupTypes>
-            <LookupType id="00000000-0000-0000-0000-000000000000">9</LookupType>
             <LookupType id="00000000-0000-0000-0000-000000000000">8</LookupType>
+            <LookupType id="00000000-0000-0000-0000-000000000000">9</LookupType>
           </LookupTypes>
           <displaynames>
             <displayname description="所有者" languagecode="1041" />
@@ -522,7 +519,6 @@
           <IsRetrievable>1</IsRetrievable>
           <IsLocalizable>0</IsLocalizable>
           <displaynames>
-            <displayname description="名刺確認版" languagecode="1033" />
             <displayname description="名刺確認版" languagecode="1041" />
           </displaynames>
           <Descriptions>
@@ -535,6 +531,7 @@
           <LogicalName>pl_cardinputversionlookup</LogicalName>
           <RequiredLevel>required</RequiredLevel>
           <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+          <ImeMode>auto</ImeMode>
           <ValidForUpdateApi>1</ValidForUpdateApi>
           <ValidForReadApi>1</ValidForReadApi>
           <ValidForCreateApi>1</ValidForCreateApi>
@@ -562,11 +559,9 @@
           <LookupTypes />
           <displaynames>
             <displayname description="名刺入力版" languagecode="1041" />
-            <displayname description="Card Input Version" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="この確認版が対象とする名刺入力版。" languagecode="1041" />
-            <Description description="Card input version represented by this business card review." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_CorrectedFieldsJson">
@@ -603,11 +598,9 @@
           <MaxLength>1048576</MaxLength>
           <displaynames>
             <displayname description="人確認値JSON" languagecode="1041" />
-            <displayname description="Human Corrected Fields JSON" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="人が確認・補正した名刺項目のJSON。確認後の正式登録処理が参照する。" languagecode="1041" />
-            <Description description="JSON of human-confirmed and corrected business card fields used by later registration." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_Name">
@@ -644,7 +637,6 @@
           <MaxLength>850</MaxLength>
           <Length>1700</Length>
           <displaynames>
-            <displayname description="Name" languagecode="1033" />
             <displayname description="Name" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -682,7 +674,6 @@
           <CanChangeDateTimeBehavior>1</CanChangeDateTimeBehavior>
           <Behavior>1</Behavior>
           <displaynames>
-            <displayname description="ReviewedAt" languagecode="1033" />
             <displayname description="確認日時" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -720,7 +711,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="ReviewStatusCode" languagecode="1033" />
             <displayname description="確認状態" languagecode="1041" />
           </displaynames>
         </attribute>

@@ -23,7 +23,6 @@
                       <cell id="{5e791e1b-5c75-4f5d-81ff-7152c00140da}">
                         <labels>
                           <label description="Name" languagecode="1041" />
-                          <label description="Name" languagecode="1033" />
                         </labels>
                         <control id="pl_name" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="pl_name" />
                       </cell>

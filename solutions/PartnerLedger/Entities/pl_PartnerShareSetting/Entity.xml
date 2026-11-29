@@ -5,15 +5,12 @@
     <entity Name="pl_PartnerShareSetting">
       <LocalizedNames>
         <LocalizedName description="取引先共有設定" languagecode="1041" />
-        <LocalizedName description="Partner Share Setting" languagecode="1033" />
       </LocalizedNames>
       <LocalizedCollectionNames>
         <LocalizedCollectionName description="取引先共有設定" languagecode="1041" />
-        <LocalizedCollectionName description="Partner Share Settings" languagecode="1033" />
       </LocalizedCollectionNames>
       <Descriptions>
         <Description description="取引先への直接共有意図を保持する設定行。実共有は同期処理が投影する。" languagecode="1041" />
-        <Description description="Stores direct sharing intent for a partner; native sharing is projected by synchronization." languagecode="1033" />
       </Descriptions>
       <attributes>
         <attribute PhysicalName="CreatedBy">
@@ -521,40 +518,35 @@
           <IsFilterable>0</IsFilterable>
           <IsRetrievable>0</IsRetrievable>
           <IsLocalizable>0</IsLocalizable>
+          <AppDefaultValue>-1</AppDefaultValue>
           <optionset Name="pl_partnersharesetting_pl_accesslevelcode">
             <OptionSetType>picklist</OptionSetType>
             <IntroducedVersion>0.1.0.0</IntroducedVersion>
             <IsCustomizable>1</IsCustomizable>
             <displaynames>
               <displayname description="付与アクセス" languagecode="1041" />
-              <displayname description="Granted Access" languagecode="1033" />
             </displaynames>
             <Descriptions>
               <Description description="共有する最小アクセス種別。" languagecode="1041" />
-              <Description description="Minimum access level projected to native sharing." languagecode="1033" />
             </Descriptions>
             <options>
               <option value="100000000" ExternalValue="" IsHidden="0">
                 <labels>
                   <label description="閲覧" languagecode="1041" />
-                  <label description="Read" languagecode="1033" />
                 </labels>
               </option>
               <option value="100000001" ExternalValue="" IsHidden="0">
                 <labels>
                   <label description="編集" languagecode="1041" />
-                  <label description="Write" languagecode="1033" />
                 </labels>
               </option>
             </options>
           </optionset>
           <displaynames>
             <displayname description="付与アクセス" languagecode="1041" />
-            <displayname description="Granted Access" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="共有する最小アクセス種別。" languagecode="1041" />
-            <Description description="Minimum access level projected to native sharing." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_ContentHash">
@@ -592,11 +584,9 @@
           <Length>256</Length>
           <displaynames>
             <displayname description="設定内容ハッシュ" languagecode="1041" />
-            <displayname description="Setting Content Hash" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="会社・主体・アクセス種別からサーバーが算出するハッシュ。" languagecode="1041" />
-            <Description description="Server-derived hash of the partner, principal, and access level." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_IsManagedProjection">
@@ -636,34 +626,28 @@
             <IsCustomizable>1</IsCustomizable>
             <displaynames>
               <displayname description="PL投影管理" languagecode="1041" />
-              <displayname description="Managed Projection" languagecode="1033" />
             </displaynames>
             <Descriptions>
               <Description description="この共有設定行の直接共有をPartnerLedgerの同期処理が管理しているかを表すサーバー導出フラグ。" languagecode="1041" />
-              <Description description="Server-derived flag indicating whether PartnerLedger manages the projected direct share for this setting." languagecode="1033" />
             </Descriptions>
             <options>
               <option value="1" ExternalValue="" IsHidden="0">
                 <labels>
                   <label description="PL管理" languagecode="1041" />
-                  <label description="PL-managed" languagecode="1033" />
                 </labels>
               </option>
               <option value="0" ExternalValue="" IsHidden="0">
                 <labels>
                   <label description="未照合" languagecode="1041" />
-                  <label description="Untracked" languagecode="1033" />
                 </labels>
               </option>
             </options>
           </optionset>
           <displaynames>
             <displayname description="PL投影管理" languagecode="1041" />
-            <displayname description="Managed Projection" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="この共有設定行の直接共有をPartnerLedgerの同期処理が管理しているかを表すサーバー導出フラグ。" languagecode="1041" />
-            <Description description="Server-derived flag indicating whether PartnerLedger manages the projected direct share for this setting." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_IsProtectedManagementPath">
@@ -703,34 +687,28 @@
             <IsCustomizable>1</IsCustomizable>
             <displaynames>
               <displayname description="保護された管理経路" languagecode="1041" />
-              <displayname description="Protected Management Path" languagecode="1033" />
             </displaynames>
             <Descriptions>
               <Description description="承認者の最後の管理経路を表すサーバー導出フラグ。" languagecode="1041" />
-              <Description description="Server-derived flag for the protected management path." languagecode="1033" />
             </Descriptions>
             <options>
               <option value="1" ExternalValue="" IsHidden="0">
                 <labels>
                   <label description="保護" languagecode="1041" />
-                  <label description="Protected" languagecode="1033" />
                 </labels>
               </option>
               <option value="0" ExternalValue="" IsHidden="0">
                 <labels>
                   <label description="通常" languagecode="1041" />
-                  <label description="Normal" languagecode="1033" />
                 </labels>
               </option>
             </options>
           </optionset>
           <displaynames>
             <displayname description="保護された管理経路" languagecode="1041" />
-            <displayname description="Protected Management Path" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="承認者の最後の管理経路を表すサーバー導出フラグ。" languagecode="1041" />
-            <Description description="Server-derived flag for the protected management path." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_Name">
@@ -768,11 +746,9 @@
           <Length>400</Length>
           <displaynames>
             <displayname description="共有設定名" languagecode="1041" />
-            <displayname description="Share Setting Name" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="共有設定行の表示名。認可の根拠には使用しない。" languagecode="1041" />
-            <Description description="Display name for a share setting row; not used as an authorization input." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_PartnerLookup">
@@ -781,6 +757,7 @@
           <LogicalName>pl_partnerlookup</LogicalName>
           <RequiredLevel>required</RequiredLevel>
           <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+          <ImeMode>auto</ImeMode>
           <ValidForUpdateApi>1</ValidForUpdateApi>
           <ValidForReadApi>1</ValidForReadApi>
           <ValidForCreateApi>1</ValidForCreateApi>
@@ -808,11 +785,9 @@
           <LookupTypes />
           <displaynames>
             <displayname description="取引先" languagecode="1041" />
-            <displayname description="Partner" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="共有設定の対象取引先。" languagecode="1041" />
-            <Description description="Partner targeted by this share setting." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_PartnerShareSettingId">
@@ -847,7 +822,6 @@
           <IsLocalizable>0</IsLocalizable>
           <displaynames>
             <displayname description="取引先共有設定" languagecode="1041" />
-            <displayname description="Partner Share Setting" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="エンティティのインスタンスを表す一意識別子" languagecode="1041" />
@@ -883,40 +857,35 @@
           <IsFilterable>0</IsFilterable>
           <IsRetrievable>0</IsRetrievable>
           <IsLocalizable>0</IsLocalizable>
+          <AppDefaultValue>-1</AppDefaultValue>
           <optionset Name="pl_partnersharesetting_pl_principalkindcode">
             <OptionSetType>picklist</OptionSetType>
             <IntroducedVersion>0.1.0.0</IntroducedVersion>
             <IsCustomizable>1</IsCustomizable>
             <displaynames>
               <displayname description="主体種別" languagecode="1041" />
-              <displayname description="Principal Kind" languagecode="1033" />
             </displaynames>
             <Descriptions>
               <Description description="共有先が個人かTeamかを表す。" languagecode="1041" />
-              <Description description="Whether the share principal is a user or team." languagecode="1033" />
             </Descriptions>
             <options>
               <option value="100000000" ExternalValue="" IsHidden="0">
                 <labels>
                   <label description="個人" languagecode="1041" />
-                  <label description="User" languagecode="1033" />
                 </labels>
               </option>
               <option value="100000001" ExternalValue="" IsHidden="0">
                 <labels>
                   <label description="Team" languagecode="1041" />
-                  <label description="Team" languagecode="1033" />
                 </labels>
               </option>
             </options>
           </optionset>
           <displaynames>
             <displayname description="主体種別" languagecode="1041" />
-            <displayname description="Principal Kind" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="共有先が個人かTeamかを表す。" languagecode="1041" />
-            <Description description="Whether the share principal is a user or team." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_RequestKey">
@@ -954,11 +923,9 @@
           <Length>400</Length>
           <displaynames>
             <displayname description="要求キー" languagecode="1041" />
-            <displayname description="Request Key" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="共有設定操作の再送を識別する要求キー。" languagecode="1041" />
-            <Description description="Request key used to identify a retried share setting operation." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_SettingStatusCode">
@@ -991,40 +958,35 @@
           <IsFilterable>0</IsFilterable>
           <IsRetrievable>0</IsRetrievable>
           <IsLocalizable>0</IsLocalizable>
+          <AppDefaultValue>-1</AppDefaultValue>
           <optionset Name="pl_partnersharesetting_pl_settingstatuscode">
             <OptionSetType>picklist</OptionSetType>
             <IntroducedVersion>0.1.0.0</IntroducedVersion>
             <IsCustomizable>1</IsCustomizable>
             <displaynames>
               <displayname description="設定状態" languagecode="1041" />
-              <displayname description="Setting Status" languagecode="1033" />
             </displaynames>
             <Descriptions>
               <Description description="共有設定の現在状態。取消は状態更新で保持する。" languagecode="1041" />
-              <Description description="Current state of the share setting; revoke is a state update." languagecode="1033" />
             </Descriptions>
             <options>
               <option value="100000000" ExternalValue="" IsHidden="0">
                 <labels>
                   <label description="有効" languagecode="1041" />
-                  <label description="Active" languagecode="1033" />
                 </labels>
               </option>
               <option value="100000001" ExternalValue="" IsHidden="0">
                 <labels>
                   <label description="取消" languagecode="1041" />
-                  <label description="Revoked" languagecode="1033" />
                 </labels>
               </option>
             </options>
           </optionset>
           <displaynames>
             <displayname description="設定状態" languagecode="1041" />
-            <displayname description="Setting Status" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="共有設定の現在状態。取消は状態更新で保持する。" languagecode="1041" />
-            <Description description="Current state of the share setting; revoke is a state update." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_TeamPrincipalLookup">
@@ -1033,6 +995,7 @@
           <LogicalName>pl_teamprincipallookup</LogicalName>
           <RequiredLevel>none</RequiredLevel>
           <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+          <ImeMode>auto</ImeMode>
           <ValidForUpdateApi>1</ValidForUpdateApi>
           <ValidForReadApi>1</ValidForReadApi>
           <ValidForCreateApi>1</ValidForCreateApi>
@@ -1060,11 +1023,9 @@
           <LookupTypes />
           <displaynames>
             <displayname description="対象Team" languagecode="1041" />
-            <displayname description="Team Principal" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="共有先の既存Dataverse Team。Userとは排他的に指定する。" languagecode="1041" />
-            <Description description="Existing Dataverse team receiving the share; exclusive with a user." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_UserPrincipalLookup">
@@ -1073,6 +1034,7 @@
           <LogicalName>pl_userprincipallookup</LogicalName>
           <RequiredLevel>none</RequiredLevel>
           <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+          <ImeMode>auto</ImeMode>
           <ValidForUpdateApi>1</ValidForUpdateApi>
           <ValidForReadApi>1</ValidForReadApi>
           <ValidForCreateApi>1</ValidForCreateApi>
@@ -1100,11 +1062,9 @@
           <LookupTypes />
           <displaynames>
             <displayname description="対象個人" languagecode="1041" />
-            <displayname description="User Principal" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="共有先のDataverse User。Teamとは排他的に指定する。" languagecode="1041" />
-            <Description description="Dataverse user receiving the share; exclusive with a team." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="statecode">

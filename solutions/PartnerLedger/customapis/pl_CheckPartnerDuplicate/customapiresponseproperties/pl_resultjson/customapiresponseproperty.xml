@@ -1,0 +1,11 @@
+<customapiresponseproperty uniquename="pl_resultjson">
+  <description default="可視一致と権限外主担当連絡先ホワイトリストJSON">
+    <label description="可視一致と権限外主担当連絡先ホワイトリストJSON" languagecode="1041" />
+  </description>
+  <displayname default="重複チェック結果JSON">
+    <label description="重複チェック結果JSON" languagecode="1041" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <name>pl_resultjson</name>
+  <type>10</type>
+</customapiresponseproperty>

@@ -4,15 +4,12 @@
   <EntityInfo>
     <entity Name="pl_CaptureBatch">
       <LocalizedNames>
-        <LocalizedName description="名刺取込バッチ" languagecode="1033" />
         <LocalizedName description="名刺取込バッチ" languagecode="1041" />
       </LocalizedNames>
       <LocalizedCollectionNames>
-        <LocalizedCollectionName description="名刺取込バッチs" languagecode="1033" />
         <LocalizedCollectionName description="名刺取込バッチs" languagecode="1041" />
       </LocalizedCollectionNames>
       <Descriptions>
-        <Description description="Custom entity for 名刺取込バッチ" languagecode="1033" />
         <Description description="Custom entity for 名刺取込バッチ" languagecode="1041" />
       </Descriptions>
       <attributes>
@@ -364,8 +361,8 @@
           <IsLocalizable>0</IsLocalizable>
           <LookupStyle>single</LookupStyle>
           <LookupTypes>
-            <LookupType id="00000000-0000-0000-0000-000000000000">9</LookupType>
             <LookupType id="00000000-0000-0000-0000-000000000000">8</LookupType>
+            <LookupType id="00000000-0000-0000-0000-000000000000">9</LookupType>
           </LookupTypes>
           <displaynames>
             <displayname description="所有者" languagecode="1041" />
@@ -525,7 +522,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="BatchKey" languagecode="1033" />
             <displayname description="バッチキー" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -563,7 +559,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="BatchStatusCode" languagecode="1033" />
             <displayname description="バッチ状態" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -598,7 +593,6 @@
           <IsRetrievable>1</IsRetrievable>
           <IsLocalizable>0</IsLocalizable>
           <displaynames>
-            <displayname description="名刺取込バッチ" languagecode="1033" />
             <displayname description="名刺取込バッチ" languagecode="1041" />
           </displaynames>
           <Descriptions>
@@ -639,7 +633,6 @@
           <MinValue>-2147483648</MinValue>
           <MaxValue>2147483647</MaxValue>
           <displaynames>
-            <displayname description="CompletedCount" languagecode="1033" />
             <displayname description="完了件数" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -677,7 +670,6 @@
           <MinValue>-2147483648</MinValue>
           <MaxValue>2147483647</MaxValue>
           <displaynames>
-            <displayname description="ItemCount" languagecode="1033" />
             <displayname description="件数" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -715,7 +707,6 @@
           <MaxLength>850</MaxLength>
           <Length>1700</Length>
           <displaynames>
-            <displayname description="Name" languagecode="1033" />
             <displayname description="Name" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -751,8 +742,8 @@
           <IsLocalizable>0</IsLocalizable>
           <Format>date</Format>
           <CanChangeDateTimeBehavior>1</CanChangeDateTimeBehavior>
+          <Behavior>1</Behavior>
           <displaynames>
-            <displayname description="RegisteredAt" languagecode="1033" />
             <displayname description="登録日時" languagecode="1041" />
           </displaynames>
         </attribute>

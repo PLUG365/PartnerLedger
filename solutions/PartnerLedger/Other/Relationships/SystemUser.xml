@@ -699,7 +699,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="取引先の業務上の主担当者。Dataverseの所有者とは別に管理する。" languagecode="1041" />
-        <Description description="Business main owner of the partner, separate from the Dataverse record owner." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>
@@ -735,7 +734,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="取引先の登録を依頼した利用者。サーバーが呼び出し元から設定する。" languagecode="1041" />
-        <Description description="User who requested the partner registration; set by the server from the initiating user." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>
@@ -771,7 +769,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="共有先のDataverse User。Teamとは排他的に指定する。" languagecode="1041" />
-        <Description description="Dataverse user receiving the share; exclusive with a team." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>
@@ -807,7 +804,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="申請を開始した利用者。" languagecode="1041" />
-        <Description description="User who initiated the request." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>
@@ -843,7 +839,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="提出版を固定した利用者。" languagecode="1041" />
-        <Description description="User who fixed the submission version." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>
@@ -856,6 +851,37 @@
       </EntityRelationshipRole>
       <EntityRelationshipRole>
         <NavigationPropertyName>pl_SubmissionVersion_SubmittedBy</NavigationPropertyName>
+        <RelationshipRoleType>0</RelationshipRoleType>
+      </EntityRelationshipRole>
+    </EntityRelationshipRoles>
+  </EntityRelationship>
+  <EntityRelationship Name="pl_SystemUser_pl_Contact_DeletedBy">
+    <EntityRelationshipType>OneToMany</EntityRelationshipType>
+    <IsCustomizable>1</IsCustomizable>
+    <IntroducedVersion>0.1.0.6</IntroducedVersion>
+    <IsHierarchical>0</IsHierarchical>
+    <ReferencingEntityName>pl_Contact</ReferencingEntityName>
+    <ReferencedEntityName>SystemUser</ReferencedEntityName>
+    <CascadeAssign>NoCascade</CascadeAssign>
+    <CascadeDelete>RemoveLink</CascadeDelete>
+    <CascadeArchive>RemoveLink</CascadeArchive>
+    <CascadeReparent>NoCascade</CascadeReparent>
+    <CascadeShare>NoCascade</CascadeShare>
+    <CascadeUnshare>NoCascade</CascadeUnshare>
+    <CascadeRollupView>NoCascade</CascadeRollupView>
+    <IsValidForAdvancedFind>1</IsValidForAdvancedFind>
+    <ReferencingAttributeName>pl_DeletedByLookup</ReferencingAttributeName>
+    <RelationshipDescription />
+    <EntityRelationshipRoles>
+      <EntityRelationshipRole>
+        <NavPaneDisplayOption>UseCollectionName</NavPaneDisplayOption>
+        <NavPaneArea>Details</NavPaneArea>
+        <NavPaneOrder>10000</NavPaneOrder>
+        <NavigationPropertyName>pl_DeletedByLookup</NavigationPropertyName>
+        <RelationshipRoleType>1</RelationshipRoleType>
+      </EntityRelationshipRole>
+      <EntityRelationshipRole>
+        <NavigationPropertyName>pl_SystemUser_pl_Contact_DeletedBy</NavigationPropertyName>
         <RelationshipRoleType>0</RelationshipRoleType>
       </EntityRelationshipRole>
     </EntityRelationshipRoles>

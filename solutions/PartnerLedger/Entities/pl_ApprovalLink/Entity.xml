@@ -4,15 +4,12 @@
   <EntityInfo>
     <entity Name="pl_ApprovalLink">
       <LocalizedNames>
-        <LocalizedName description="承認連携記録" languagecode="1033" />
         <LocalizedName description="承認連携記録" languagecode="1041" />
       </LocalizedNames>
       <LocalizedCollectionNames>
-        <LocalizedCollectionName description="承認連携記録s" languagecode="1033" />
         <LocalizedCollectionName description="承認連携記録s" languagecode="1041" />
       </LocalizedCollectionNames>
       <Descriptions>
-        <Description description="Custom entity for 承認連携記録" languagecode="1033" />
         <Description description="Custom entity for 承認連携記録" languagecode="1041" />
       </Descriptions>
       <attributes>
@@ -522,7 +519,6 @@
           <IsRetrievable>1</IsRetrievable>
           <IsLocalizable>0</IsLocalizable>
           <displaynames>
-            <displayname description="承認連携記録" languagecode="1033" />
             <displayname description="承認連携記録" languagecode="1041" />
           </displaynames>
           <Descriptions>
@@ -564,11 +560,9 @@
           <Length>100</Length>
           <displaynames>
             <displayname description="承認結果提供元" languagecode="1041" />
-            <displayname description="Approval Result Source" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="承認結果を提供する承認エンジン。サーバーが提出経路から設定し、利用者入力では変更しない。" languagecode="1041" />
-            <Description description="Approval engine that provides the result. Set by the server from the submission route and never accepted as user input." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_DecidedAt">
@@ -606,11 +600,9 @@
           <Behavior>1</Behavior>
           <displaynames>
             <displayname description="判断日時" languagecode="1041" />
-            <displayname description="Decision Time" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="承認グループの判断結果を確定した日時。" languagecode="1041" />
-            <Description description="When the approval group decision was confirmed." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_DecisionCode">
@@ -648,11 +640,9 @@
           <Length>100</Length>
           <displaynames>
             <displayname description="判断結果" languagecode="1041" />
-            <displayname description="Decision Code" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="承認グループの承認依頼で確知した承認・差戻し・却下の結果。" languagecode="1041" />
-            <Description description="Known approval, return, or rejection result from the approval group request." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_ExternalRequestKey">
@@ -689,7 +679,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="ExternalRequestKey" languagecode="1033" />
             <displayname description="外部要求キー" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -727,7 +716,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="LinkStatusCode" languagecode="1033" />
             <displayname description="連携状態" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -765,7 +753,6 @@
           <MaxLength>850</MaxLength>
           <Length>1700</Length>
           <displaynames>
-            <displayname description="Name" languagecode="1033" />
             <displayname description="Name" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -803,7 +790,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="RequestKey" languagecode="1033" />
             <displayname description="申請キー" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -813,6 +799,7 @@
           <LogicalName>pl_requestlookup</LogicalName>
           <RequiredLevel>none</RequiredLevel>
           <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+          <ImeMode>auto</ImeMode>
           <ValidForUpdateApi>1</ValidForUpdateApi>
           <ValidForReadApi>1</ValidForReadApi>
           <ValidForCreateApi>1</ValidForCreateApi>
@@ -840,11 +827,9 @@
           <LookupTypes />
           <displaynames>
             <displayname description="申請" languagecode="1041" />
-            <displayname description="Request" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="承認連携の対象申請。" languagecode="1041" />
-            <Description description="Request associated with the approval link." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_ResponseAt">
@@ -881,7 +866,6 @@
           <CanChangeDateTimeBehavior>1</CanChangeDateTimeBehavior>
           <Behavior>1</Behavior>
           <displaynames>
-            <displayname description="ResponseAt" languagecode="1033" />
             <displayname description="応答日時" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -922,34 +906,28 @@
             <IsCustomizable>1</IsCustomizable>
             <displaynames>
               <displayname description="結果確知" languagecode="1041" />
-              <displayname description="Result Known" languagecode="1033" />
             </displaynames>
             <Descriptions>
               <Description description="外部結果を確知できた場合だけ真。結果不明を成功扱いしない。" languagecode="1041" />
-              <Description description="True only when the external result is known; unknown is never success." languagecode="1033" />
             </Descriptions>
             <options>
               <option value="1" ExternalValue="" IsHidden="0">
                 <labels>
                   <label description="確知" languagecode="1041" />
-                  <label description="Known" languagecode="1033" />
                 </labels>
               </option>
               <option value="0" ExternalValue="" IsHidden="0">
                 <labels>
                   <label description="不明" languagecode="1041" />
-                  <label description="Unknown" languagecode="1033" />
                 </labels>
               </option>
             </options>
           </optionset>
           <displaynames>
             <displayname description="結果確知" languagecode="1041" />
-            <displayname description="Result Known" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="外部結果を確知できた場合だけ真。結果不明を成功扱いしない。" languagecode="1041" />
-            <Description description="True only when the external result is known; unknown is never success." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_SentAt">
@@ -986,7 +964,6 @@
           <CanChangeDateTimeBehavior>1</CanChangeDateTimeBehavior>
           <Behavior>1</Behavior>
           <displaynames>
-            <displayname description="SentAt" languagecode="1033" />
             <displayname description="送信日時" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -996,6 +973,7 @@
           <LogicalName>pl_submissionversionlookup</LogicalName>
           <RequiredLevel>none</RequiredLevel>
           <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+          <ImeMode>auto</ImeMode>
           <ValidForUpdateApi>1</ValidForUpdateApi>
           <ValidForReadApi>1</ValidForReadApi>
           <ValidForCreateApi>1</ValidForCreateApi>
@@ -1023,11 +1001,9 @@
           <LookupTypes />
           <displaynames>
             <displayname description="提出版" languagecode="1041" />
-            <displayname description="Submission Version" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="承認連携の対象提出版。" languagecode="1041" />
-            <Description description="Submission version associated with the approval link." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="statecode">

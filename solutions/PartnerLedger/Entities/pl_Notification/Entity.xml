@@ -4,15 +4,12 @@
   <EntityInfo>
     <entity Name="pl_Notification">
       <LocalizedNames>
-        <LocalizedName description="通知・外部送信記録" languagecode="1033" />
         <LocalizedName description="通知・外部送信記録" languagecode="1041" />
       </LocalizedNames>
       <LocalizedCollectionNames>
-        <LocalizedCollectionName description="通知・外部送信記録s" languagecode="1033" />
         <LocalizedCollectionName description="通知・外部送信記録s" languagecode="1041" />
       </LocalizedCollectionNames>
       <Descriptions>
-        <Description description="Custom entity for 通知・外部送信記録" languagecode="1033" />
         <Description description="Custom entity for 通知・外部送信記録" languagecode="1041" />
       </Descriptions>
       <attributes>
@@ -364,8 +361,8 @@
           <IsLocalizable>0</IsLocalizable>
           <LookupStyle>single</LookupStyle>
           <LookupTypes>
-            <LookupType id="00000000-0000-0000-0000-000000000000">9</LookupType>
             <LookupType id="00000000-0000-0000-0000-000000000000">8</LookupType>
+            <LookupType id="00000000-0000-0000-0000-000000000000">9</LookupType>
           </LookupTypes>
           <displaynames>
             <displayname description="所有者" languagecode="1041" />
@@ -526,11 +523,9 @@
           <MaxValue>2147483647</MaxValue>
           <displaynames>
             <displayname description="試行回数" languagecode="1041" />
-            <displayname description="Attempt Number" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="通知送信の試行回数。" languagecode="1041" />
-            <Description description="Number of delivery attempts." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_ChannelCode">
@@ -567,7 +562,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="ChannelCode" languagecode="1033" />
             <displayname description="通知手段" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -606,11 +600,9 @@
           <Length>400</Length>
           <displaynames>
             <displayname description="処理相関キー" languagecode="1041" />
-            <displayname description="Processing Correlation Key" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="フロー実行・外部送信結果を照合する相関キー。" languagecode="1041" />
-            <Description description="Correlation key used to reconcile the flow execution and external delivery result." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_ErrorCode">
@@ -647,7 +639,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="ErrorCode" languagecode="1033" />
             <displayname description="エラーコード" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -686,11 +677,9 @@
           <Length>200</Length>
           <displaynames>
             <displayname description="通知冪等キー" languagecode="1041" />
-            <displayname description="Notification Idempotency Key" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="対象、通知種別、日付バケット、宛先からサーバーが導出する一意キー。" languagecode="1041" />
-            <Description description="Server-derived unique key from target, kind, date bucket, and recipient." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_Name">
@@ -727,7 +716,6 @@
           <MaxLength>850</MaxLength>
           <Length>1700</Length>
           <displaynames>
-            <displayname description="Name" languagecode="1033" />
             <displayname description="Name" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -762,7 +750,6 @@
           <IsRetrievable>1</IsRetrievable>
           <IsLocalizable>0</IsLocalizable>
           <displaynames>
-            <displayname description="通知・外部送信記録" languagecode="1033" />
             <displayname description="通知・外部送信記録" languagecode="1041" />
           </displaynames>
           <Descriptions>
@@ -803,7 +790,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="NotificationStatusCode" languagecode="1033" />
             <displayname description="通知状態" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -842,11 +828,9 @@
           <Length>200</Length>
           <displaynames>
             <displayname description="処理リーストークン" languagecode="1041" />
-            <displayname description="Processing Lease Token" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="通知行を処理する実行単位を識別するトークン。" languagecode="1041" />
-            <Description description="Token identifying the execution unit holding the notification lease." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_ProcessingLeaseUntil">
@@ -884,11 +868,9 @@
           <Behavior>1</Behavior>
           <displaynames>
             <displayname description="処理リース期限" languagecode="1041" />
-            <displayname description="Processing Lease Until" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="同じ通知行の並行処理を防ぐ一時リースの期限。" languagecode="1041" />
-            <Description description="Expiry of the temporary lease that prevents concurrent processing of the same notification." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_RecipientAddress">
@@ -926,11 +908,9 @@
           <Length>640</Length>
           <displaynames>
             <displayname description="宛先アドレス" languagecode="1041" />
-            <displayname description="Recipient Address" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="送信時に固定したメールアドレス。" languagecode="1041" />
-            <Description description="Email address fixed for the delivery attempt." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_RecipientTypeCode">
@@ -968,11 +948,9 @@
           <Length>200</Length>
           <displaynames>
             <displayname description="宛先種別コード" languagecode="1041" />
-            <displayname description="Recipient Type Code" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="User、Teamなど解決済み宛先の種別。" languagecode="1041" />
-            <Description description="Resolved recipient kind, such as User or Team." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_ScheduledAt">
@@ -1009,7 +987,6 @@
           <CanChangeDateTimeBehavior>1</CanChangeDateTimeBehavior>
           <Behavior>1</Behavior>
           <displaynames>
-            <displayname description="ScheduledAt" languagecode="1033" />
             <displayname description="送信予定日時" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -1047,7 +1024,6 @@
           <CanChangeDateTimeBehavior>1</CanChangeDateTimeBehavior>
           <Behavior>1</Behavior>
           <displaynames>
-            <displayname description="SentAt" languagecode="1033" />
             <displayname description="送信日時" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -1086,11 +1062,9 @@
           <Behavior>1</Behavior>
           <displaynames>
             <displayname description="対象期限日時" languagecode="1041" />
-            <displayname description="Target Due At" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="通知対象となった期限または基準日時。" languagecode="1041" />
-            <Description description="Due or reference date that caused the notification." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_TargetRecordKey">
@@ -1128,11 +1102,9 @@
           <Length>200</Length>
           <displaynames>
             <displayname description="対象レコードキー" languagecode="1041" />
-            <displayname description="Target Record Key" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="通知対象を固定するサーバー確定キー。" languagecode="1041" />
-            <Description description="Server-fixed key of the notification target record." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_TargetTypeCode">
@@ -1170,11 +1142,9 @@
           <Length>200</Length>
           <displaynames>
             <displayname description="対象種別コード" languagecode="1041" />
-            <displayname description="Target Type Code" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="通知対象テーブルの種別。" languagecode="1041" />
-            <Description description="Logical type of the notification target." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="statecode">

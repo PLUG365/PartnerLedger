@@ -19,7 +19,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="共有先の既存Dataverse Team。Userとは排他的に指定する。" languagecode="1041" />
-        <Description description="Existing Dataverse team receiving the share; exclusive with a user." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>
@@ -55,7 +54,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="設定からサーバーが解決した承認Team。" languagecode="1041" />
-        <Description description="Approver team resolved by the server from configuration." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>

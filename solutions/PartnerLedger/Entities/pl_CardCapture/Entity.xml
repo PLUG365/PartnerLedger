@@ -4,15 +4,12 @@
   <EntityInfo>
     <entity Name="pl_CardCapture">
       <LocalizedNames>
-        <LocalizedName description="名刺取込" languagecode="1033" />
         <LocalizedName description="名刺取込" languagecode="1041" />
       </LocalizedNames>
       <LocalizedCollectionNames>
-        <LocalizedCollectionName description="名刺取込s" languagecode="1033" />
         <LocalizedCollectionName description="名刺取込s" languagecode="1041" />
       </LocalizedCollectionNames>
       <Descriptions>
-        <Description description="Custom entity for 名刺取込" languagecode="1033" />
         <Description description="Custom entity for 名刺取込" languagecode="1041" />
       </Descriptions>
       <attributes>
@@ -364,8 +361,8 @@
           <IsLocalizable>0</IsLocalizable>
           <LookupStyle>single</LookupStyle>
           <LookupTypes>
-            <LookupType id="00000000-0000-0000-0000-000000000000">9</LookupType>
             <LookupType id="00000000-0000-0000-0000-000000000000">8</LookupType>
+            <LookupType id="00000000-0000-0000-0000-000000000000">9</LookupType>
           </LookupTypes>
           <displaynames>
             <displayname description="所有者" languagecode="1041" />
@@ -497,6 +494,7 @@
           <LogicalName>pl_capturebatchlookup</LogicalName>
           <RequiredLevel>none</RequiredLevel>
           <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+          <ImeMode>auto</ImeMode>
           <ValidForUpdateApi>1</ValidForUpdateApi>
           <ValidForReadApi>1</ValidForReadApi>
           <ValidForCreateApi>1</ValidForCreateApi>
@@ -523,7 +521,6 @@
           <LookupStyle>single</LookupStyle>
           <LookupTypes />
           <displaynames>
-            <displayname description="名刺取込バッチ" languagecode="1033" />
             <displayname description="名刺取込バッチ" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -561,7 +558,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="CaptureKey" languagecode="1033" />
             <displayname description="取込キー" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -599,7 +595,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="CaptureStatusCode" languagecode="1033" />
             <displayname description="取込状態" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -634,7 +629,6 @@
           <IsRetrievable>1</IsRetrievable>
           <IsLocalizable>0</IsLocalizable>
           <displaynames>
-            <displayname description="名刺取込" languagecode="1033" />
             <displayname description="名刺取込" languagecode="1041" />
           </displaynames>
           <Descriptions>
@@ -675,7 +669,6 @@
           <MinValue>-2147483648</MinValue>
           <MaxValue>2147483647</MaxValue>
           <displaynames>
-            <displayname description="CurrentVersionNumber" languagecode="1033" />
             <displayname description="現在の版番号" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -711,7 +704,6 @@
           <IsLocalizable>0</IsLocalizable>
           <MaxValue>32768</MaxValue>
           <displaynames>
-            <displayname description="Business Card Image" languagecode="1033" />
             <displayname description="名刺画像" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -749,7 +741,6 @@
           <MaxLength>850</MaxLength>
           <Length>1700</Length>
           <displaynames>
-            <displayname description="Name" languagecode="1033" />
             <displayname description="Name" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -787,7 +778,6 @@
           <CanChangeDateTimeBehavior>1</CanChangeDateTimeBehavior>
           <Behavior>2</Behavior>
           <displaynames>
-            <displayname description="ReceivedAt" languagecode="1033" />
             <displayname description="受付日時" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -825,7 +815,6 @@
           <CanChangeDateTimeBehavior>1</CanChangeDateTimeBehavior>
           <Behavior>2</Behavior>
           <displaynames>
-            <displayname description="RegisteredAt" languagecode="1033" />
             <displayname description="登録日時" languagecode="1041" />
           </displaynames>
         </attribute>

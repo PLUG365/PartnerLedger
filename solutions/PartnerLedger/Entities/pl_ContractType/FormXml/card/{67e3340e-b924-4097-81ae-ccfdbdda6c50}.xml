@@ -57,7 +57,6 @@
                       <cell id="{745141ae-c99a-44eb-87b1-36a9f0d3fec4}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Name" languagecode="1041" />
-                          <label description="Name" languagecode="1033" />
                         </labels>
                         <control id="pl_name" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="pl_name" disabled="false" />
                       </cell>

@@ -4,15 +4,12 @@
   <EntityInfo>
     <entity Name="pl_SubmissionVersion">
       <LocalizedNames>
-        <LocalizedName description="提出版" languagecode="1033" />
         <LocalizedName description="提出版" languagecode="1041" />
       </LocalizedNames>
       <LocalizedCollectionNames>
-        <LocalizedCollectionName description="提出版s" languagecode="1033" />
         <LocalizedCollectionName description="提出版s" languagecode="1041" />
       </LocalizedCollectionNames>
       <Descriptions>
-        <Description description="Custom entity for 提出版" languagecode="1033" />
         <Description description="Custom entity for 提出版" languagecode="1041" />
       </Descriptions>
       <attributes>
@@ -526,11 +523,9 @@
           <Length>800</Length>
           <displaynames>
             <displayname description="承認依頼の件名" languagecode="1041" />
-            <displayname description="Approval Title" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="提出時にサーバーが申請の種類と対象の名前から作る承認依頼の件名。利用者は書き込めない。" languagecode="1041" />
-            <Description description="Server-generated approval request title (request type and target name). Not writable by users." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_ChangeSetJson">
@@ -567,11 +562,9 @@
           <MaxLength>1048576</MaxLength>
           <displaynames>
             <displayname description="変更スナップショットJSON" languagecode="1041" />
-            <displayname description="Change Snapshot JSON" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="提出時点で固定した変更内容のJSON。提出後は更新しない。" languagecode="1041" />
-            <Description description="Immutable JSON snapshot of the submitted change set." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_ChangeSummary">
@@ -608,11 +601,9 @@
           <MaxLength>4000</MaxLength>
           <displaynames>
             <displayname description="申請内容の概要" languagecode="1041" />
-            <displayname description="Change Summary" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="提出時にサーバーが作る申請内容の概要。承認依頼に載せる。利用者は書き込めない。" languagecode="1041" />
-            <Description description="Server-generated summary of the submitted change, shown in the approval request. Not writable by users." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_FixedAt">
@@ -649,7 +640,6 @@
           <CanChangeDateTimeBehavior>1</CanChangeDateTimeBehavior>
           <Behavior>1</Behavior>
           <displaynames>
-            <displayname description="FixedAt" languagecode="1033" />
             <displayname description="確定日時" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -687,7 +677,6 @@
           <MaxLength>850</MaxLength>
           <Length>1700</Length>
           <displaynames>
-            <displayname description="Name" languagecode="1033" />
             <displayname description="Name" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -725,7 +714,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="PolicyVersion" languagecode="1033" />
             <displayname description="承認設定の版" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -735,6 +723,7 @@
           <LogicalName>pl_requestlookup</LogicalName>
           <RequiredLevel>none</RequiredLevel>
           <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+          <ImeMode>auto</ImeMode>
           <ValidForUpdateApi>1</ValidForUpdateApi>
           <ValidForReadApi>1</ValidForReadApi>
           <ValidForCreateApi>1</ValidForCreateApi>
@@ -762,11 +751,9 @@
           <LookupTypes />
           <displaynames>
             <displayname description="申請" languagecode="1041" />
-            <displayname description="Request" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="提出版が属する申請。" languagecode="1041" />
-            <Description description="Request that owns the submission version." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_RowVersionToken">
@@ -803,7 +790,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="RowVersionToken" languagecode="1033" />
             <displayname description="対象の提出時の値" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -841,7 +827,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="SubmissionStatusCode" languagecode="1033" />
             <displayname description="提出版の状態" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -876,7 +861,6 @@
           <IsRetrievable>1</IsRetrievable>
           <IsLocalizable>0</IsLocalizable>
           <displaynames>
-            <displayname description="提出版" languagecode="1033" />
             <displayname description="提出版" languagecode="1041" />
           </displaynames>
           <Descriptions>
@@ -918,11 +902,9 @@
           <Behavior>1</Behavior>
           <displaynames>
             <displayname description="提出日時" languagecode="1041" />
-            <displayname description="Submitted At" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="提出が確定した日時。" languagecode="1041" />
-            <Description description="When the submission was fixed." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_SubmittedByLookup">
@@ -931,6 +913,7 @@
           <LogicalName>pl_submittedbylookup</LogicalName>
           <RequiredLevel>none</RequiredLevel>
           <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+          <ImeMode>auto</ImeMode>
           <ValidForUpdateApi>1</ValidForUpdateApi>
           <ValidForReadApi>1</ValidForReadApi>
           <ValidForCreateApi>1</ValidForCreateApi>
@@ -958,11 +941,9 @@
           <LookupTypes />
           <displaynames>
             <displayname description="提出者" languagecode="1041" />
-            <displayname description="Submitted By" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="提出版を固定した利用者。" languagecode="1041" />
-            <Description description="User who fixed the submission version." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_VersionNumber">
@@ -999,7 +980,6 @@
           <MinValue>-2147483648</MinValue>
           <MaxValue>2147483647</MaxValue>
           <displaynames>
-            <displayname description="VersionNumber" languagecode="1033" />
             <displayname description="版番号" languagecode="1041" />
           </displaynames>
         </attribute>

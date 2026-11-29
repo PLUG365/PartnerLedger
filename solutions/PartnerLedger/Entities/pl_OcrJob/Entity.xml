@@ -4,15 +4,12 @@
   <EntityInfo>
     <entity Name="pl_OcrJob">
       <LocalizedNames>
-        <LocalizedName description="OCR処理・結果" languagecode="1033" />
         <LocalizedName description="OCR処理・結果" languagecode="1041" />
       </LocalizedNames>
       <LocalizedCollectionNames>
-        <LocalizedCollectionName description="OCR処理・結果s" languagecode="1033" />
         <LocalizedCollectionName description="OCR処理・結果s" languagecode="1041" />
       </LocalizedCollectionNames>
       <Descriptions>
-        <Description description="Custom entity for OCR処理・結果" languagecode="1033" />
         <Description description="Custom entity for OCR処理・結果" languagecode="1041" />
       </Descriptions>
       <attributes>
@@ -364,8 +361,8 @@
           <IsLocalizable>0</IsLocalizable>
           <LookupStyle>single</LookupStyle>
           <LookupTypes>
-            <LookupType id="00000000-0000-0000-0000-000000000000">9</LookupType>
             <LookupType id="00000000-0000-0000-0000-000000000000">8</LookupType>
+            <LookupType id="00000000-0000-0000-0000-000000000000">9</LookupType>
           </LookupTypes>
           <displaynames>
             <displayname description="所有者" languagecode="1041" />
@@ -525,7 +522,6 @@
           <MinValue>-2147483648</MinValue>
           <MaxValue>2147483647</MaxValue>
           <displaynames>
-            <displayname description="AttemptNumber" languagecode="1033" />
             <displayname description="試行回数" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -535,6 +531,7 @@
           <LogicalName>pl_cardinputversionlookup</LogicalName>
           <RequiredLevel>required</RequiredLevel>
           <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+          <ImeMode>auto</ImeMode>
           <ValidForUpdateApi>1</ValidForUpdateApi>
           <ValidForReadApi>1</ValidForReadApi>
           <ValidForCreateApi>1</ValidForCreateApi>
@@ -562,11 +559,9 @@
           <LookupTypes />
           <displaynames>
             <displayname description="名刺入力版" languagecode="1041" />
-            <displayname description="Card Input Version" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="このOCR処理が対象とする名刺入力版。" languagecode="1041" />
-            <Description description="Card input version processed by this OCR job." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_CompletedAt">
@@ -603,7 +598,6 @@
           <CanChangeDateTimeBehavior>1</CanChangeDateTimeBehavior>
           <Behavior>1</Behavior>
           <displaynames>
-            <displayname description="CompletedAt" languagecode="1033" />
             <displayname description="完了日時" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -641,7 +635,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="ErrorCode" languagecode="1033" />
             <displayname description="エラーコード" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -679,7 +672,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="JobKey" languagecode="1033" />
             <displayname description="ジョブキー" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -717,7 +709,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="JobStatusCode" languagecode="1033" />
             <displayname description="ジョブ状態" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -755,7 +746,6 @@
           <CanChangeDateTimeBehavior>1</CanChangeDateTimeBehavior>
           <Behavior>1</Behavior>
           <displaynames>
-            <displayname description="LeasedUntil" languagecode="1033" />
             <displayname description="処理中の期限" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -793,7 +783,6 @@
           <MaxLength>850</MaxLength>
           <Length>1700</Length>
           <displaynames>
-            <displayname description="Name" languagecode="1033" />
             <displayname description="Name" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -828,7 +817,6 @@
           <IsRetrievable>1</IsRetrievable>
           <IsLocalizable>0</IsLocalizable>
           <displaynames>
-            <displayname description="OCR処理・結果" languagecode="1033" />
             <displayname description="OCR処理・結果" languagecode="1041" />
           </displaynames>
           <Descriptions>
@@ -869,11 +857,9 @@
           <MaxLength>1048576</MaxLength>
           <displaynames>
             <displayname description="OCR原文JSON" languagecode="1041" />
-            <displayname description="OCR Raw Result JSON" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="AI Builderから受け取ったOCR構造化結果の原文JSON。正式登録前の確認用。" languagecode="1041" />
-            <Description description="Raw structured OCR result JSON from AI Builder, retained for pre-registration review." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="statecode">

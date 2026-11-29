@@ -23,7 +23,6 @@
                       <cell id="{66880f54-1d86-4ce3-b69c-11788fdc1e10}">
                         <labels>
                           <label description="共有設定名" languagecode="1041" />
-                          <label description="Share Setting Name" languagecode="1033" />
                         </labels>
                         <control id="pl_name" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="pl_name" />
                       </cell>

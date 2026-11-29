@@ -19,7 +19,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="この確認版が対象とする名刺入力版。" languagecode="1041" />
-        <Description description="Card input version represented by this business card review." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>
@@ -55,7 +54,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="このOCR処理が対象とする名刺入力版。" languagecode="1041" />
-        <Description description="Card input version processed by this OCR job." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>

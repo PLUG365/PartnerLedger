@@ -368,6 +368,28 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
+        public void Stage20でDataverseが付与するmodified列を含む削除と復元を許可する()
+        {
+            var service = CreateService();
+            var contactId = Guid.NewGuid();
+            var deleteTarget = ValidDeleteTarget(contactId);
+            deleteTarget["modifiedon"] = NowUtc;
+            deleteTarget["modifiedby"] = new EntityReference("systemuser", CreatorUserId);
+
+            ContactStandardUpdateGuardPlugin.ValidateAndProcess(
+                deleteTarget, ActiveContact(contactId), CreatorUserId, NowUtc, service);
+
+            var restoreTarget = ValidRestoreTarget(contactId);
+            restoreTarget["modifiedon"] = NowUtc;
+            restoreTarget["modifiedby"] = new EntityReference("systemuser", AdminUserId);
+
+            ContactStandardUpdateGuardPlugin.ValidateAndProcess(
+                restoreTarget, DeletedContact(contactId), AdminUserId, NowUtc, service);
+
+            Assert.Equal(2, GetOperationLogs(service).Count);
+        }
+
+        [Fact]
         public void 監査ログの書き込みに失敗した場合は例外を返して削除を中断する()
         {
             var service = CreateService();

@@ -19,7 +19,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="承認連携の対象申請。" languagecode="1041" />
-        <Description description="Request associated with the approval link." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>
@@ -55,7 +54,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="監査対象の申請。" languagecode="1041" />
-        <Description description="Request targeted by the audited operation." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>
@@ -91,7 +89,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="提出版が属する申請。" languagecode="1041" />
-        <Description description="Request that owns the submission version." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>

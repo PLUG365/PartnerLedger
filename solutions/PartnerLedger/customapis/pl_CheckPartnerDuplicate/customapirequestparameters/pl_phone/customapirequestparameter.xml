@@ -1,0 +1,12 @@
+<customapirequestparameter uniquename="pl_phone">
+  <description default="確認対象の代表電話">
+    <label description="確認対象の代表電話" languagecode="1041" />
+  </description>
+  <displayname default="代表電話">
+    <label description="代表電話" languagecode="1041" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <isoptional>1</isoptional>
+  <name>pl_phone</name>
+  <type>10</type>
+</customapirequestparameter>

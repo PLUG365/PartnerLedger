@@ -19,7 +19,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="共有設定の対象取引先。" languagecode="1041" />
-        <Description description="Partner targeted by this share setting." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>
@@ -148,7 +147,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="申請の対象取引先。" languagecode="1041" />
-        <Description description="Partner targeted by the request." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>

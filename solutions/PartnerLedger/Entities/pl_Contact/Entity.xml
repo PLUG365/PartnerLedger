@@ -4,15 +4,12 @@
   <EntityInfo>
     <entity Name="pl_Contact">
       <LocalizedNames>
-        <LocalizedName description="担当者" languagecode="1033" />
         <LocalizedName description="担当者" languagecode="1041" />
       </LocalizedNames>
       <LocalizedCollectionNames>
-        <LocalizedCollectionName description="担当者s" languagecode="1033" />
         <LocalizedCollectionName description="担当者s" languagecode="1041" />
       </LocalizedCollectionNames>
       <Descriptions>
-        <Description description="Custom entity for 担当者" languagecode="1033" />
         <Description description="Custom entity for 担当者" languagecode="1041" />
       </Descriptions>
       <attributes>
@@ -364,8 +361,8 @@
           <IsLocalizable>0</IsLocalizable>
           <LookupStyle>single</LookupStyle>
           <LookupTypes>
-            <LookupType id="00000000-0000-0000-0000-000000000000">9</LookupType>
             <LookupType id="00000000-0000-0000-0000-000000000000">8</LookupType>
+            <LookupType id="00000000-0000-0000-0000-000000000000">9</LookupType>
           </LookupTypes>
           <displaynames>
             <displayname description="所有者" languagecode="1041" />
@@ -522,12 +519,120 @@
           <IsRetrievable>1</IsRetrievable>
           <IsLocalizable>0</IsLocalizable>
           <displaynames>
-            <displayname description="担当者" languagecode="1033" />
             <displayname description="担当者" languagecode="1041" />
           </displaynames>
           <Descriptions>
             <Description description="エンティティのインスタンスを表す一意識別子" languagecode="1041" />
           </Descriptions>
+        </attribute>
+        <attribute PhysicalName="pl_DeletedAt">
+          <Type>datetime</Type>
+          <Name>pl_deletedat</Name>
+          <LogicalName>pl_deletedat</LogicalName>
+          <RequiredLevel>none</RequiredLevel>
+          <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+          <ImeMode>inactive</ImeMode>
+          <ValidForUpdateApi>1</ValidForUpdateApi>
+          <ValidForReadApi>1</ValidForReadApi>
+          <ValidForCreateApi>1</ValidForCreateApi>
+          <IsCustomField>1</IsCustomField>
+          <IsAuditEnabled>1</IsAuditEnabled>
+          <IsSecured>0</IsSecured>
+          <IntroducedVersion>0.1.0.6</IntroducedVersion>
+          <IsCustomizable>1</IsCustomizable>
+          <IsRenameable>1</IsRenameable>
+          <CanModifySearchSettings>1</CanModifySearchSettings>
+          <CanModifyRequirementLevelSettings>1</CanModifyRequirementLevelSettings>
+          <CanModifyAdditionalSettings>1</CanModifyAdditionalSettings>
+          <SourceType>0</SourceType>
+          <IsGlobalFilterEnabled>0</IsGlobalFilterEnabled>
+          <IsSortableEnabled>0</IsSortableEnabled>
+          <CanModifyGlobalFilterSettings>1</CanModifyGlobalFilterSettings>
+          <CanModifyIsSortableSettings>1</CanModifyIsSortableSettings>
+          <IsDataSourceSecret>0</IsDataSourceSecret>
+          <AutoNumberFormat></AutoNumberFormat>
+          <IsSearchable>0</IsSearchable>
+          <IsFilterable>0</IsFilterable>
+          <IsRetrievable>0</IsRetrievable>
+          <IsLocalizable>0</IsLocalizable>
+          <Format>datetime</Format>
+          <CanChangeDateTimeBehavior>1</CanChangeDateTimeBehavior>
+          <Behavior>1</Behavior>
+          <displaynames>
+            <displayname description="削除日時" languagecode="1041" />
+          </displaynames>
+        </attribute>
+        <attribute PhysicalName="pl_DeletedByLookup">
+          <Type>lookup</Type>
+          <Name>pl_deletedbylookup</Name>
+          <LogicalName>pl_deletedbylookup</LogicalName>
+          <RequiredLevel>none</RequiredLevel>
+          <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+          <ValidForUpdateApi>1</ValidForUpdateApi>
+          <ValidForReadApi>1</ValidForReadApi>
+          <ValidForCreateApi>1</ValidForCreateApi>
+          <IsCustomField>1</IsCustomField>
+          <IsAuditEnabled>0</IsAuditEnabled>
+          <IsSecured>0</IsSecured>
+          <IntroducedVersion>0.1.0.6</IntroducedVersion>
+          <IsCustomizable>1</IsCustomizable>
+          <IsRenameable>1</IsRenameable>
+          <CanModifySearchSettings>1</CanModifySearchSettings>
+          <CanModifyRequirementLevelSettings>1</CanModifyRequirementLevelSettings>
+          <CanModifyAdditionalSettings>1</CanModifyAdditionalSettings>
+          <SourceType>0</SourceType>
+          <IsGlobalFilterEnabled>0</IsGlobalFilterEnabled>
+          <IsSortableEnabled>0</IsSortableEnabled>
+          <CanModifyGlobalFilterSettings>1</CanModifyGlobalFilterSettings>
+          <CanModifyIsSortableSettings>1</CanModifyIsSortableSettings>
+          <IsDataSourceSecret>0</IsDataSourceSecret>
+          <AutoNumberFormat></AutoNumberFormat>
+          <IsSearchable>0</IsSearchable>
+          <IsFilterable>0</IsFilterable>
+          <IsRetrievable>0</IsRetrievable>
+          <IsLocalizable>0</IsLocalizable>
+          <LookupStyle>single</LookupStyle>
+          <LookupTypes />
+          <displaynames>
+            <displayname description="削除実行者" languagecode="1041" />
+          </displaynames>
+        </attribute>
+        <attribute PhysicalName="pl_DeletedReason">
+          <Type>nvarchar</Type>
+          <Name>pl_deletedreason</Name>
+          <LogicalName>pl_deletedreason</LogicalName>
+          <RequiredLevel>none</RequiredLevel>
+          <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+          <ImeMode>auto</ImeMode>
+          <ValidForUpdateApi>1</ValidForUpdateApi>
+          <ValidForReadApi>1</ValidForReadApi>
+          <ValidForCreateApi>1</ValidForCreateApi>
+          <IsCustomField>1</IsCustomField>
+          <IsAuditEnabled>1</IsAuditEnabled>
+          <IsSecured>0</IsSecured>
+          <IntroducedVersion>0.1.0.6</IntroducedVersion>
+          <IsCustomizable>1</IsCustomizable>
+          <IsRenameable>1</IsRenameable>
+          <CanModifySearchSettings>1</CanModifySearchSettings>
+          <CanModifyRequirementLevelSettings>1</CanModifyRequirementLevelSettings>
+          <CanModifyAdditionalSettings>1</CanModifyAdditionalSettings>
+          <SourceType>0</SourceType>
+          <IsGlobalFilterEnabled>0</IsGlobalFilterEnabled>
+          <IsSortableEnabled>0</IsSortableEnabled>
+          <CanModifyGlobalFilterSettings>1</CanModifyGlobalFilterSettings>
+          <CanModifyIsSortableSettings>1</CanModifyIsSortableSettings>
+          <IsDataSourceSecret>0</IsDataSourceSecret>
+          <AutoNumberFormat></AutoNumberFormat>
+          <IsSearchable>0</IsSearchable>
+          <IsFilterable>0</IsFilterable>
+          <IsRetrievable>0</IsRetrievable>
+          <IsLocalizable>0</IsLocalizable>
+          <Format>text</Format>
+          <MaxLength>500</MaxLength>
+          <Length>1000</Length>
+          <displaynames>
+            <displayname description="削除理由" languagecode="1041" />
+          </displaynames>
         </attribute>
         <attribute PhysicalName="pl_DepartmentRole">
           <Type>nvarchar</Type>
@@ -563,7 +668,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="DepartmentRole" languagecode="1033" />
             <displayname description="部署・役職" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -601,7 +705,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="Email" languagecode="1033" />
             <displayname description="メールアドレス" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -639,7 +742,6 @@
           <MaxLength>850</MaxLength>
           <Length>1700</Length>
           <displaynames>
-            <displayname description="Name" languagecode="1033" />
             <displayname description="Name" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -649,6 +751,7 @@
           <LogicalName>pl_partnerlookup</LogicalName>
           <RequiredLevel>none</RequiredLevel>
           <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+          <ImeMode>auto</ImeMode>
           <ValidForUpdateApi>1</ValidForUpdateApi>
           <ValidForReadApi>1</ValidForReadApi>
           <ValidForCreateApi>1</ValidForCreateApi>
@@ -675,7 +778,6 @@
           <LookupStyle>single</LookupStyle>
           <LookupTypes />
           <displaynames>
-            <displayname description="取引先" languagecode="1033" />
             <displayname description="取引先" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -713,7 +815,6 @@
           <MaxLength>200</MaxLength>
           <Length>200</Length>
           <displaynames>
-            <displayname description="Phone" languagecode="1033" />
             <displayname description="電話番号" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -751,7 +852,6 @@
           <CanChangeDateTimeBehavior>1</CanChangeDateTimeBehavior>
           <Behavior>2</Behavior>
           <displaynames>
-            <displayname description="RegisteredAt" languagecode="1033" />
             <displayname description="登録日時" languagecode="1041" />
           </displaynames>
         </attribute>
@@ -790,11 +890,9 @@
           <Length>400</Length>
           <displaynames>
             <displayname description="連絡先登録要求キー" languagecode="1041" />
-            <displayname description="Contact Registration Request Key" languagecode="1033" />
           </displaynames>
           <Descriptions>
             <Description description="標準Createの再送を識別する要求キー。" languagecode="1041" />
-            <Description description="Request key used to identify a retried standard Create." languagecode="1033" />
           </Descriptions>
         </attribute>
         <attribute PhysicalName="pl_StatusCode">
@@ -827,37 +925,38 @@
           <IsFilterable>0</IsFilterable>
           <IsRetrievable>0</IsRetrievable>
           <IsLocalizable>0</IsLocalizable>
+          <AppDefaultValue>-1</AppDefaultValue>
           <optionset Name="new_pl_contact_pl_statuscode">
             <OptionSetType>picklist</OptionSetType>
             <IntroducedVersion>1.0</IntroducedVersion>
             <IsCustomizable>1</IsCustomizable>
             <displaynames>
-              <displayname description="StatusCode" languagecode="1033" />
               <displayname description="StatusCode" languagecode="1041" />
             </displaynames>
             <options>
+              <option value="100000003" IsHidden="0">
+                <labels>
+                  <label description="削除済み" languagecode="1041" />
+                </labels>
+              </option>
               <option value="100000000" ExternalValue="" IsHidden="0">
                 <labels>
                   <label description="在籍" languagecode="1041" />
-                  <label description="Active" languagecode="1033" />
                 </labels>
               </option>
               <option value="100000001" ExternalValue="" IsHidden="0">
                 <labels>
                   <label description="休職" languagecode="1041" />
-                  <label description="On leave" languagecode="1033" />
                 </labels>
               </option>
               <option value="100000002" ExternalValue="" IsHidden="0">
                 <labels>
                   <label description="退職" languagecode="1041" />
-                  <label description="Retired" languagecode="1033" />
                 </labels>
               </option>
             </options>
           </optionset>
           <displaynames>
-            <displayname description="StatusCode" languagecode="1033" />
             <displayname description="StatusCode" languagecode="1041" />
           </displaynames>
         </attribute>

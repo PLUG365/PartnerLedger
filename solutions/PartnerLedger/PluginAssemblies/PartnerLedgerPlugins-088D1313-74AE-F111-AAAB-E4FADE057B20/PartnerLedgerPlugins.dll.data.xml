@@ -49,6 +49,9 @@
       <Description>Rejects direct pl_partner Create outside the registration API boundary.</Description>
       <FriendlyName>PartnerCreateGuardPlugin</FriendlyName>
     </PluginType>
+    <PluginType AssemblyQualifiedName="PartnerLedger.Plugins.PartnerDuplicateCheckPlugin, PartnerLedger.Plugins, Version=1.0.0.0, Culture=neutral, PublicKeyToken=5722dc61ee82ff66" PluginTypeId="f2d4a5bd-93eb-f111-84e9-000d3a786fe3" Name="PartnerLedger.Plugins.PartnerDuplicateCheckPlugin">
+      <FriendlyName>PartnerDuplicateCheckPlugin</FriendlyName>
+    </PluginType>
     <PluginType AssemblyQualifiedName="PartnerLedger.Plugins.PartnerShareSettingProjectionPlugin, PartnerLedger.Plugins, Version=1.0.0.0, Culture=neutral, PublicKeyToken=5722dc61ee82ff66" PluginTypeId="254b1777-15b0-f111-aaac-e4fb1eff79c7" Name="PartnerLedger.Plugins.PartnerShareSettingProjectionPlugin">
       <FriendlyName>PartnerLedger.Plugins.PartnerShareSettingProjectionPlugin</FriendlyName>
     </PluginType>

@@ -19,7 +19,6 @@
     <RelationshipDescription>
       <Descriptions>
         <Description description="契約に関する申請の場合の対象契約。" languagecode="1041" />
-        <Description description="Contract targeted by a contract-related request." languagecode="1033" />
       </Descriptions>
     </RelationshipDescription>
     <EntityRelationshipRoles>
