@@ -43,4 +43,31 @@ describe('標準pl_partner CreateのPC境界', () => {
     await expect(api.registerPartner({name: 'テスト会社', mainOwnerId: ownerId, idempotencyKey: 'standard-2'}))
       .rejects.toMatchObject({code: 'transport-error'})
   })
+
+  it('U4重複確認済み登録の照合ID（GUID）だけをpl_duplicatechecklogidとして送信し、不正形式は拒否する', async () => {
+    const checkLogId = '99999999-9999-4999-8999-999999999999'
+    const calls: Record<string, unknown>[] = []
+    const api = createStandardPartnerRegistrationApi({
+      create: async record => {
+        calls.push(record)
+        return {success: true, data: {pl_partnerid: partnerId}}
+      },
+    })
+
+    await api.registerPartner({
+      name: '重複確認テスト',
+      mainOwnerId: ownerId,
+      idempotencyKey: 'standard-3',
+      duplicateCheckLogId: checkLogId,
+    })
+    expect(calls[0].pl_duplicatechecklogid).toBe(checkLogId)
+
+    await expect(api.registerPartner({
+      name: '不正IDテスト',
+      mainOwnerId: ownerId,
+      idempotencyKey: 'standard-4',
+      duplicateCheckLogId: 'not-a-guid',
+    })).rejects.toMatchObject({code: 'invalid-guid'})
+    expect(calls).toHaveLength(1)
+  })
 })

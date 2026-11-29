@@ -34,6 +34,7 @@ function buildStandardCreateRecord(request: PartnerRegistrationRequest & {idempo
     ...(request.phone ? {pl_phone: request.phone} : {}),
     'pl_MainOwnerLookup@odata.bind': `/systemusers(${request.mainOwnerId})`,
     pl_registrationkey: request.idempotencyKey,
+    ...(request.duplicateCheckLogId ? {pl_duplicatechecklogid: request.duplicateCheckLogId} : {}),
   }
 }
 

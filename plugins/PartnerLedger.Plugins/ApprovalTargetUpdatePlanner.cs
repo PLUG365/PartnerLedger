@@ -144,6 +144,12 @@ namespace PartnerLedger.Plugins
                     // It is calculated from the already validated display name here.
                     update["pl_normalizedname"] = normalizedName;
                 }
+
+                if (changeSet.EntityName == ApprovalTargetRepository.PartnerEntityName
+                    && operation.AttributeName == "pl_phone")
+                {
+                    update[PartnerDuplicateCheckContract.NormalizedPhoneAttribute] = PhoneNormalizer.Normalize(value as string);
+                }
             }
 
             var request = new UpdateRequest

@@ -27,7 +27,8 @@ namespace PartnerLedger.Plugins
             PartnerStandardCreateContract.ValidateAndApply(
                 target,
                 context.InitiatingUserId,
-                DateTime.UtcNow);
+                DateTime.UtcNow,
+                localPluginContext.SystemService);
         }
     }
 }

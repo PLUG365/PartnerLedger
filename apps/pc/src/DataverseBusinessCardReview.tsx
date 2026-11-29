@@ -21,6 +21,16 @@ import { dataverseBusinessCardReviewApi } from './dataverseBusinessCardReviewApi
 import { dataverseBusinessCardReviewConfirmationApi } from './dataverseBusinessCardReviewConfirmationApi'
 import { initialRegistrationChoice, type CardPartnerCandidate, type CardPartnerSearchApi } from './businessCardPartnerSearch'
 import { dataverseCardPartnerSearchApi } from './dataverseCardPartnerSearchApi'
+import { dataverseContactDuplicateCheckApi, dataversePartnerDuplicateCheckApi } from './dataversePartnerDuplicateCheckApi'
+import {
+  hasAnyPartnerDuplicate,
+  PartnerDuplicateCheckError,
+  type ContactDuplicateCandidate,
+  type ContactDuplicateCheckApi,
+  type PartnerDuplicateCheckApi,
+  type PartnerDuplicateCheckResult,
+} from './partnerDuplicateCheck'
+import { ContactDuplicateWarningPanel, PartnerDuplicateWarningPanel } from './screens/registration/DuplicateWarningPanel'
 
 export type BusinessCardRegistrationOwner = {id: string; name: string; email?: string}
 export type BusinessCardRegistrationOwnerState = 'idle' | 'loading' | 'ready' | 'error'
@@ -172,11 +182,35 @@ export function ExistingPartnerPicker({query, candidates, selectedId, searching,
   </VStack>
 }
 
-function FormalRegistrationForm({item, api, owners, ownersState, partnerSearchApi, onRegistered}: {item: BusinessCardReviewItem; api: BusinessCardFormalRegistrationApi; owners: BusinessCardRegistrationOwner[]; ownersState: BusinessCardRegistrationOwnerState; partnerSearchApi?: CardPartnerSearchApi; onRegistered?: () => void}) {
+function FormalRegistrationForm({
+  item,
+  api,
+  owners,
+  ownersState,
+  partnerSearchApi,
+  partnerDuplicateCheckApi = dataversePartnerDuplicateCheckApi,
+  contactDuplicateCheckApi = dataverseContactDuplicateCheckApi,
+  onRegistered,
+}: {
+  item: BusinessCardReviewItem
+  api: BusinessCardFormalRegistrationApi
+  owners: BusinessCardRegistrationOwner[]
+  ownersState: BusinessCardRegistrationOwnerState
+  partnerSearchApi?: CardPartnerSearchApi
+  partnerDuplicateCheckApi?: PartnerDuplicateCheckApi
+  contactDuplicateCheckApi?: ContactDuplicateCheckApi
+  onRegistered?: () => void
+}) {
   const companyName = typeof item.correctedFields?.companyName === 'string' ? item.correctedFields.companyName : ''
+  const partnerPhone = typeof item.correctedFields?.businessPhone === 'string' ? item.correctedFields.businessPhone : ''
+  const contactFullName = typeof item.correctedFields?.fullName === 'string' ? item.correctedFields.fullName : ''
+  const contactEmail = typeof item.correctedFields?.email === 'string' ? item.correctedFields.email : ''
   const searchOnOpen = Boolean(partnerSearchApi && companyName.trim())
   const [mainOwnerId, setMainOwnerId] = useState('')
   const [saving, setSaving] = useState(false)
+  const [checkingDuplicates, setCheckingDuplicates] = useState(false)
+  const [partnerDuplicateWarning, setPartnerDuplicateWarning] = useState<PartnerDuplicateCheckResult>()
+  const [contactDuplicateWarning, setContactDuplicateWarning] = useState<ContactDuplicateCandidate[]>()
   const [result, setResult] = useState<BusinessCardFormalRegistrationResult | null>(null)
   // 候補は検索し直している間も残し、検索の状態とは分けて持つ。
   const [searchStatus, setSearchStatus] = useState<PartnerSearchStatus>(searchOnOpen ? 'loading' : 'idle')
@@ -220,15 +254,17 @@ function FormalRegistrationForm({item, api, owners, ownersState, partnerSearchAp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (saving || result?.success) return
-    const request = mode === 'existing' ? (partnerId ? {item, existingPartnerId: partnerId} : undefined) : (mainOwnerId ? {item, mainOwnerId} : undefined)
+  const executeFormalRegister = async (duplicateCheckLogId?: string) => {
+    const request = mode === 'existing'
+      ? (partnerId ? {item, existingPartnerId: partnerId} : undefined)
+      : (mainOwnerId ? {item, mainOwnerId, ...(duplicateCheckLogId ? {duplicateCheckLogId} : {})} : undefined)
     if (!request) return
     setSaving(true)
     setResult(null)
     try {
       const nextResult = await api.register(request)
+      setPartnerDuplicateWarning(undefined)
+      setContactDuplicateWarning(undefined)
       setResult(nextResult)
       if (nextResult.success) onRegistered?.()
     } catch (error) {
@@ -238,7 +274,44 @@ function FormalRegistrationForm({item, api, owners, ownersState, partnerSearchAp
     }
   }
 
-  const locked = saving || result?.success === true
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (saving || checkingDuplicates || result?.success) return
+    if (mode === 'existing' && !partnerId) return
+    if (mode === 'new' && !mainOwnerId) return
+
+    setCheckingDuplicates(true)
+    setResult(null)
+    setPartnerDuplicateWarning(undefined)
+    setContactDuplicateWarning(undefined)
+    try {
+      if (mode === 'new') {
+        const checked = await partnerDuplicateCheckApi.checkPartner({companyName, phone: partnerPhone})
+        if (hasAnyPartnerDuplicate(checked)) {
+          setPartnerDuplicateWarning(checked)
+          return
+        }
+      } else {
+        const matches = await contactDuplicateCheckApi.checkContact({partnerId, name: contactFullName, email: contactEmail})
+        if (matches.length > 0) {
+          setContactDuplicateWarning(matches)
+          return
+        }
+      }
+    } catch (error) {
+      const message = error instanceof PartnerDuplicateCheckError
+        ? error.message
+        : '重複チェックを実行できませんでした。通信状況を確認してもう一度お試しください。'
+      setResult({success: false, kind: 'operation-failed', message, error})
+      return
+    } finally {
+      setCheckingDuplicates(false)
+    }
+
+    await executeFormalRegister()
+  }
+
+  const locked = saving || checkingDuplicates || result?.success === true
   const showChooser = searchedOnOpen && (candidates.length > 0 || manualSearch)
   return <VStack as="section" gap={3} aria-label="取引先・担当者として登録">
     <Heading level={3}>取引先・担当者として登録</Heading>
@@ -262,7 +335,7 @@ function FormalRegistrationForm({item, api, owners, ownersState, partnerSearchAp
         orientation="horizontal"
         htmlName="registration-destination"
         value={mode}
-        onChange={next => setMode(next === 'existing' ? 'existing' : 'new')}
+        onChange={next => { setMode(next === 'existing' ? 'existing' : 'new'); setPartnerDuplicateWarning(undefined); setContactDuplicateWarning(undefined) }}
         isDisabled={locked}
       >
         <RadioListItem value="existing" label="既存の取引先に担当者として追加"/>
@@ -348,6 +421,26 @@ function FormalRegistrationForm({item, api, owners, ownersState, partnerSearchAp
           </form>
         )}
       </VStack>
+    )}
+    {partnerDuplicateWarning && !result?.success && (
+      <PartnerDuplicateWarningPanel
+        result={partnerDuplicateWarning}
+        busy={saving}
+        discardLabel="登録をやめる"
+        proceedLabel="別の会社としてこのまま登録"
+        onDiscard={() => setPartnerDuplicateWarning(undefined)}
+        onProceed={() => void executeFormalRegister(partnerDuplicateWarning.checkLogId || undefined)}
+      />
+    )}
+    {contactDuplicateWarning && !result?.success && (
+      <ContactDuplicateWarningPanel
+        candidates={contactDuplicateWarning}
+        busy={saving}
+        discardLabel="登録をやめる"
+        proceedLabel="別の担当者としてこのまま登録"
+        onDiscard={() => setContactDuplicateWarning(undefined)}
+        onProceed={() => void executeFormalRegister()}
+      />
     )}
     {result && (
       <Banner

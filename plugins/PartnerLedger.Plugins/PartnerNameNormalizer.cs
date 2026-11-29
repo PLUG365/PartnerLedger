@@ -41,6 +41,17 @@ namespace PartnerLedger.Plugins
                 "宗教法人",
                 "(株)",
                 "(有)",
+                "CORPORATION",
+                "CO.,LTD.",
+                "CO.,LTD",
+                "CO.LTD.",
+                "CO.LTD",
+                "CORP.",
+                "INC.",
+                "LTD.",
+                "K.K.",
+                "G.K.",
+                "LLC",
             };
 
         public static bool TryNormalize(

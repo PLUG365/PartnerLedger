@@ -104,6 +104,11 @@ namespace PartnerLedger.Plugins
                     throw new InvalidPluginExecutionException("取引先名の正規化に失敗しました。");
                 target[PartnerStandardUpdateContract.NormalizedNameAttribute] = normalizedName;
             }
+            if (target.Attributes.Contains(PartnerStandardUpdateContract.PhoneAttribute))
+            {
+                target[PartnerStandardUpdateContract.NormalizedPhoneAttribute] = PhoneNormalizer.Normalize(
+                    target.GetAttributeValue<string>(PartnerStandardUpdateContract.PhoneAttribute));
+            }
             return validation;
         }
 

@@ -249,6 +249,37 @@ namespace PartnerLedger.Plugins.Tests
             Assert.Empty(service.ExecutedRequests);
         }
 
+        [Fact]
+        public void 重複確認の照合ログIDがある取引先はPostOperationトランザクション内で作成済みPartnerId付きの監査ログを記録する()
+        {
+            var service = SeededService();
+            SeedApproverTeamSetting(service);
+            var checkLogId = Guid.NewGuid();
+            service.Seed(new Entity("pl_operationlog", checkLogId)
+            {
+                ["pl_operationcode"] = PartnerDuplicateCheckContract.OperationCode,
+                ["pl_resultcode"] = "Success",
+                ["pl_initiatinguserlookup"] = new EntityReference("systemuser", RegistrantId),
+            });
+            var partner = service.Retrieve("pl_partner", PartnerId, new Microsoft.Xrm.Sdk.Query.ColumnSet(true));
+            partner[PartnerStandardCreateContract.MainOwnerAttribute] = new EntityReference("systemuser", MainOwnerId);
+            partner[PartnerStandardCreateContract.DuplicateCheckLogIdAttribute] = checkLogId.ToString("D");
+            partner[PartnerStandardCreateContract.RegistrationKeyAttribute] = "override-key-1";
+
+            Execute(service, RegistrantId, PartnerId);
+
+            var logs = service.RetrieveMultiple(new Microsoft.Xrm.Sdk.Query.QueryExpression("pl_operationlog")
+                {
+                    ColumnSet = new Microsoft.Xrm.Sdk.Query.ColumnSet(true),
+                }).Entities
+                .Where(e => e.GetAttributeValue<string>("pl_operationcode") == PartnerDuplicateCheckContract.OverrideOperationCode)
+                .ToList();
+            var overrideLog = Assert.Single(logs);
+            Assert.Contains(PartnerId.ToString("D"), overrideLog.GetAttributeValue<string>("pl_name"));
+            Assert.Contains(checkLogId.ToString("D"), overrideLog.GetAttributeValue<string>("pl_name"));
+            Assert.Contains("override-key-1", overrideLog.GetAttributeValue<string>("pl_name"));
+        }
+
         [Theory]
         [InlineData(ProjectionCreatePreStepId)]
         [InlineData(ProjectionCreatePostStepId)]

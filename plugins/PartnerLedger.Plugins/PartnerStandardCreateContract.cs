@@ -29,6 +29,7 @@ namespace PartnerLedger.Plugins
         IndustryTooLong,
         AddressTooLong,
         PhoneTooLong,
+        DuplicateCheckLogIdInvalid,
     }
 
     /// <summary>
@@ -51,6 +52,8 @@ namespace PartnerLedger.Plugins
         public const string RegistrationKeyAttribute = "pl_registrationkey";
         public const string RegistrationContentHashAttribute = "pl_registrationcontenthash";
         public const string NormalizedNameAttribute = "pl_normalizedname";
+        public const string NormalizedPhoneAttribute = PartnerDuplicateCheckContract.NormalizedPhoneAttribute;
+        public const string DuplicateCheckLogIdAttribute = PartnerDuplicateCheckContract.DuplicateCheckLogIdAttribute;
         public const string TradingStatusAttribute = "pl_tradingstatuscode";
         public const string RegisteredAtAttribute = "pl_registeredat";
         public const string RegisteredByAttribute = "pl_registeredbylookup";
@@ -67,12 +70,14 @@ namespace PartnerLedger.Plugins
             PhoneAttribute,
             MainOwnerAttribute,
             RegistrationKeyAttribute,
+            DuplicateCheckLogIdAttribute,
         };
 
         private static readonly HashSet<string> ForbiddenAuthorityAttributes = new HashSet<string>(StringComparer.Ordinal)
         {
             RegistrationContentHashAttribute,
             NormalizedNameAttribute,
+            NormalizedPhoneAttribute,
             TradingStatusAttribute,
             RegisteredAtAttribute,
             RegisteredByAttribute,
@@ -147,6 +152,22 @@ namespace PartnerLedger.Plugins
                 return Invalid(keyTypeError);
             }
 
+            if (!TryGetString(target, DuplicateCheckLogIdAttribute, out var duplicateCheckLogId, out _))
+            {
+                return Invalid(PartnerStandardCreateValidationError.DuplicateCheckLogIdInvalid);
+            }
+
+            string? normalizedDuplicateCheckLogId = null;
+            if (!string.IsNullOrWhiteSpace(duplicateCheckLogId))
+            {
+                if (!Guid.TryParse(duplicateCheckLogId!.Trim(), out var parsedLogId) || parsedLogId == Guid.Empty)
+                {
+                    return Invalid(PartnerStandardCreateValidationError.DuplicateCheckLogIdInvalid);
+                }
+
+                normalizedDuplicateCheckLogId = parsedLogId.ToString("D");
+            }
+
             if (!target.Attributes.Contains(MainOwnerAttribute) || target[MainOwnerAttribute] == null)
             {
                 return Invalid(PartnerStandardCreateValidationError.MainOwnerRequired);
@@ -184,6 +205,7 @@ namespace PartnerLedger.Plugins
                     Registration = registration.Value,
                     RegisteredAtUtc = normalizedRegisteredAt,
                     ContentHash = PartnerRegistrationFingerprint.Compute(registration.Value),
+                    DuplicateCheckLogId = normalizedDuplicateCheckLogId,
                 },
             };
         }
@@ -221,6 +243,8 @@ namespace PartnerLedger.Plugins
             SetOptional(target, IndustryAttribute, registration.Industry);
             SetOptional(target, AddressAttribute, registration.Address);
             SetOptional(target, PhoneAttribute, registration.Phone);
+            SetOptional(target, NormalizedPhoneAttribute, PhoneNormalizer.Normalize(registration.Phone));
+            SetOptional(target, DuplicateCheckLogIdAttribute, value.DuplicateCheckLogId);
         }
 
         /// <summary>
@@ -228,12 +252,29 @@ namespace PartnerLedger.Plugins
         /// pl_partner Createの検査（PartnerCreateGuardPlugin）から呼ぶ。
         /// </summary>
         public static void ValidateAndApply(Entity? target, Guid initiatingUserId, DateTime registeredAtUtc)
+            => ValidateAndApply(target, initiatingUserId, registeredAtUtc, systemService: null);
+
+        public static void ValidateAndApply(
+            Entity? target,
+            Guid initiatingUserId,
+            DateTime registeredAtUtc,
+            IOrganizationService? systemService)
         {
             var result = Validate(target, initiatingUserId, registeredAtUtc);
             if (!result.IsValid || result.Value == null)
             {
                 throw new InvalidPluginExecutionException(
                     "標準取引先Createの入力が不正です: " + result.Error);
+            }
+
+            if (!string.IsNullOrEmpty(result.Value.DuplicateCheckLogId))
+            {
+                // Stage 10 PreValidation では読み取り専用の所有権検証のみ行い、
+                // 監査書き込みは作成トランザクション内の PostOperation (PartnerAccessBootstrapPlugin) で確定する。
+                PartnerDuplicateCheckContract.ValidateOverrideCheckLog(
+                    systemService!,
+                    initiatingUserId,
+                    result.Value.DuplicateCheckLogId);
             }
 
             ApplyServerDerivedAttributes(target!, result.Value);
@@ -342,6 +383,7 @@ namespace PartnerLedger.Plugins
         public ValidatedPartnerRegistrationInput Registration { get; internal set; } = null!;
         public DateTime RegisteredAtUtc { get; internal set; }
         public string ContentHash { get; internal set; } = string.Empty;
+        public string? DuplicateCheckLogId { get; internal set; }
     }
 
     public sealed class PartnerStandardCreateValidationResult

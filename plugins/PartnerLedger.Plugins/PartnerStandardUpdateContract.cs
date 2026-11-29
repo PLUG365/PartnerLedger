@@ -49,6 +49,8 @@ namespace PartnerLedger.Plugins
         public const string PhoneAttribute = "pl_phone";
         public const string MainOwnerAttribute = "pl_mainownerlookup";
         public const string NormalizedNameAttribute = "pl_normalizedname";
+        public const string NormalizedPhoneAttribute = PartnerDuplicateCheckContract.NormalizedPhoneAttribute;
+        public const string DuplicateCheckLogIdAttribute = PartnerDuplicateCheckContract.DuplicateCheckLogIdAttribute;
 
         private const int ActiveStateCode = 0;
         private const int TextMaxLength = 200;
@@ -75,6 +77,8 @@ namespace PartnerLedger.Plugins
         private static readonly HashSet<string> ForbiddenAuthorityAttributes = new HashSet<string>(StringComparer.Ordinal)
         {
             NormalizedNameAttribute,
+            NormalizedPhoneAttribute,
+            DuplicateCheckLogIdAttribute,
             "pl_industry",
             "pl_registeredbylookup",
             "pl_registrationkey",
@@ -157,7 +161,8 @@ namespace PartnerLedger.Plugins
             {
                 if (AllowedUpdateAttributes.Contains(attributeName)
                     || PlatformManagedUpdateAttributes.Contains(attributeName)
-                    || attributeName == NormalizedNameAttribute)
+                    || attributeName == NormalizedNameAttribute
+                    || attributeName == NormalizedPhoneAttribute)
                 {
                     continue;
                 }
