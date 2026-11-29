@@ -1,9 +1,11 @@
 import { getClient } from '@microsoft/power-apps/data'
 import { dataSourcesInfo } from '../.power/schemas/appschemas/dataSourcesInfo'
-import { dataverseContactDirectoryApi } from './dataverseContactDirectoryApi'
+import { parseContactDirectory } from './contactDirectory'
+import { contactDirectoryActiveFilter, contactDirectorySelect } from './dataverseContactDirectoryApi'
+import { Pl_contactsService } from './generated/services/Pl_contactsService'
 import {
+  createContactDuplicateCheckApi,
   createPartnerDuplicateCheckApi,
-  findDuplicateContacts,
   type ContactDuplicateCheckApi,
   type PartnerDuplicateCheckApi,
 } from './partnerDuplicateCheck'
@@ -44,9 +46,20 @@ export const dataversePartnerDuplicateCheckApi: PartnerDuplicateCheckApi = creat
   return {success: result.success, data: result.data, error: result.error}
 })
 
-export const dataverseContactDuplicateCheckApi: ContactDuplicateCheckApi = {
-  checkContact: async request => {
-    const contacts = await dataverseContactDirectoryApi.listContacts()
-    return findDuplicateContacts(contacts, request)
-  },
+/** 照合先の取引先に属する、在籍・休職の担当者（退職・削除済みと非アクティブを除く）。partnerId は検証済みGUID。 */
+export function contactDuplicateCheckFilter(partnerId: string): string {
+  return `${contactDirectoryActiveFilter} and _pl_partnerlookup_value eq ${partnerId}`
 }
+
+export const dataverseContactDuplicateCheckApi: ContactDuplicateCheckApi = createContactDuplicateCheckApi(
+  async (partnerId, skipToken) => {
+    const result = await Pl_contactsService.getAll({
+      select: contactDirectorySelect,
+      filter: contactDuplicateCheckFilter(partnerId),
+      maxPageSize: 500,
+      ...(skipToken ? {skipToken} : {}),
+    })
+    return {success: result.success, data: result.data, skipToken: result.skipToken}
+  },
+  parseContactDirectory,
+)

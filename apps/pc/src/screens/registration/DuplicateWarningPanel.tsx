@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 import {Badge} from '@astryxdesign/core/Badge'
 import {Banner} from '@astryxdesign/core/Banner'
 import {Button} from '@astryxdesign/core/Button'
@@ -13,20 +13,50 @@ import {
   type PartnerDuplicateCheckResult,
 } from '../../partnerDuplicateCheck'
 
-export function PartnerDuplicateWarningPanel({
-  result,
-  busy = false,
-  discardLabel = '破棄して戻る',
-  proceedLabel = '別の会社なので、このまま登録',
-  onDiscard,
-  onProceed,
-}: {
-  result: PartnerDuplicateCheckResult
+type DuplicateWarningActionProps = {
   busy?: boolean
   discardLabel?: string
   proceedLabel?: string
+  /** 取り消しにくい破棄（名刺を処理待ちから外すなど）は2回押しにする。1回目で文言が変わり、3秒で戻る。 */
+  confirmDiscard?: boolean
   onDiscard: () => void
   onProceed: () => void
+  /** 指定すると「入力に戻る」を出す（警告だけ閉じて入力を直す）。 */
+  onBack?: () => void
+}
+
+function DuplicateWarningActions({busy = false, discardLabel, proceedLabel, confirmDiscard = false, onDiscard, onProceed, onBack}: DuplicateWarningActionProps & {discardLabel: string; proceedLabel: string}) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!armed) return
+    const timer = window.setTimeout(() => setArmed(false), 3000)
+    return () => window.clearTimeout(timer)
+  }, [armed])
+  const discard = () => {
+    if (confirmDiscard && !armed) { setArmed(true); return }
+    setArmed(false)
+    onDiscard()
+  }
+  return <HStack gap={2} hAlign="end" wrap="wrap">
+    {onBack && <Button type="button" variant="ghost" label="入力に戻る" isDisabled={busy} onClick={onBack}/>}
+    <Button
+      type="button"
+      variant={armed ? 'destructive' : 'secondary'}
+      label={armed ? 'もう一度押すと外します' : discardLabel}
+      isDisabled={busy}
+      onClick={discard}
+    />
+    <Button type="button" variant="primary" label={busy ? '処理中…' : proceedLabel} isLoading={busy} isDisabled={busy} onClick={onProceed}/>
+  </HStack>
+}
+
+export function PartnerDuplicateWarningPanel({
+  result,
+  discardLabel = '破棄して戻る',
+  proceedLabel = '別の会社なので、このまま登録',
+  ...actions
+}: DuplicateWarningActionProps & {
+  result: PartnerDuplicateCheckResult
 }) {
   const [copiedEmail, setCopiedEmail] = useState('')
 
@@ -103,27 +133,17 @@ export function PartnerDuplicateWarningPanel({
         </VStack>
       </Card>
     )}
-    <HStack gap={2} hAlign="end" wrap="wrap">
-      <Button type="button" variant="secondary" label={discardLabel} isDisabled={busy} onClick={onDiscard}/>
-      <Button type="button" variant="primary" label={busy ? '登録中…' : proceedLabel} isLoading={busy} isDisabled={busy} onClick={onProceed}/>
-    </HStack>
+    <DuplicateWarningActions discardLabel={discardLabel} proceedLabel={proceedLabel} {...actions}/>
   </VStack>
 }
 
 export function ContactDuplicateWarningPanel({
   candidates,
-  busy = false,
   discardLabel = '破棄して戻る',
   proceedLabel = '別の担当者としてこのまま登録',
-  onDiscard,
-  onProceed,
-}: {
+  ...actions
+}: DuplicateWarningActionProps & {
   candidates: ContactDuplicateCandidate[]
-  busy?: boolean
-  discardLabel?: string
-  proceedLabel?: string
-  onDiscard: () => void
-  onProceed: () => void
 }) {
   return <VStack gap={3} width="100%">
     <Banner status="warning" role="alert" title="同じ取引先に似た担当者がすでに登録されています。"/>
@@ -142,9 +162,6 @@ export function ContactDuplicateWarningPanel({
         ))}
       </VStack>
     </Card>
-    <HStack gap={2} hAlign="end" wrap="wrap">
-      <Button type="button" variant="secondary" label={discardLabel} isDisabled={busy} onClick={onDiscard}/>
-      <Button type="button" variant="primary" label={busy ? '登録中…' : proceedLabel} isLoading={busy} isDisabled={busy} onClick={onProceed}/>
-    </HStack>
+    <DuplicateWarningActions discardLabel={discardLabel} proceedLabel={proceedLabel} {...actions}/>
   </VStack>
 }

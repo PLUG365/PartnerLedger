@@ -1,5 +1,5 @@
-import type { IOperationResult } from '@microsoft/power-apps/data'
 import './dataverseRuntimeDataSourcesInfo'
+import { pageOptions, retrieveAllPages, type AllPagesResult } from './dataversePaging'
 import type { Pl_contacts } from './generated/models/Pl_contactsModel'
 import type { Pl_partners } from './generated/models/Pl_partnersModel'
 import { Pl_contactsService } from './generated/services/Pl_contactsService'
@@ -40,33 +40,30 @@ export const deletedContactSelect = [
   'statecode',
 ]
 
-function asPartnerResult(result: IOperationResult<Pl_partners[]>): ArchiveDirectoryOperationResult {
+function asPartnerResult(result: AllPagesResult<Pl_partners>): ArchiveDirectoryOperationResult {
   return {success: result.success, data: result.data, error: result.error}
 }
 
-function asContactResult(result: IOperationResult<Pl_contacts[]>): ArchiveDirectoryOperationResult {
+function asContactResult(result: AllPagesResult<Pl_contacts>): ArchiveDirectoryOperationResult {
   return {success: result.success, data: result.data, error: result.error}
 }
 
 const generatedArchiveDirectoryApi: ArchiveDirectoryApi = createArchiveDirectoryApi({
-  listArchivedPartners: async () => asPartnerResult(await Pl_partnersService.getAll({
+  listArchivedPartners: async () => asPartnerResult(await retrieveAllPages('アーカイブの取引先', skipToken => Pl_partnersService.getAll(pageOptions({
     select: archivePartnerSelect,
     filter: 'statecode eq 1 or pl_tradingstatuscode eq 100000003',
     orderBy: ['pl_name asc'],
-    maxPageSize: 100,
-  })),
-  listArchivedContacts: async () => asContactResult(await Pl_contactsService.getAll({
+  }, skipToken)))),
+  listArchivedContacts: async () => asContactResult(await retrieveAllPages('アーカイブの退職した担当者', skipToken => Pl_contactsService.getAll(pageOptions({
     select: archiveContactSelect,
     filter: 'pl_statuscode eq 100000002',
     orderBy: ['pl_name asc'],
-    maxPageSize: 100,
-  })),
-  listDeletedContacts: async () => asContactResult(await Pl_contactsService.getAll({
+  }, skipToken)))),
+  listDeletedContacts: async () => asContactResult(await retrieveAllPages('アーカイブの削除した担当者', skipToken => Pl_contactsService.getAll(pageOptions({
     select: deletedContactSelect,
     filter: 'pl_statuscode eq 100000003',
     orderBy: ['pl_deletedat desc', 'pl_name asc'],
-    maxPageSize: 100,
-  })),
+  }, skipToken)))),
 })
 
 export const dataverseArchiveDirectoryApi = generatedArchiveDirectoryApi

@@ -1,4 +1,5 @@
 import './dataverseRuntimeDataSourcesInfo'
+import { pageOptions, retrieveAllPages } from './dataversePaging'
 import type { Systemusers } from './generated/models/SystemusersModel'
 import { SystemusersService } from './generated/services/SystemusersService'
 
@@ -24,12 +25,11 @@ export function toRegistrationOwner(user: Systemusers): PartnerRegistrationOwner
 }
 
 export async function listActivePartnerRegistrationOwners(): Promise<PartnerRegistrationOwner[]> {
-  const result = await SystemusersService.getAll({
+  const result = await retrieveAllPages<Systemusers>('主担当の候補', skipToken => SystemusersService.getAll(pageOptions({
     select: ['systemuserid', 'fullname', 'internalemailaddress', 'isdisabled', 'applicationid', 'accessmode'],
     filter: 'isdisabled eq false and applicationid eq null and accessmode eq 0',
     orderBy: ['fullname asc'],
-    maxPageSize: 200,
-  })
+  }, skipToken)))
   if (!result.success) throw new PartnerRegistrationOwnerError()
   return (result.data ?? []).map(toRegistrationOwner).filter((owner): owner is PartnerRegistrationOwner => Boolean(owner))
 }

@@ -44,7 +44,8 @@ describe('共有設定の標準Dataverse Read接続', () => {
       ],
       filter: `_pl_partnerlookup_value eq ${partnerId} and statecode eq 0`,
       orderBy: ['createdon asc'],
-      maxPageSize: 200,
+      // 続きのページを最後まで読む（dataversePaging）。1ページ目は続きの指定なし。
+      maxPageSize: 500,
     }])
   })
 })

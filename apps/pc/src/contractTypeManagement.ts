@@ -20,6 +20,34 @@ export type ContractTypeManagementApi = {
   create: (input: ContractTypeCreateInput) => Promise<{id: string}>
   rename: (id: string, name: string) => Promise<void>
   retire: (id: string) => Promise<void>
+  /** 有効な契約種類を、渡した並びどおり 10, 20, 30… に振り直す。値が変わる行だけ更新する。 */
+  reorder: (items: readonly ContractTypeAdminItem[]) => Promise<void>
+}
+
+export const CONTRACT_TYPE_DISPLAY_ORDER_STEP = 10
+
+/** 新しく追加する契約種類を末尾に置くための表示順。 */
+export function nextContractTypeDisplayOrder(items: readonly ContractTypeAdminItem[]): number {
+  const orders = items.filter(item => item.state === 'Active').map(item => item.displayOrder ?? 0)
+  const max = orders.length ? Math.max(...orders) : 0
+  return (Math.floor(max / CONTRACT_TYPE_DISPLAY_ORDER_STEP) + 1) * CONTRACT_TYPE_DISPLAY_ORDER_STEP
+}
+
+/** 並びどおりに表示順を振り直したとき、値が変わる行だけを返す。 */
+export function planContractTypeReorder(items: readonly ContractTypeAdminItem[]): {id: string; displayOrder: number}[] {
+  return items
+    .map((item, index) => ({item, displayOrder: (index + 1) * CONTRACT_TYPE_DISPLAY_ORDER_STEP}))
+    .filter(({item, displayOrder}) => item.displayOrder !== displayOrder)
+    .map(({item, displayOrder}) => ({id: item.id, displayOrder}))
+}
+
+/** 指定した行を上下に1つ動かした並びを返す。端なら元の並びのまま。 */
+export function moveContractType<T>(items: readonly T[], index: number, direction: -1 | 1): T[] {
+  const target = index + direction
+  if (index < 0 || index >= items.length || target < 0 || target >= items.length) return [...items]
+  const next = [...items]
+  ;[next[index], next[target]] = [next[target], next[index]]
+  return next
 }
 
 export type ContractTypeManagementInvoker = {
@@ -173,6 +201,18 @@ export function createContractTypeManagementApi(invoker: ContractTypeManagementI
         throw new ContractTypeManagementError('契約種類の廃止に失敗しました。', 'transport-error')
       }
       requireOperationSuccess(result, '契約種類の廃止')
+    },
+    reorder: async items => {
+      for (const {id, displayOrder} of planContractTypeReorder(items)) {
+        const contractTypeId = requireGuid(id, '契約種類Id')
+        let result
+        try {
+          result = await invoker.update(contractTypeId, {pl_displayorder: displayOrder})
+        } catch {
+          throw new ContractTypeManagementError('並び順の変更に失敗しました。', 'transport-error')
+        }
+        requireOperationSuccess(result, '並び順の変更')
+      }
     },
   }
 }

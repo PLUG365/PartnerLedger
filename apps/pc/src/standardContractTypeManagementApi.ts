@@ -1,7 +1,7 @@
-import type { IOperationResult } from '@microsoft/power-apps/data'
 import type { Pl_contracttypes } from './generated/models/Pl_contracttypesModel'
 import { Pl_contracttypesService } from './generated/services/Pl_contracttypesService'
 import { withCreatedRow } from './createdRecordId'
+import { pageOptions, retrieveAllPages } from './dataversePaging'
 import { createContractTypeManagementApi, type ContractTypeManagementApi } from './contractTypeManagement'
 
 export const contractTypeManagementSelect = [
@@ -16,11 +16,10 @@ export const contractTypeManagementSelect = [
 
 const generatedContractTypeManagementApi: ContractTypeManagementApi = createContractTypeManagementApi({
   list: async () => {
-    const result: IOperationResult<Pl_contracttypes[]> = await Pl_contracttypesService.getAll({
+    const result = await retrieveAllPages<Pl_contracttypes>('契約種類の管理', skipToken => Pl_contracttypesService.getAll(pageOptions({
       select: contractTypeManagementSelect,
       orderBy: ['statecode asc', 'pl_displayorder asc', 'pl_name asc'],
-      maxPageSize: 200,
-    })
+    }, skipToken)))
     return {success: result.success, data: result.data, error: result.error}
   },
   create: async record => {

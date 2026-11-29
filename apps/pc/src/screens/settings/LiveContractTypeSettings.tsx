@@ -11,13 +11,20 @@ import {Spinner} from '@astryxdesign/core/Spinner'
 import {Text} from '@astryxdesign/core/Text'
 import {TextInput} from '@astryxdesign/core/TextInput'
 import {VStack} from '@astryxdesign/core/VStack'
-import {ContractTypeManagementError, type ContractTypeAdminItem, type ContractTypeManagementApi} from '../../contractTypeManagement'
+import {IconButton} from '@astryxdesign/core/IconButton'
+import {ArrowDown, ArrowUp} from 'lucide-react'
+import {
+  ContractTypeManagementError,
+  moveContractType,
+  nextContractTypeDisplayOrder,
+  type ContractTypeAdminItem,
+  type ContractTypeManagementApi,
+} from '../../contractTypeManagement'
 import {RefreshButton} from '../../TableControls'
 
 export function LiveContractTypeSettings({api}: {api: ContractTypeManagementApi}) {
   const [state, setState] = useState<{status: 'idle' | 'loading' | 'ready' | 'error'; items: ContractTypeAdminItem[]; message?: string; messageKind?: 'success' | 'error'}>({status: 'idle', items: []})
   const [newName, setNewName] = useState('')
-  const [newDisplayOrder, setNewDisplayOrder] = useState('')
   const [editingId, setEditingId] = useState<string>()
   const [editingName, setEditingName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -49,14 +56,31 @@ export function LiveContractTypeSettings({api}: {api: ContractTypeManagementApi}
     }
   }
 
+  const activeItems = state.items.filter(item => item.state === 'Active')
+  const retiredItems = state.items.filter(item => item.state === 'Inactive')
+
   const add = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (state.status !== 'ready') return
     const name = newName.trim()
     if (hasName(name)) { setState(current => ({...current, message: '同じ契約種類名は追加できません。', messageKind: 'error'})); return }
-    const displayOrder = newDisplayOrder.trim() ? Number(newDisplayOrder) : undefined
-    if (displayOrder !== undefined && (!Number.isInteger(displayOrder) || displayOrder < 0)) { setState(current => ({...current, message: '表示順は0以上の整数で指定してください。', messageKind: 'error'})); return }
-    await run(async () => { await api.create({name, displayOrder}); setNewName(''); setNewDisplayOrder('') }, '契約種類を追加しました。')
+    // 新しい種類は一覧の最後に置く。並び順は一覧の上へ／下へで変える。
+    const displayOrder = nextContractTypeDisplayOrder(state.items)
+    await run(async () => { await api.create({name, displayOrder}); setNewName('') }, '契約種類を追加しました。')
+  }
+
+  const move = async (index: number, direction: -1 | 1) => {
+    if (state.status !== 'ready') return
+    const next = moveContractType(activeItems, index, direction)
+    await run(async () => {
+      try {
+        await api.reorder(next)
+      } catch (error) {
+        // 複数行の更新が途中で止まると並びが半端になるので、画面をサーバーの状態に合わせてから失敗を出す。
+        await load()
+        throw error
+      }
+    }, '並び順を変更しました。')
   }
 
   const rename = async (id: string) => {
@@ -70,7 +94,7 @@ export function LiveContractTypeSettings({api}: {api: ContractTypeManagementApi}
     await run(() => api.retire(item.id), '契約種類を廃止しました。既存契約の記録は保持します。')
   }
 
-  const activeCount = state.items.filter(item => item.state === 'Active').length
+  const activeCount = activeItems.length
   const isErrorMessage = state.status === 'error' || state.messageKind === 'error'
   return <section aria-label="契約種類の管理" style={{minWidth: 0}}>
     <Card padding={5}>
@@ -113,27 +137,16 @@ export function LiveContractTypeSettings({api}: {api: ContractTypeManagementApi}
                     width="100%"
                   />
                 </div>
-                <div style={{flex: '1 1 110px', minWidth: 0}}>
-                  <TextInput
-                    label="表示順"
-                    inputMode="numeric"
-                    value={newDisplayOrder}
-                    onChange={setNewDisplayOrder}
-                    placeholder="任意"
-                    isDisabled={busy || state.status !== 'ready'}
-                    width="100%"
-                  />
-                </div>
                 <Button variant="primary" type="submit" label={busy ? '保存中…' : '追加'} isDisabled={busy || state.status !== 'ready'} isLoading={busy}/>
               </HStack>
             </form>
             <Text type="supporting" color="secondary" as="p">
-              有効 {activeCount}件 ／ 全{state.items.length}件。廃止しても、登録済みの契約はそのまま残ります。
+              有効 {activeCount}件 ／ 全{state.items.length}件。契約の登録では、この並び順で選択肢に出ます（矢印で並べ替え）。廃止しても、登録済みの契約はそのまま残ります。
             </Text>
             <Divider/>
             {state.items.length > 0 ? (
               <VStack as="ul" gap={0} style={{margin: 0, padding: 0, listStyle: 'none'}}>
-                {state.items.map((item, index) => (
+                {[...activeItems, ...retiredItems].map((item, index) => (
                   <li key={item.id} style={{minWidth: 0}}>
                     {index > 0 && <Divider/>}
                     {editingId === item.id ? (
@@ -157,17 +170,32 @@ export function LiveContractTypeSettings({api}: {api: ContractTypeManagementApi}
                       <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap" paddingBlock={3}>
                         <VStack gap={1} style={{flex: '1 1 160px', minWidth: 0}}>
                           <Text weight="semibold" style={{overflowWrap: 'anywhere'}}>{item.name}</Text>
-                          <HStack gap={2} vAlign="center" wrap="wrap">
-                            <Badge
-                              variant={item.state === 'Active' ? (item.selectable ? 'success' : 'warning') : 'neutral'}
-                              label={item.state === 'Active' ? (item.selectable ? '有効' : '有効（選択不可）') : '廃止'}
-                            />
-                            {item.displayOrder !== undefined && (
-                              <Text type="supporting" color="secondary">{`表示順 ${item.displayOrder}`}</Text>
-                            )}
-                          </HStack>
+                          <Badge
+                            variant={item.state === 'Active' ? (item.selectable ? 'success' : 'warning') : 'neutral'}
+                            label={item.state === 'Active' ? (item.selectable ? '有効' : '有効（選択不可）') : '廃止'}
+                          />
                         </VStack>
-                        <HStack gap={2} wrap="wrap">
+                        <HStack gap={2} wrap="wrap" vAlign="center">
+                          {item.state === 'Active' && activeItems.length > 1 && (
+                            <HStack gap={1}>
+                              <IconButton
+                                label={`${item.name}を上へ`}
+                                tooltip="上へ"
+                                variant="secondary"
+                                icon={<ArrowUp className="nav-icon" aria-hidden="true" strokeWidth={1.8}/>}
+                                onClick={() => void move(index, -1)}
+                                isDisabled={busy || index === 0}
+                              />
+                              <IconButton
+                                label={`${item.name}を下へ`}
+                                tooltip="下へ"
+                                variant="secondary"
+                                icon={<ArrowDown className="nav-icon" aria-hidden="true" strokeWidth={1.8}/>}
+                                onClick={() => void move(index, 1)}
+                                isDisabled={busy || index === activeItems.length - 1}
+                              />
+                            </HStack>
+                          )}
                           <Button variant="secondary" size="sm" type="button" label="名称変更" onClick={() => {setEditingId(item.id); setEditingName(item.name)}} isDisabled={busy}/>
                           <Button variant="destructive" size="sm" type="button" label="廃止" onClick={() => void retire(item)} isDisabled={busy || item.state === 'Inactive'}/>
                         </HStack>

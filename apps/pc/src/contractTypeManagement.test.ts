@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { buildContractTypeCreateRecord, ContractTypeManagementError, createContractTypeManagementApi, parseContractTypeAdminItems } from './contractTypeManagement'
+import { buildContractTypeCreateRecord, ContractTypeManagementError, createContractTypeManagementApi, moveContractType, nextContractTypeDisplayOrder, parseContractTypeAdminItems } from './contractTypeManagement'
 
 const firstId = '11111111-1111-4111-8111-111111111111'
 const secondId = '22222222-2222-4222-8222-222222222222'
@@ -52,6 +52,49 @@ describe('契約種類マスタ管理の標準CRUD契約', () => {
     expect(create).toHaveBeenCalledWith({pl_name: '業務委託契約', pl_displayorder: 20, pl_selectable: true})
     expect(update).toHaveBeenNthCalledWith(1, firstId, {pl_name: '基本契約'})
     expect(update).toHaveBeenNthCalledWith(2, firstId, {statecode: 1, statuscode: 2, pl_selectable: false})
+  })
+
+  it('並べ替えは10刻みに振り直し、値が変わる行だけ表示順を更新する', async () => {
+    const thirdId = '33333333-3333-4333-8333-333333333333'
+    const item = (id: string, displayOrder?: number) => ({id, name: id, displayOrder, selectable: true, state: 'Active' as const})
+    const update = vi.fn(async () => ({success: true, data: {}}))
+    const api = createContractTypeManagementApi({list: async () => ({success: true, data: []}), create: vi.fn(), update})
+
+    // 表示順が未設定の行も、並びどおりに振られる
+    await api.reorder([item(secondId), item(firstId, 10), item(thirdId, 30)])
+    expect(update.mock.calls).toEqual([
+      [secondId, {pl_displayorder: 10}],
+      [firstId, {pl_displayorder: 20}],
+    ])
+
+    update.mockClear()
+    await api.reorder([item(firstId, 10), item(secondId, 20)])
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('並べ替えの途中で拒否されたら、その先は書かずに失敗を返す', async () => {
+    const thirdId = '33333333-3333-4333-8333-333333333333'
+    const item = (id: string) => ({id, name: id, selectable: true, state: 'Active' as const})
+    const update = vi.fn(async () => ({success: false, data: {}}))
+    const api = createContractTypeManagementApi({list: async () => ({success: true, data: []}), create: vi.fn(), update})
+    await expect(api.reorder([item(firstId), item(secondId), item(thirdId)])).rejects.toMatchObject({code: 'operation-rejected'})
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
+  it('上下の移動は隣と入れ替え、端では動かさない', () => {
+    expect(moveContractType(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c'])
+    expect(moveContractType(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'c', 'b'])
+    expect(moveContractType(['a', 'b', 'c'], 0, -1)).toEqual(['a', 'b', 'c'])
+    expect(moveContractType(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('追加する種類は有効な種類の最後の表示順の次（10刻み）に置く', () => {
+    const item = (displayOrder: number | undefined, state: 'Active' | 'Inactive' = 'Active') => ({id: firstId, name: 'x', displayOrder, selectable: state === 'Active', state})
+    expect(nextContractTypeDisplayOrder([])).toBe(10)
+    expect(nextContractTypeDisplayOrder([item(undefined), item(undefined)])).toBe(10)
+    expect(nextContractTypeDisplayOrder([item(10), item(20)])).toBe(30)
+    expect(nextContractTypeDisplayOrder([item(15)])).toBe(20)
+    expect(nextContractTypeDisplayOrder([item(10), item(90, 'Inactive')])).toBe(20)
   })
 
   it('権限拒否・通信失敗・不正Create結果を成功扱いにしない', async () => {

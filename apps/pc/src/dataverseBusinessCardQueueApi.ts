@@ -1,5 +1,5 @@
-import type { IOperationResult } from '@microsoft/power-apps/data'
 import './dataverseRuntimeDataSourcesInfo'
+import { pageOptions, retrieveAllPages, type AllPagesResult } from './dataversePaging'
 import { Pl_capturebatchsService } from './generated/services/Pl_capturebatchsService'
 import { Pl_cardcapturesService } from './generated/services/Pl_cardcapturesService'
 import { createBusinessCardQueueApi, type BusinessCardQueueApi, type BusinessCardQueueOperationResult } from './businessCardQueue'
@@ -23,7 +23,7 @@ export const businessCardQueueCaptureSelect = [
   'statecode',
 ]
 
-function asOperationResult<T>(result: IOperationResult<T[]>): BusinessCardQueueOperationResult {
+function asOperationResult<T>(result: AllPagesResult<T>): BusinessCardQueueOperationResult {
   return {success: result.success, data: result.data, error: result.error}
 }
 
@@ -32,16 +32,14 @@ function asOperationResult<T>(result: IOperationResult<T[]>): BusinessCardQueueO
  * このアダプターから呼び出さず、行の可視性はDataverseのRead権限へ委ねる。
  */
 export const dataverseBusinessCardQueueApi: BusinessCardQueueApi = createBusinessCardQueueApi({
-  listBatches: async () => asOperationResult(await Pl_capturebatchsService.getAll({
+  listBatches: async () => asOperationResult(await retrieveAllPages('名刺の取込バッチ', skipToken => Pl_capturebatchsService.getAll(pageOptions({
     select: businessCardQueueBatchSelect,
     filter: 'statecode eq 0',
     orderBy: ['pl_registeredat desc'],
-    maxPageSize: 200,
-  })),
-  listCaptures: async () => asOperationResult(await Pl_cardcapturesService.getAll({
+  }, skipToken)))),
+  listCaptures: async () => asOperationResult(await retrieveAllPages('処理待ちの名刺', skipToken => Pl_cardcapturesService.getAll(pageOptions({
     select: businessCardQueueCaptureSelect,
     filter: 'statecode eq 0',
     orderBy: ['pl_registeredat desc', 'pl_receivedat desc'],
-    maxPageSize: 200,
-  })),
+  }, skipToken)))),
 })

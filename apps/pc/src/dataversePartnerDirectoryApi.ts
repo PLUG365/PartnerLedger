@@ -1,5 +1,5 @@
-import type { IOperationResult } from '@microsoft/power-apps/data'
 import './dataverseRuntimeDataSourcesInfo'
+import { pageOptions, retrieveAllPages, type AllPagesResult } from './dataversePaging'
 import type { Pl_partners } from './generated/models/Pl_partnersModel'
 import { Pl_partnersService } from './generated/services/Pl_partnersService'
 import { createPartnerDirectoryApi, type PartnerDirectoryOperationResult, type PartnerDirectoryApi } from './partnerDirectory'
@@ -26,15 +26,14 @@ export const partnerDirectorySelect = [
 
 export const partnerDirectoryActiveFilter = 'statecode eq 0 and pl_tradingstatuscode ne 100000003'
 
-function asOperationResult(result: IOperationResult<Pl_partners[]>): PartnerDirectoryOperationResult {
+function asOperationResult(result: AllPagesResult<Pl_partners>): PartnerDirectoryOperationResult {
   return {success: result.success, data: result.data, error: result.error}
 }
 
 export const dataversePartnerDirectoryApi: PartnerDirectoryApi = createPartnerDirectoryApi({
-  listPartners: async () => asOperationResult(await Pl_partnersService.getAll({
+  listPartners: async () => asOperationResult(await retrieveAllPages('取引先リスト', skipToken => Pl_partnersService.getAll(pageOptions({
     select: partnerDirectorySelect,
     filter: partnerDirectoryActiveFilter,
     orderBy: ['pl_name asc'],
-    maxPageSize: 100,
-  })),
+  }, skipToken)))),
 })

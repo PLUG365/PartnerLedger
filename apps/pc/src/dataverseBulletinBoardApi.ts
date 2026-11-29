@@ -3,6 +3,7 @@ import './dataverseRuntimeDataSourcesInfo'
 import type { Pl_bulletinposts } from './generated/models/Pl_bulletinpostsModel'
 import { Pl_bulletinpostsService } from './generated/services/Pl_bulletinpostsService'
 import { isDataverseGuid } from './dataverseIds'
+import { pageOptions, retrieveAllPages } from './dataversePaging'
 import { BulletinBoardApiError, isSameBulletinPost, normalizeBulletinPostRequest, type BulletinBoardScope, type BulletinPost, type BulletinPostCreateRequest } from './bulletinBoard'
 
 const formattedCreatedByName = '_createdby_value@OData.Community.Display.V1.FormattedValue'
@@ -67,7 +68,7 @@ function parseRecord(value: Pl_bulletinposts): BulletinPost {
   }
 }
 
-function ensureSuccess<T>(result: IOperationResult<T>, operation: string): T {
+function ensureSuccess<T>(result: {success: boolean; data?: T | null}, operation: string): T {
   if (!result.success || result.data === undefined || result.data === null) {
     throw new BulletinBoardApiError(`${operation}に失敗しました。通信状態を確認して、もう一度お試しください。`, 'transport-error')
   }
@@ -92,13 +93,13 @@ export function createDataverseBulletinBoardApi(service: StandardBulletinBoardSe
     list: async scope => {
       const normalizedPartnerId = recordGuid(scope.partnerId, 'PartnerId')
       const normalizedContactId = scope.contactId?.trim() ? recordGuid(scope.contactId, 'ContactId').toLowerCase() : undefined
-      const result = await service.list({
+      // 担当者の投稿は画面側で絞るので、取引先の投稿を最後まで読む。
+      const result = await retrieveAllPages('掲示板', skipToken => service.list(pageOptions({
         select: bulletinPostSelect,
         filter: `statecode eq 0 and _pl_partnerlookup_value eq ${normalizedPartnerId}`,
         // 新しい投稿から順に（2026-09-28、ユーザー要望。入力欄は一覧の上）。
         orderBy: ['pl_registeredat desc', 'createdon desc'],
-        maxPageSize: 100,
-      })
+      }, skipToken)))
       return ensureSuccess(result, '掲示板一覧の取得')
         .map(parseRecord)
         .filter(post => post.partnerId.toLowerCase() === normalizedPartnerId.toLowerCase()

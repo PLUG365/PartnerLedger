@@ -35,4 +35,17 @@ describe('処理待ちから名刺を外す', () => {
     await expect(createBusinessCardDismissApi({deactivate: async () => { throw new Error('offline') }}).dismiss({id: captureId, captureStatus: '失敗'}))
       .rejects.toMatchObject({code: 'transport-error'})
   })
+
+  it('確認画面で登録をやめた名刺は、同じく非アクティブにするだけで外す', async () => {
+    const deactivate = vi.fn(async () => ({success: true}))
+    const api = createBusinessCardDismissApi({deactivate})
+    await api.dismissFromReview(captureId)
+    expect(deactivate).toHaveBeenCalledWith(captureId)
+
+    deactivate.mockClear()
+    await expect(api.dismissFromReview('not-a-guid')).rejects.toMatchObject({code: 'invalid-input'})
+    expect(deactivate).not.toHaveBeenCalled()
+    await expect(createBusinessCardDismissApi({deactivate: async () => ({success: false})}).dismissFromReview(captureId))
+      .rejects.toMatchObject({code: 'operation-failed'})
+  })
 })

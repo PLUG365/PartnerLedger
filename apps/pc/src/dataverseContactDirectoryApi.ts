@@ -1,5 +1,5 @@
-import type { IOperationResult } from '@microsoft/power-apps/data'
 import './dataverseRuntimeDataSourcesInfo'
+import { pageOptions, retrieveAllPages, type AllPagesResult } from './dataversePaging'
 import type { Pl_contacts } from './generated/models/Pl_contactsModel'
 import { Pl_contactsService } from './generated/services/Pl_contactsService'
 import { createContactDirectoryApi, type ContactDirectoryApi, type ContactDirectoryOperationResult } from './contactDirectory'
@@ -26,15 +26,14 @@ export const contactDirectorySelect = [
 
 export const contactDirectoryActiveFilter = 'statecode eq 0 and pl_statuscode ne 100000002 and pl_statuscode ne 100000003'
 
-function asOperationResult(result: IOperationResult<Pl_contacts[]>): ContactDirectoryOperationResult {
+function asOperationResult(result: AllPagesResult<Pl_contacts>): ContactDirectoryOperationResult {
   return {success: result.success, data: result.data, error: result.error}
 }
 
 export const dataverseContactDirectoryApi: ContactDirectoryApi = createContactDirectoryApi({
-  listContacts: async () => asOperationResult(await Pl_contactsService.getAll({
+  listContacts: async () => asOperationResult(await retrieveAllPages('担当者リスト', skipToken => Pl_contactsService.getAll(pageOptions({
     select: contactDirectorySelect,
     filter: contactDirectoryActiveFilter,
     orderBy: ['pl_name asc'],
-    maxPageSize: 100,
-  })),
+  }, skipToken)))),
 })

@@ -157,6 +157,43 @@ export function formatContactDuplicateReasons(reasons: readonly ContactDuplicate
   return labels.join('・') || '登録内容が一致'
 }
 
+export type ContactDuplicatePageResult = {success: boolean; data: unknown; skipToken?: string}
+/** 取引先1社の担当者を1ページ取得する。partnerId は検証済みのGUID。 */
+export type ContactDuplicatePageFetcher = (partnerId: string, skipToken?: string) => Promise<ContactDuplicatePageResult>
+
+/** 1社の担当者がこれを超えたら、照合しきれないので失敗にする（警告を出さずに通さない）。 */
+export const CONTACT_DUPLICATE_MAX_PAGES = 20
+
+/**
+ * 担当者の重複照合。照合先の取引先に絞って問い合わせ、続きのページ（skipToken）を最後までたどる。
+ * 一覧画面用の取得（1ページ分だけ）を流用すると、件数が多いときに照合から漏れるため分けている。
+ */
+export function createContactDuplicateCheckApi(
+  fetchPage: ContactDuplicatePageFetcher,
+  parseContacts: (data: unknown[]) => ContactDirectoryItem[],
+): ContactDuplicateCheckApi {
+  return {
+    checkContact: async request => {
+      const partnerId = request.partnerId.trim()
+      if (!partnerId) return []
+      if (!isDataverseGuid(partnerId)) throw new PartnerDuplicateCheckError('取引先の指定が不正です。', 'invalid-input')
+      if (!normalizeContactName(request.name) && !normalizeContactEmail(request.email)) return []
+
+      const rows: unknown[] = []
+      let skipToken: string | undefined
+      for (let page = 0; page < CONTACT_DUPLICATE_MAX_PAGES; page++) {
+        const result = await fetchPage(partnerId, skipToken)
+        if (!result.success) throw new PartnerDuplicateCheckError('担当者の重複チェックを実行できませんでした。', 'transport-error')
+        if (!Array.isArray(result.data)) throw new PartnerDuplicateCheckError('担当者の重複チェックの応答形式が不正です。', 'invalid-response')
+        rows.push(...result.data)
+        skipToken = result.skipToken?.trim() || undefined
+        if (!skipToken) return findDuplicateContacts(parseContacts(rows), {...request, partnerId})
+      }
+      throw new PartnerDuplicateCheckError('担当者が多すぎて重複チェックを終えられませんでした。', 'invalid-response')
+    },
+  }
+}
+
 export function findDuplicateContacts(
   contacts: readonly ContactDirectoryItem[],
   request: ContactDuplicateCheckRequest,

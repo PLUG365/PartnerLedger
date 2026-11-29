@@ -1,5 +1,5 @@
-import type { IOperationResult } from '@microsoft/power-apps/data'
 import './dataverseRuntimeDataSourcesInfo'
+import { pageOptions, retrieveAllPages, type AllPagesResult } from './dataversePaging'
 import { Pl_requestsService } from './generated/services/Pl_requestsService'
 import { Pl_submissionversionsService } from './generated/services/Pl_submissionversionsService'
 import { createApprovalReadApi, type ApprovalReadApi, type ApprovalReadOperationResult } from './approvalReadModel'
@@ -31,7 +31,7 @@ export const approvalSubmissionVersionSelect = [
   'statecode',
 ]
 
-function asOperationResult<T>(result: IOperationResult<T[]>): ApprovalReadOperationResult {
+function asOperationResult<T>(result: AllPagesResult<T>): ApprovalReadOperationResult {
   return {success: result.success, data: result.data, error: result.error}
 }
 
@@ -41,16 +41,14 @@ function asOperationResult<T>(result: IOperationResult<T[]>): ApprovalReadOperat
  * 標準行Updateで行うため、このRead APIから承認操作や結果書込みは呼び出さない。
  */
 export const dataverseApprovalReadApi: ApprovalReadApi = createApprovalReadApi({
-  listRequests: async () => asOperationResult<Pl_requests>(await Pl_requestsService.getAll({
+  listRequests: async () => asOperationResult(await retrieveAllPages<Pl_requests>('承認申請', skipToken => Pl_requestsService.getAll(pageOptions({
     select: approvalRequestSelect,
     filter: 'statecode eq 0',
     orderBy: ['pl_requestedat desc'],
-    maxPageSize: 100,
-  })),
-  listSubmissionVersions: async () => asOperationResult<Pl_submissionversions>(await Pl_submissionversionsService.getAll({
+  }, skipToken)))),
+  listSubmissionVersions: async () => asOperationResult(await retrieveAllPages<Pl_submissionversions>('承認申請の提出版', skipToken => Pl_submissionversionsService.getAll(pageOptions({
     select: approvalSubmissionVersionSelect,
     filter: 'statecode eq 0',
     orderBy: ['pl_versionnumber desc'],
-    maxPageSize: 200,
-  })),
+  }, skipToken)))),
 })

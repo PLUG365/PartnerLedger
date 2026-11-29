@@ -119,6 +119,6 @@ export function LiveBusinessCardQueue({state, reviewCaptureId, registrationOwner
         )}
       </Card>
     </section>
-    {reviewCaptureId && <ReviewDrawer onClose={onCloseReview ?? (() => {})}><DataverseBusinessCardReview key={reviewCaptureId} captureId={reviewCaptureId} formalRegistrationApi={formalRegistrationApi} registrationOwners={registrationOwners} registrationOwnerState={registrationOwnerState} onRegistered={onRegistered} onClose={onCloseReview ?? (() => {})}/></ReviewDrawer>}
+    {reviewCaptureId && <ReviewDrawer onClose={onCloseReview ?? (() => {})}><DataverseBusinessCardReview key={reviewCaptureId} captureId={reviewCaptureId} formalRegistrationApi={formalRegistrationApi} registrationOwners={registrationOwners} registrationOwnerState={registrationOwnerState} onRegistered={onRegistered} onDismissed={() => { onCloseReview?.(); handleDismissed('名刺を処理待ちから外しました。') }} onClose={onCloseReview ?? (() => {})}/></ReviewDrawer>}
   </>
 }

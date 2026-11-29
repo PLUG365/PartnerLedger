@@ -18,6 +18,7 @@ import {dataverseArchiveDirectoryApi} from './dataverseArchiveDirectoryApi'
 import {type ArchiveDirectoryLoadState} from './archiveDirectory'
 import {dataverseContractReadApi} from './dataverseContractReadApi'
 import {dataverseContractTypeManagementApi} from './standardContractTypeManagementApi'
+import {LIST_ROW_LIMIT, onListTruncated} from './dataversePaging'
 import {dataverseStandardPartnerUpdateApi} from './standardPartnerUpdateApi'
 import {dataverseApprovalSettingsWriteApi} from './standardApprovalSettingsWriteApi'
 import {dataverseContractApprovalPolicyReadApi} from './standardContractApprovalPolicyReadApi'
@@ -122,6 +123,10 @@ export default function App() {
   const [detailOpen, setDetailOpen] = useState(() => Boolean(initialPartnerLink()))
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState('')
+  // 一覧が上限で打ち切られたら、黙って切らずに知らせる。
+  useEffect(() => onListTruncated(label => {
+    setNotice(`${label}は件数が多いため、先頭${LIST_ROW_LIMIT.toLocaleString('ja-JP')}件だけを表示しています。`)
+  }), [])
   const [directoryLoadSequence, setDirectoryLoadSequence] = useState(0)
   const [liveDirectoryState, setLiveDirectoryState] = useState<PartnerDirectoryLoadState>({status: 'loading'})
   const [contactDirectoryLoadSequence, setContactDirectoryLoadSequence] = useState(0)

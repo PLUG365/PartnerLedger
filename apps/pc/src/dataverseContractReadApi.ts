@@ -1,5 +1,5 @@
-import type { IOperationResult } from '@microsoft/power-apps/data'
 import './dataverseRuntimeDataSourcesInfo'
+import { pageOptions, retrieveAllPages, type AllPagesResult } from './dataversePaging'
 import type { Pl_contracts } from './generated/models/Pl_contractsModel'
 import { Pl_contractsService } from './generated/services/Pl_contractsService'
 import { createContractReadApi, type ContractReadApi, type ContractReadOperationResult } from './contractReadModel'
@@ -22,15 +22,14 @@ export const contractReadSelect = [
   'statecode',
 ]
 
-function asOperationResult(result: IOperationResult<Pl_contracts[]>): ContractReadOperationResult {
+function asOperationResult(result: AllPagesResult<Pl_contracts>): ContractReadOperationResult {
   return {success: result.success, data: result.data, error: result.error}
 }
 
 export const dataverseContractReadApi: ContractReadApi = createContractReadApi({
-  listContracts: async partnerId => asOperationResult(await Pl_contractsService.getAll({
+  listContracts: async partnerId => asOperationResult(await retrieveAllPages('契約', skipToken => Pl_contractsService.getAll(pageOptions({
     select: contractReadSelect,
     filter: `statecode eq 0 and _pl_partnerlookup_value eq ${partnerId}`,
     orderBy: ['pl_enddate asc', 'pl_name asc'],
-    maxPageSize: 100,
-  })),
+  }, skipToken)))),
 })
