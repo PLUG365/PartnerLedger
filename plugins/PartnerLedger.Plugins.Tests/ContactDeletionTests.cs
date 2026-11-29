@@ -294,21 +294,168 @@ namespace PartnerLedger.Plugins.Tests
             Assert.Empty(GetOperationLogs(service));
         }
 
-        [Fact]
-        public void 管理者であっても退職済み担当者は復元できない()
-        {
-            var service = CreateService();
-            var contactId = Guid.NewGuid();
-            var retired = new Entity("pl_contact", contactId)
+        // ---- 退職した担当者を在籍に戻す（復職、PL-036改訂 2026-11-29。管理者のみ） ----
+
+        private static readonly Guid PartnerId = Guid.Parse("44444444-4444-4444-8444-444444444444");
+
+        private static Entity RetiredContact(Guid contactId)
+            => new("pl_contact", contactId)
             {
                 ["pl_statuscode"] = new OptionSetValue(ContactDeletionContract.RetiredContactStatus),
                 ["statecode"] = new OptionSetValue(1),
                 ["statuscode"] = new OptionSetValue(2),
+                ["createdby"] = new EntityReference("systemuser", CreatorUserId),
+                ["pl_partnerlookup"] = new EntityReference("pl_partner", PartnerId),
             };
 
-            Assert.Throws<InvalidPluginExecutionException>(() =>
+        private static void SeedPartner(FakeOrganizationService service, int tradingStatus = 100000001, int state = 0)
+            => service.Seed(new Entity("pl_partner", PartnerId)
+            {
+                ["pl_tradingstatuscode"] = new OptionSetValue(tradingStatus),
+                ["statecode"] = new OptionSetValue(state),
+            });
+
+        [Fact]
+        public void システム管理者は退職した担当者を在籍に戻せて監査が1件記録される()
+        {
+            var service = CreateService();
+            SeedPartner(service);
+            var contactId = Guid.NewGuid();
+            var target = ValidRestoreTarget(contactId);
+
+            ContactStandardUpdateGuardPlugin.ValidateAndProcess(
+                target, RetiredContact(contactId), AdminUserId, NowUtc, service);
+
+            var logs = GetOperationLogs(service);
+            Assert.Single(logs);
+            Assert.Equal(ContactDeletionContract.ReinstateOperationCode, logs[0].GetAttributeValue<string>("pl_operationcode"));
+            Assert.Equal(AdminUserId, logs[0].GetAttributeValue<EntityReference>("pl_initiatinguserlookup")?.Id);
+            // 削除記録の列には触れない（退職は削除とは別）
+            Assert.False(target.Attributes.Contains("pl_deletedreason"));
+        }
+
+        [Theory]
+        [InlineData("11111111-1111-4111-8111-111111111111")] // 登録本人（非管理者）
+        [InlineData("22222222-2222-4222-8222-222222222222")] // 他人
+        public void 管理者以外は退職した担当者を在籍に戻せない(string actorGuid)
+        {
+            var service = CreateService();
+            SeedPartner(service);
+            var contactId = Guid.NewGuid();
+
+            var ex = Assert.Throws<InvalidPluginExecutionException>(() =>
                 ContactStandardUpdateGuardPlugin.ValidateAndProcess(
-                    ValidRestoreTarget(contactId), retired, AdminUserId, NowUtc, service));
+                    ValidRestoreTarget(contactId), RetiredContact(contactId), Guid.Parse(actorGuid), NowUtc, service));
+
+            Assert.Contains("システム管理者のみ", ex.Message);
+            Assert.Empty(GetOperationLogs(service));
+        }
+
+        [Theory]
+        [InlineData(100000003, 0)] // 取引終了
+        [InlineData(100000001, 1)] // 非アクティブ
+        public void 所属の取引先が終了または無効なら管理者でも在籍に戻せない(int tradingStatus, int state)
+        {
+            var service = CreateService();
+            SeedPartner(service, tradingStatus, state);
+            var contactId = Guid.NewGuid();
+
+            var ex = Assert.Throws<InvalidPluginExecutionException>(() =>
+                ContactStandardUpdateGuardPlugin.ValidateAndProcess(
+                    ValidRestoreTarget(contactId), RetiredContact(contactId), AdminUserId, NowUtc, service));
+
+            Assert.Contains("取引先", ex.Message);
+            Assert.Empty(GetOperationLogs(service));
+        }
+
+        [Fact]
+        public void 所属の取引先を読めないときは在籍に戻さない()
+        {
+            var service = CreateService();
+            SeedPartner(service);
+            service.BeforeRetrieve = (entityName, _) => entityName == "pl_partner" ? new InvalidOperationException("読取障害") : null;
+            var contactId = Guid.NewGuid();
+
+            var ex = Assert.Throws<InvalidPluginExecutionException>(() =>
+                ContactStandardUpdateGuardPlugin.ValidateAndProcess(
+                    ValidRestoreTarget(contactId), RetiredContact(contactId), AdminUserId, NowUtc, service));
+            Assert.Contains("取引終了または無効", ex.Message);
+            Assert.Empty(GetOperationLogs(service));
+        }
+
+        [Fact]
+        public void 所属の取引先が無いか見つからないときも在籍に戻さない()
+        {
+            var service = CreateService(); // 取引先を用意しない
+            var contactId = Guid.NewGuid();
+            var noPartnerRow = RetiredContact(contactId);
+
+            var missing = Assert.Throws<InvalidPluginExecutionException>(() =>
+                ContactStandardUpdateGuardPlugin.ValidateAndProcess(ValidRestoreTarget(contactId), noPartnerRow, AdminUserId, NowUtc, service));
+            Assert.Contains("取引終了または無効", missing.Message);
+
+            noPartnerRow.Attributes.Remove("pl_partnerlookup");
+            var noLookup = Assert.Throws<InvalidPluginExecutionException>(() =>
+                ContactStandardUpdateGuardPlugin.ValidateAndProcess(ValidRestoreTarget(contactId), noPartnerRow, AdminUserId, NowUtc, service));
+            Assert.Contains("取引終了または無効", noLookup.Message);
+            Assert.Empty(GetOperationLogs(service));
+        }
+
+        [Fact]
+        public void 在籍に戻すときに他の列や休職や不一致の状態を指定したら拒否する()
+        {
+            var service = CreateService();
+            SeedPartner(service);
+            var contactId = Guid.NewGuid();
+
+            var withName = ValidRestoreTarget(contactId);
+            withName["pl_name"] = "同時に書き換え";
+            var toLeave = ValidRestoreTarget(contactId);
+            toLeave["pl_statuscode"] = new OptionSetValue(ContactDeletionContract.OnLeaveContactStatus);
+            var statusOnly = new Entity("pl_contact", contactId) { ["pl_statuscode"] = new OptionSetValue(ContactDeletionContract.ActiveContactStatus) };
+            var stateOnly = new Entity("pl_contact", contactId) { ["statecode"] = new OptionSetValue(0), ["statuscode"] = new OptionSetValue(1) };
+
+            var withNameError = Assert.Throws<InvalidPluginExecutionException>(() =>
+                ContactStandardUpdateGuardPlugin.ValidateAndProcess(withName, RetiredContact(contactId), AdminUserId, NowUtc, service));
+            Assert.Contains("ほかの項目を同時に変更できません", withNameError.Message);
+
+            // 休職・在籍状態だけ・有効状態だけは、在籍・statecode(0)・statuscode(1)の組合せ違いとして拒否する
+            foreach (var target in new[] { toLeave, statusOnly, stateOnly })
+            {
+                var error = Assert.Throws<InvalidPluginExecutionException>(() =>
+                    ContactStandardUpdateGuardPlugin.ValidateAndProcess(
+                        target, RetiredContact(contactId), AdminUserId, NowUtc, service));
+                Assert.Contains("再有効化するには", error.Message);
+            }
+            Assert.Empty(GetOperationLogs(service));
+        }
+
+        [Fact]
+        public void 在籍に戻す監査の記録に失敗したら例外にして更新を通さない()
+        {
+            var service = CreateService();
+            SeedPartner(service);
+            service.BeforeCreate = entity => entity.LogicalName == "pl_operationlog" ? new InvalidPluginExecutionException("監査ログ書込障害") : null;
+            var contactId = Guid.NewGuid();
+
+            var ex = Assert.Throws<InvalidPluginExecutionException>(() =>
+                ContactStandardUpdateGuardPlugin.ValidateAndProcess(
+                    ValidRestoreTarget(contactId), RetiredContact(contactId), AdminUserId, NowUtc, service));
+            Assert.Contains("監査ログ書込障害", ex.Message);
+        }
+
+        [Fact]
+        public void 退職した担当者の通常項目の編集は従来どおり通り在籍には戻らない()
+        {
+            var service = CreateService();
+            SeedPartner(service);
+            var contactId = Guid.NewGuid();
+            var edit = new Entity("pl_contact", contactId) { ["pl_departmentrole"] = "元 営業部" };
+
+            ContactStandardUpdateGuardPlugin.ValidateAndProcess(edit, RetiredContact(contactId), CreatorUserId, NowUtc, service);
+
+            Assert.False(edit.Attributes.Contains("statecode"));
+            Assert.Empty(GetOperationLogs(service));
         }
 
         [Fact]

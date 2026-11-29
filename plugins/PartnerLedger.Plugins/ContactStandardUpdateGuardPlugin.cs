@@ -39,10 +39,13 @@ namespace PartnerLedger.Plugins
 
                 // 削除・復元・削除済み行の改ざん防止では createdby と現在状態の両方が必要。
                 // PreImage が無い場合も SystemService で最新行を取得して Fail-Closed にする。
+                // 退職者の行は、在籍に戻す判定で所属取引先（pl_partnerlookup）が要る。PreImageには含まれないため、
+                // 状態を変えようとしているときは必ず最新行を取り直す（IsRestoreRequestの判定に頼らない）。
                 var requiresFullExisting = preImage == null
                     || IsDeleteRequest(target)
                     || IsRestoreRequest(target, preImage)
                     || IsDeletedExisting(preImage)
+                    || IsReinstateRequest(target, preImage)
                     || target.Attributes.Contains(ContactDeletionContract.DeletedReasonAttribute);
 
                 if (requiresFullExisting)
@@ -158,6 +161,13 @@ namespace PartnerLedger.Plugins
             if (IsDeletedExisting(existing))
             {
                 ProcessRestore(target, existing!, initiatingUserId, systemService);
+                return;
+            }
+
+            // 退職した行を在籍に戻す（復職）。管理者だけ。状態を変えない通常項目の編集は下の通常経路のまま。
+            if (IsReinstateRequest(target, existing))
+            {
+                ProcessReinstate(target, existing!, initiatingUserId, systemService);
                 return;
             }
 
@@ -309,6 +319,72 @@ namespace PartnerLedger.Plugins
                 initiatingUserId,
                 ContactDeletionContract.BuildRestoreAuditName(target.Id));
         }
+
+        private static void ProcessReinstate(
+            Entity target,
+            Entity existing,
+            Guid initiatingUserId,
+            IOrganizationService? systemService)
+        {
+            if (target.Id == Guid.Empty)
+            {
+                throw new InvalidPluginExecutionException("在籍に戻す担当者のIDがありません。");
+            }
+
+            foreach (var attributeName in target.Attributes.Keys)
+            {
+                if (!AllowedRestoreAttributes.Contains(attributeName)
+                    && !PlatformManagedAttributes.Contains(attributeName))
+                {
+                    throw new InvalidPluginExecutionException(
+                        "退職済み担当者を在籍に戻すときは、ほかの項目を同時に変更できません: " + attributeName);
+                }
+            }
+
+            if (GetOptionValue(target, ContactStandardCreateContract.StatusAttribute) != ContactDeletionContract.ActiveContactStatus
+                || GetOptionValue(target, StateAttribute) != ActiveState
+                || GetOptionValue(target, StatusReasonAttribute) != ActiveStatusReason)
+            {
+                throw new InvalidPluginExecutionException(
+                    "退職済み担当者を再有効化するには、在籍状態・statecode(0)・statuscode(1)を同時に指定してください。");
+            }
+
+            if (systemService == null || initiatingUserId == Guid.Empty)
+            {
+                throw new InvalidPluginExecutionException("担当者を在籍に戻せる権限を確認できませんでした。");
+            }
+
+            var isAdministrator = ApprovalCancellationService.IsAdministrator(systemService, initiatingUserId);
+            if (!ContactDeletionContract.CanRestore(initiatingUserId, isAdministrator))
+            {
+                throw new InvalidPluginExecutionException(
+                    "退職済み担当者を在籍に戻せるのはシステム管理者のみです。");
+            }
+
+            var partnerId = existing.GetAttributeValue<EntityReference>(ContactStandardCreateContract.PartnerLookupAttribute)?.Id ?? Guid.Empty;
+            if (!ContactDeletionContract.IsPartnerOpenForReinstatement(systemService, partnerId))
+            {
+                throw new InvalidPluginExecutionException(
+                    "所属の取引先が取引終了または無効のため、在籍に戻せません。先に取引先の取引を再開してください。");
+            }
+
+            OperationLogRepository.Record(
+                systemService,
+                ContactDeletionContract.ReinstateOperationCode,
+                "Success",
+                null,
+                initiatingUserId,
+                ContactDeletionContract.BuildReinstateAuditName(target.Id));
+        }
+
+        /// <summary>退職した行に対して、在籍状態か有効状態（statecode）を変えようとしている。</summary>
+        private static bool IsReinstateRequest(Entity target, Entity? existing)
+            => existing != null
+               && GetOptionValue(existing, ContactStandardCreateContract.StatusAttribute) == ContactDeletionContract.RetiredContactStatus
+               && ((target.Attributes.Contains(ContactStandardCreateContract.StatusAttribute)
+                    && GetOptionValue(target, ContactStandardCreateContract.StatusAttribute) != ContactDeletionContract.RetiredContactStatus)
+                   || (target.Attributes.Contains(StateAttribute)
+                    && GetOptionValue(target, StateAttribute) != InactiveState));
 
         private static bool IsDeleteRequest(Entity target)
             => target.Attributes.Contains(ContactStandardCreateContract.StatusAttribute)

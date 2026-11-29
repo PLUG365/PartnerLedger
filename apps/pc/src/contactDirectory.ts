@@ -27,10 +27,43 @@ export type ContactDirectoryOperationResult = {
 
 export type ContactDirectoryInvoker = {
   listContacts: () => Promise<ContactDirectoryOperationResult>
+  /**
+   * アーカイブされた取引先（取引終了・非アクティブ）の行。`pl_partnerid` だけを使う。
+   * 指定すると、その取引先の担当者を通常の一覧から外す（担当者の状態は書き換えない）。
+   */
+  listArchivedPartners?: () => Promise<ContactDirectoryOperationResult>
 }
 
 export type ContactDirectoryApi = {
+  /** 通常の担当者一覧。取引を終了した取引先の担当者は含めない。 */
   listContacts: () => Promise<ContactDirectoryItem[]>
+  /** 取引を終了した取引先にいる、在籍・休職の担当者（アーカイブで見せる）。 */
+  listContactsOfArchivedPartners: () => Promise<ContactDirectoryItem[]>
+}
+
+/** 取引先の取引終了に合わせて、担当者を通常の一覧とアーカイブに分ける。 */
+export function splitContactsByArchivedPartners(
+  contacts: readonly ContactDirectoryItem[],
+  archivedPartnerIds: ReadonlySet<string>,
+): {visible: ContactDirectoryItem[]; ofArchivedPartners: ContactDirectoryItem[]} {
+  const visible: ContactDirectoryItem[] = []
+  const ofArchivedPartners: ContactDirectoryItem[] = []
+  for (const contact of contacts) {
+    if (archivedPartnerIds.has(contact.partnerId.toLowerCase())) ofArchivedPartners.push(contact)
+    else visible.push(contact)
+  }
+  return {visible, ofArchivedPartners}
+}
+
+export function parseArchivedPartnerIds(data: unknown): Set<string> {
+  if (!Array.isArray(data)) throw new ContactDirectoryError('取引終了の取引先一覧の配列応答がありません。', 'invalid-response')
+  const ids = new Set<string>()
+  data.forEach((row, index) => {
+    const id = isRecord(row) ? row.pl_partnerid : undefined
+    if (typeof id !== 'string' || !isDataverseGuid(id.trim())) throw new ContactDirectoryError(`取引終了の取引先一覧の${index + 1}件目が不正です。`, 'invalid-response')
+    ids.add(id.trim().toLowerCase())
+  })
+  return ids
 }
 
 export type ContactDirectoryLoadState =
@@ -153,11 +186,19 @@ export function filterContactDirectory(contacts: ContactDirectoryItem[], query: 
 }
 
 export function createContactDirectoryApi(invoker: ContactDirectoryInvoker): ContactDirectoryApi {
+  const loadSplit = async () => {
+    const [result, archived] = await Promise.all([
+      invoker.listContacts(),
+      invoker.listArchivedPartners ? invoker.listArchivedPartners() : Promise.resolve(undefined),
+    ])
+    if (!result.success) throw new ContactDirectoryError('担当者一覧を取得できませんでした。', 'transport-error')
+    // 取引終了の取引先が読めないときは、外すべき担当者を混ぜたまま見せず失敗にする。
+    if (archived && !archived.success) throw new ContactDirectoryError('取引終了の取引先を取得できませんでした。', 'transport-error')
+    const contacts = parseContactDirectory(result.data)
+    return splitContactsByArchivedPartners(contacts, archived ? parseArchivedPartnerIds(archived.data) : new Set())
+  }
   return {
-    listContacts: async () => {
-      const result = await invoker.listContacts()
-      if (!result.success) throw new ContactDirectoryError('担当者一覧を取得できませんでした。', 'transport-error')
-      return parseContactDirectory(result.data)
-    },
+    listContacts: async () => (await loadSplit()).visible,
+    listContactsOfArchivedPartners: async () => (await loadSplit()).ofArchivedPartners,
   }
 }

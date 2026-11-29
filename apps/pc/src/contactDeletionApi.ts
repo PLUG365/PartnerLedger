@@ -27,6 +27,8 @@ export type ContactDeletionInvoker = (
 export type ContactDeletionApi = {
   deleteContact: (request: ContactDeleteRequest) => Promise<{contactId: string}>
   restoreContact: (request: ContactRestoreRequest) => Promise<{contactId: string}>
+  /** 退職した担当者を在籍に戻す（復職）。システム管理者のみ。サーバーが権限・所属取引先を検査し監査を残す。 */
+  reinstateContact: (request: ContactRestoreRequest) => Promise<{contactId: string}>
 }
 
 export type ContactDeletionApiErrorCode =
@@ -35,6 +37,7 @@ export type ContactDeletionApiErrorCode =
   | 'too-long'
   | 'active-approval'
   | 'unauthorized'
+  | 'partner-closed'
   | 'transport-error'
 
 export class ContactDeletionApiError extends Error {
@@ -133,8 +136,33 @@ function mapRestoreFailure(error: unknown): ContactDeletionApiError {
   return new ContactDeletionApiError('担当者を復元できませんでした。権限と接続を確認してもう一度お試しください。', 'transport-error')
 }
 
+function mapReinstateFailure(error: unknown): ContactDeletionApiError {
+  const text = errorText(error)
+  if (text.includes('システム管理者のみ')) {
+    return new ContactDeletionApiError('退職した担当者を在籍に戻せるのはシステム管理者のみです。', 'unauthorized')
+  }
+  if (text.includes('取引終了または無効')) {
+    return new ContactDeletionApiError('所属の取引先が取引終了のため、在籍に戻せません。先に取引先の取引を再開してください。', 'partner-closed')
+  }
+  return new ContactDeletionApiError('在籍に戻せませんでした。権限と接続を確認してもう一度お試しください。', 'transport-error')
+}
+
 export function createContactDeletionApi(invoker: ContactDeletionInvoker): ContactDeletionApi {
   return {
+    reinstateContact: async request => {
+      const contactId = requireGuid(request.contactId, '担当者')
+      const fields = buildContactRestoreFields(request)
+      let result: ContactDeletionOperationResult
+      try {
+        result = await invoker(contactId, fields)
+      } catch (error) {
+        throw mapReinstateFailure(error)
+      }
+      if (!result.success) {
+        throw mapReinstateFailure(result.error)
+      }
+      return {contactId}
+    },
     deleteContact: async request => {
       const contactId = requireGuid(request.contactId, '担当者')
       const fields = buildContactDeleteFields(request)

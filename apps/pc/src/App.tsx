@@ -10,12 +10,12 @@ import {dataverseBusinessCardOcrJobContextApi} from './dataverseBusinessCardOcrJ
 import type {BusinessCardCaptureResult} from './businessCardCapture'
 import {dataverseBusinessCardFormalRegistrationApi} from './dataverseBusinessCardFormalRegistrationApi'
 import {dataverseBusinessCardBulkCaptureApi} from './dataverseBusinessCardBulkCaptureApi'
-import {dataversePartnerDirectoryApi} from './dataversePartnerDirectoryApi'
+import {dataversePartnerDirectoryApi, getEndedPartnerForReopen} from './dataversePartnerDirectoryApi'
 import {type PartnerDirectoryLoadState} from './partnerDirectory'
 import {dataverseContactDirectoryApi} from './dataverseContactDirectoryApi'
 import {type ContactDirectoryLoadState} from './contactDirectory'
 import {dataverseArchiveDirectoryApi} from './dataverseArchiveDirectoryApi'
-import {type ArchiveDirectoryLoadState} from './archiveDirectory'
+import {mergeArchivedContacts, toEndedPartnerArchiveContact, type ArchiveDirectoryLoadState} from './archiveDirectory'
 import {dataverseContractReadApi} from './dataverseContractReadApi'
 import {dataverseContractTypeManagementApi} from './standardContractTypeManagementApi'
 import {LIST_ROW_LIMIT, onListTruncated} from './dataversePaging'
@@ -55,6 +55,7 @@ import {LiveContactDetail} from './screens/contacts/LiveContactDetail'
 import {HomeView} from './screens/home/HomeView'
 import {NewRegistrationView} from './screens/registration/NewRegistrationView'
 import {LiveArchiveView} from './screens/archive/LiveArchiveView'
+import type {ReopenPartnerApis} from './screens/archive/ReopenPartnerPanel'
 import {LiveSettingsView} from './screens/settings/LiveSettingsView'
 import {RegistrationForm} from './screens/registration/RegistrationForm'
 
@@ -113,6 +114,14 @@ const breadcrumbLabels: Record<DesktopView, string[]> = {
   contacts: ['担当者リスト'],
   trash: ['アーカイブ'],
   settings: ['設定'],
+}
+
+/** アーカイブの「取引を再開」で使う。取引状態の変更と同じ経路（承認ONなら申請、OFFなら直接更新）。 */
+const archiveReopenApis: ReopenPartnerApis = {
+  loadEndedPartner: getEndedPartnerForReopen,
+  policyReadApi: dataverseContractApprovalPolicyReadApi,
+  updateApi: dataverseStandardPartnerUpdateApi,
+  approvalApi: dataverseStandardApprovalWriteApi,
 }
 
 export default function App() {
@@ -212,6 +221,8 @@ export default function App() {
   }
   const handleLiveContactDeleted = () => showContact('', '担当者を削除しました。一覧と検索から外れています。')
   const handleDeletedContactRestored = () => { reloadArchive(); reloadContacts() }
+  // 取引を再開したら、取引先と、その取引先の担当者が通常の一覧へ戻る。
+  const handlePartnerReopened = () => { reloadArchive(); reloadPartners(); reloadContacts() }
   const openBusinessCardReview = (captureId: string) => { setRegistrationOwners([]); setRegistrationOwnerState('loading'); setBusinessCardReviewCaptureId(captureId); setNotice(''); setView('home') }
   const openBusinessCardQueue = () => navigate('home')
   const createDataverseBusinessCardOcrJob = useCallback(async (capture: Extract<BusinessCardCaptureResult, {success: true}>) => {
@@ -240,11 +251,14 @@ export default function App() {
     void Promise.all([
       dataverseArchiveDirectoryApi.listArchivedPartners(),
       dataverseArchiveDirectoryApi.listArchivedContacts(),
+      // 取引を終了した取引先の担当者（在籍・休職のまま）もアーカイブに出す。
+      dataverseContactDirectoryApi.listContactsOfArchivedPartners(),
       isAdmin && dataverseArchiveDirectoryApi.listDeletedContacts
         ? dataverseArchiveDirectoryApi.listDeletedContacts()
         : Promise.resolve(undefined),
     ])
-      .then(([partners, contacts, deletedContacts]) => {
+      .then(([partners, retired, ofEndedPartners, deletedContacts]) => {
+        const contacts = mergeArchivedContacts(retired, ofEndedPartners.map(toEndedPartnerArchiveContact))
         if (!cancelled) setArchiveState({status: 'ready', partners, contacts, deletedContacts})
       })
       .catch(() => { if (!cancelled) setArchiveState({status: 'error', message: loadErrorMessage('アーカイブ')}) })
@@ -349,7 +363,7 @@ export default function App() {
           <LiveContactDirectory state={liveContactDirectoryState} query={liveContactQuery} selectedId={selectedContactId} onQueryChange={setLiveContactQuery} onShowDetail={id => { setSelectedContactId(id); setLiveContactDetailOpen(true) }} onRefresh={reloadContacts}/>
           {liveContactDetailOpen && liveSelectedContact && <><button className="detail-drawer-backdrop" aria-label="詳細を閉じる" onClick={closeLiveContactDetail}/><LiveContactDetail key={liveSelectedContact.id} contact={liveSelectedContact} api={dataverseContactUpdateApi} deleteApi={dataverseContactDeletionApi} bulletinBoardApi={dataverseBulletinBoardApi} currentUserId={approvalActor?.systemUserId} isAdministrator={approvalActor?.isAdministrator ?? false} onUpdated={handleLiveContactUpdated} onDeleted={handleLiveContactDeleted} onClose={closeLiveContactDetail}/></>}
         </>}
-        {view === 'trash' && <LiveArchiveView state={archiveState} canRestoreDeleted={approvalActor?.isAdministrator ?? false} restoreApi={dataverseContactDeletionApi} onRestored={handleDeletedContactRestored} onRefresh={reloadArchive}/>}
+        {view === 'trash' && <LiveArchiveView state={archiveState} canRestoreDeleted={approvalActor?.isAdministrator ?? false} restoreApi={dataverseContactDeletionApi} reopenApis={archiveReopenApis} onRestored={handleDeletedContactRestored} onPartnerReopened={handlePartnerReopened} onRefresh={reloadArchive}/>}
         {view === 'settings' && <LiveSettingsView approvalPolicyReadApi={dataverseContractApprovalPolicyReadApi} approvalSettingsWriteApi={dataverseApprovalSettingsWriteApi} canEditApprovalPolicy={approvalActor?.isAdministrator ?? false} contractTypeManagementApi={dataverseContractTypeManagementApi}/>}
       </main>
     </div>

@@ -2,6 +2,9 @@ import './dataverseRuntimeDataSourcesInfo'
 import { pageOptions, retrieveAllPages, type AllPagesResult } from './dataversePaging'
 import type { Pl_contacts } from './generated/models/Pl_contactsModel'
 import { Pl_contactsService } from './generated/services/Pl_contactsService'
+import type { Pl_partners } from './generated/models/Pl_partnersModel'
+import { Pl_partnersService } from './generated/services/Pl_partnersService'
+import { archivedPartnerFilter } from './dataverseArchiveDirectoryApi'
 import { createContactDirectoryApi, type ContactDirectoryApi, type ContactDirectoryOperationResult } from './contactDirectory'
 
 /**
@@ -36,4 +39,12 @@ export const dataverseContactDirectoryApi: ContactDirectoryApi = createContactDi
     filter: contactDirectoryActiveFilter,
     orderBy: ['pl_name asc'],
   }, skipToken)))),
+  // アーカイブの「終了した取引先」と同じ条件。担当者はこの取引先に属していれば通常の一覧から外す。
+  listArchivedPartners: async () => {
+    const result = await retrieveAllPages<Pl_partners>('取引終了の取引先', skipToken => Pl_partnersService.getAll(pageOptions({
+      select: ['pl_partnerid'],
+      filter: archivedPartnerFilter,
+    }, skipToken)))
+    return {success: result.success, data: result.data, error: result.error}
+  },
 })

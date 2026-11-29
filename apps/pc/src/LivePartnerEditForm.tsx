@@ -38,7 +38,7 @@ function initialValue(partner: PartnerDirectoryItem, target: PartnerEditTarget):
   return partner.phone ?? ''
 }
 
-export function LivePartnerEditForm({partner, target, owners = [], policy, updateApi, approvalApi, onCancel, onUpdated}: {
+export function LivePartnerEditForm({partner, target, owners = [], policy, updateApi, approvalApi, tradingStatusChoices, heading, beforeSave, onCancel, onUpdated}: {
   partner: PartnerDirectoryItem
   target: PartnerEditTarget
   /** 主担当の候補（通常の有効な利用者）。主担当の変更のときだけ使う。 */
@@ -46,10 +46,17 @@ export function LivePartnerEditForm({partner, target, owners = [], policy, updat
   policy: ContractApprovalPolicy
   updateApi: PartnerDirectUpdateApi
   approvalApi: StandardApprovalWriteApi
+  /** 取引状態の選択肢を絞る（取引の再開では取引中・休止中だけ）。指定すると初期値は空で、必ず選んでもらう。 */
+  tradingStatusChoices?: readonly string[]
+  /** 見出しを置き換える（例：「取引を再開」）。 */
+  heading?: string
+  /** 書く直前に確かめる（例：取引先がまだ終了か）。失敗したら書かずにメッセージを出す。 */
+  beforeSave?: () => Promise<void>
   onCancel: () => void
   onUpdated?: (partnerId: string) => void
 }) {
-  const [value, setValue] = useState(initialValue(partner, target))
+  const [value, setValue] = useState(tradingStatusChoices ? '' : initialValue(partner, target))
+  const statusOptions = tradingStatusChoices ? tradingStatusOptions.filter(option => tradingStatusChoices.includes(option.value)) : tradingStatusOptions
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [requestId, setRequestId] = useState<string>()
   const [uncertain, setUncertain] = useState(false)
@@ -61,8 +68,22 @@ export function LivePartnerEditForm({partner, target, owners = [], policy, updat
 
   const save = async () => {
     if (status === 'saving' || status === 'saved' || uncertain) return
+    if (target === 'tradingStatus' && !statusOptions.some(option => option.value === value)) {
+      setStatus('error')
+      setMessage('取引状態を選んでください。')
+      return
+    }
     setStatus('saving')
     setMessage('')
+    if (beforeSave) {
+      try {
+        await beforeSave()
+      } catch (error) {
+        setStatus('error')
+        setMessage(error instanceof Error && error.message ? error.message : '保存の前の確認に失敗しました。もう一度お試しください。')
+        return
+      }
+    }
     try {
       if (requiresApproval) {
         const result = await savePartnerApprovalDraft(approvalApi, {partner, target, value}, {idempotencyKey, requestId})
@@ -103,7 +124,7 @@ export function LivePartnerEditForm({partner, target, owners = [], policy, updat
 
   return <VStack as="section" gap={5} aria-label={`${label}${requiresApproval ? '変更申請' : '編集'}`}>
     <VStack gap={1} style={{minWidth: 0}}>
-      <Heading level={3}>{label}{requiresApproval ? 'の変更を申請' : 'を編集'}</Heading>
+      <Heading level={3}>{heading ?? `${label}${requiresApproval ? 'の変更を申請' : 'を編集'}`}</Heading>
       <Text type="supporting" as="p">{partner.name}</Text>
     </VStack>
     {message && <Banner status={status === 'saved' && !submitRejected ? 'success' : 'error'} role={status === 'saved' && !submitRejected ? 'status' : 'alert'} title={message}/>}
@@ -112,7 +133,7 @@ export function LivePartnerEditForm({partner, target, owners = [], policy, updat
         {target === 'mainOwner' ? (
           <Selector label={label} options={ownerOptions} value={value || undefined} onChange={setValue} presentation="adaptive" placeholder="新しい主担当を選択" emptyText="変更できる利用者がいません" isRequired isDisabled={locked} width="100%"/>
         ) : target === 'tradingStatus' ? (
-          <Selector label={label} options={tradingStatusOptions} value={value} onChange={setValue} presentation="adaptive" isRequired isDisabled={locked} width="100%"/>
+          <Selector label={tradingStatusChoices ? '再開後の取引状態' : label} options={statusOptions} value={value || undefined} onChange={setValue} presentation="adaptive" placeholder="取引状態を選択" isRequired isDisabled={locked} width="100%"/>
         ) : target === 'address' ? (
           <TextArea label={label} value={value} onChange={setValue} rows={3} htmlMaxLength={200} isOptional isDisabled={locked} width="100%"/>
         ) : (

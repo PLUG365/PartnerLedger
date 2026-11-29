@@ -27,6 +27,11 @@ namespace PartnerLedger.Plugins
 
         public const string DeleteOperationCode = "ContactDelete";
         public const string RestoreOperationCode = "ContactRestore";
+        /// <summary>退職した担当者を在籍に戻した（復職、PL-036改訂 2026-11-29）。</summary>
+        public const string ReinstateOperationCode = "ContactReinstate";
+        public const string PartnerEntityName = "pl_partner";
+        public const string PartnerTradingStatusAttribute = "pl_tradingstatuscode";
+        public const int EndedTradingStatus = 100000003;
         public const int ReasonMaxLength = 500;
         private const int AuditNameMaxLength = 850;
         private const string RequestStatusAttribute = "pl_requeststatuscode";
@@ -166,6 +171,29 @@ namespace PartnerLedger.Plugins
 
         public static string BuildRestoreAuditName(Guid contactId)
             => $"contact:{contactId:D}:restore";
+
+        public static string BuildReinstateAuditName(Guid contactId)
+            => $"contact:{contactId:D}:reinstate";
+
+        /// <summary>
+        /// 退職者を在籍に戻してよい取引先か。取引中などアクティブで、取引終了でないこと。
+        /// 読めない・見つからないときは戻さない（Fail-Closed）。
+        /// </summary>
+        public static bool IsPartnerOpenForReinstatement(IOrganizationService service, Guid partnerId)
+        {
+            if (service == null || partnerId == Guid.Empty) return false;
+            try
+            {
+                var partner = service.Retrieve(PartnerEntityName, partnerId, new ColumnSet("statecode", PartnerTradingStatusAttribute));
+                var state = partner.GetAttributeValue<OptionSetValue>("statecode")?.Value;
+                var trading = partner.GetAttributeValue<OptionSetValue>(PartnerTradingStatusAttribute)?.Value;
+                return state == 0 && trading.HasValue && trading.Value != EndedTradingStatus;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
 
         [DataContract]
         private sealed class ChangeSetTargetEnvelope

@@ -48,10 +48,13 @@ function asContactResult(result: AllPagesResult<Pl_contacts>): ArchiveDirectoryO
   return {success: result.success, data: result.data, error: result.error}
 }
 
+/** アーカイブに入る取引先（取引終了、または非アクティブ）。担当者の一覧もこの条件で分ける。 */
+export const archivedPartnerFilter = 'statecode eq 1 or pl_tradingstatuscode eq 100000003'
+
 const generatedArchiveDirectoryApi: ArchiveDirectoryApi = createArchiveDirectoryApi({
   listArchivedPartners: async () => asPartnerResult(await retrieveAllPages('アーカイブの取引先', skipToken => Pl_partnersService.getAll(pageOptions({
     select: archivePartnerSelect,
-    filter: 'statecode eq 1 or pl_tradingstatuscode eq 100000003',
+    filter: archivedPartnerFilter,
     orderBy: ['pl_name asc'],
   }, skipToken)))),
   listArchivedContacts: async () => asContactResult(await retrieveAllPages('アーカイブの退職した担当者', skipToken => Pl_contactsService.getAll(pageOptions({

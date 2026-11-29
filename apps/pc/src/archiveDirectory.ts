@@ -1,4 +1,5 @@
 import { isDataverseGuid } from './dataverseIds'
+import type { ContactDirectoryItem } from './contactDirectory'
 
 export type ArchivePartnerItem = {
   id: string
@@ -17,9 +18,32 @@ export type ArchiveContactItem = {
   partnerId: string
   partnerName: string
   departmentRole?: string
-  status: '退職'
+  status: '退職' | '在籍' | '休職' | '未設定'
+  /** アーカイブにある理由。取引終了は担当者の状態を変えず、取引先を再開すれば通常の一覧へ戻る。 */
+  archiveReason: '退職' | '取引終了'
   registeredAt?: string
   state: 'Active' | 'Inactive'
+}
+
+/** 取引を終了した取引先にいる担当者を、アーカイブの担当者として表す。 */
+export function toEndedPartnerArchiveContact(contact: Pick<ContactDirectoryItem, 'id' | 'name' | 'partnerId' | 'partnerName' | 'departmentRole' | 'status' | 'registeredAt'>): ArchiveContactItem {
+  return {
+    id: contact.id,
+    name: contact.name,
+    partnerId: contact.partnerId,
+    partnerName: contact.partnerName,
+    departmentRole: contact.departmentRole,
+    status: contact.status,
+    archiveReason: '取引終了',
+    registeredAt: contact.registeredAt,
+    state: 'Active',
+  }
+}
+
+/** 退職者と取引終了の担当者をまとめる。同じ担当者が両方にあれば退職を優先する。 */
+export function mergeArchivedContacts(retired: readonly ArchiveContactItem[], ofEndedPartners: readonly ArchiveContactItem[]): ArchiveContactItem[] {
+  const retiredIds = new Set(retired.map(contact => contact.id.toLowerCase()))
+  return [...retired, ...ofEndedPartners.filter(contact => !retiredIds.has(contact.id.toLowerCase()))]
 }
 
 export type DeletedContactItem = {
@@ -171,6 +195,7 @@ function parseArchivedContact(value: unknown, index: number): ArchiveContactItem
       ?? '取引先名未取得',
     departmentRole: optionalString(value.pl_departmentrole, '部署・役職'),
     status: '退職',
+    archiveReason: '退職',
     registeredAt: optionalDate(value.pl_registeredat, '登録日'),
     state,
   }

@@ -12,6 +12,7 @@ import type { ApprovalInboxItem } from './approvalReadModel'
 import type { StandardApprovalWriteApi } from './standardApprovalTransitionApi'
 import { ThemeSwitcher, UserMenu } from './HeaderTools'
 import { ContactDuplicateWarningPanel, PartnerDuplicateWarningPanel } from './screens/registration/DuplicateWarningPanel'
+import type { ReopenPartnerApis } from './screens/archive/ReopenPartnerPanel'
 
 // 利用者に見せない技術用語・試作時の文言。どの画面にも出てはいけない。
 const forbiddenTexts = ['モック', 'Dataverse', '標準CRUD', '標準Read', '標準Create', '標準Update', '冪等', '要求キー', 'LIVE ', 'STANDARD ', 'Custom API', 'ACL版', 'PartnerId', 'ContactId', 'デモ', '架空']
@@ -253,11 +254,11 @@ describe('PCの画面（静的描画）', () => {
   })
 
   it('アーカイブは終了した取引先と退職した担当者を表示し、失敗時は再読み込みできる', () => {
-    const html = renderToStaticMarkup(<LiveArchiveView state={{status: 'ready', partners: [{id: '11111111-1111-4111-8111-111111111111', name: '終了会社', tradingStatus: '終了', state: 'Active'}], contacts: [{id: '22222222-2222-4222-8222-222222222222', name: '退職担当者', partnerId: partner.id, partnerName: '終了会社', status: '退職', state: 'Inactive'}]}} onRefresh={() => {}} />)
+    const html = renderToStaticMarkup(<LiveArchiveView state={{status: 'ready', partners: [{id: '11111111-1111-4111-8111-111111111111', name: '終了会社', tradingStatus: '終了', state: 'Active'}], contacts: [{id: '22222222-2222-4222-8222-222222222222', name: '退職担当者', partnerId: partner.id, partnerName: '終了会社', status: '退職', archiveReason: '退職', state: 'Inactive'}]}} onRefresh={() => {}} />)
     // 一覧と同じパネル見出し（タイトル・件数・検索・再読み込み）に揃え、取引先と担当者はタブで切り替える。
     expect(html).toMatch(/<h2[^>]*>アーカイブ<\/h2>/)
     expect(html).toContain('>1</span>')
-    for (const text of ['アーカイブを検索', '再読み込み', '終了した取引先', '退職した担当者', '終了会社']) expect(html).toContain(text)
+    for (const text of ['アーカイブを検索', '再読み込み', '終了した取引先', '退職・取引終了の担当者', '終了会社']) expect(html).toContain(text)
     expect(html).not.toContain('退職担当者')
     expect(html).not.toContain('<h1>')
     expect(html).toContain('aria-label="主担当で絞り込み"')
@@ -401,6 +402,13 @@ describe('承認申請の画面', () => {
     expect(html).toContain('新しい主担当を選択')
     expect(html).not.toContain('>田中 健一<')
     expectPlainLanguage(html)
+
+    // 取引の再開：選択肢を取引中・休止中に絞り、初めは何も選ばない（必ず選んでもらう）
+    const reopen = renderToStaticMarkup(<LivePartnerEditForm partner={{...partner, tradingStatus: '終了'}} target="tradingStatus" policy={{...policy, tradingStatus: false}} updateApi={{updatePartner: async () => ({partnerId: partner.id})}} approvalApi={{} as never} tradingStatusChoices={['取引中', '休止中']} heading="取引を再開" onCancel={() => {}}/>)
+    expect(reopen).toContain('取引を再開')
+    expect(reopen).toContain('再開後の取引状態')
+    expect(reopen).toContain('取引状態を選択')
+    expectPlainLanguage(reopen)
   })
 
   it('差戻し後に保存した未提出の修正版は、提出するボタンと修正後の内容を出す', () => {
@@ -522,6 +530,54 @@ describe('担当者の論理削除と管理者復元UI', () => {
     const adminHtml = renderToStaticMarkup(<LiveArchiveView state={archiveReady} canRestoreDeleted={true} onRefresh={() => {}}/>)
     expect(adminHtml).toContain('削除した担当者')
     expectPlainLanguage(adminHtml)
+  })
+
+  it('終了した取引先には「取引を再開」を出し、無効（非アクティブ）の取引先には出さない', () => {
+    const reopenApis = {
+      loadEndedPartner: async () => { throw new Error('unused') },
+      policyReadApi: {getActivePolicy: async () => { throw new Error('unused') }},
+      updateApi: {updatePartner: async () => { throw new Error('unused') }},
+      approvalApi: {} as never,
+    } as unknown as ReopenPartnerApis
+    const state = {
+      status: 'ready' as const,
+      partners: [
+        {id: '11111111-1111-4111-8111-111111111111', name: '終了会社', tradingStatus: '終了' as const, state: 'Active' as const},
+        {id: '12121212-1212-4121-8121-121212121212', name: '無効会社', tradingStatus: '終了' as const, state: 'Inactive' as const},
+      ],
+      contacts: [],
+    }
+    const html = renderToStaticMarkup(<LiveArchiveView state={state} reopenApis={reopenApis} onRefresh={() => {}}/>)
+    expect((html.match(/>取引を再開</g) ?? []).length).toBe(1)
+    expect(html).toContain('無効')
+    // 再開の操作を渡さない画面では、操作の列も出さない
+    expect(renderToStaticMarkup(<LiveArchiveView state={state} onRefresh={() => {}}/>)).not.toContain('取引を再開')
+  })
+
+  it('退職した担当者の「在籍に戻す」はシステム管理者にだけ、退職の行にだけ出す', () => {
+    const base = {partnerId: partner.id, partnerName: partner.name}
+    const state = {
+      status: 'ready' as const,
+      partners: [],
+      contacts: [
+        {...base, id: '13131313-1313-4131-8131-131313131313', name: '退職 一郎', status: '退職' as const, archiveReason: '退職' as const, state: 'Inactive' as const},
+        {...base, id: '14141414-1414-4141-8141-141414141414', name: '在籍 次郎', status: '在籍' as const, archiveReason: '取引終了' as const, state: 'Active' as const},
+      ],
+    }
+    const adminHtml = renderToStaticMarkup(<LiveArchiveView state={state} canRestoreDeleted={true} initialTab="contacts" onRefresh={() => {}}/>)
+    expect((adminHtml.match(/>在籍に戻す</g) ?? []).length).toBe(1)
+    expect(adminHtml).toContain('取引終了（在籍）')
+    expectPlainLanguage(adminHtml)
+
+    const generalHtml = renderToStaticMarkup(<LiveArchiveView state={state} canRestoreDeleted={false} initialTab="contacts" onRefresh={() => {}}/>)
+    expect(generalHtml).not.toContain('在籍に戻す')
+    expect(generalHtml).toContain('退職 一郎')
+
+    // 所属の取引先が終了しているときは、戻すボタンの代わりに取引先の再開を案内する（サーバーも拒否する）
+    const endedPartner = {id: partner.id, name: partner.name, tradingStatus: '終了' as const, state: 'Active' as const}
+    const endedHtml = renderToStaticMarkup(<LiveArchiveView state={{...state, partners: [endedPartner]}} canRestoreDeleted={true} initialTab="contacts" onRefresh={() => {}}/>)
+    expect(endedHtml).not.toContain('>在籍に戻す<')
+    expect(endedHtml).toContain('取引先の取引を再開すると戻せます')
   })
 })
 

@@ -74,4 +74,20 @@ describe('担当者の論理削除・復元API契約', () => {
     await expect(unauthorizedRestoreApi.restoreContact({contactId}))
       .rejects.toMatchObject<Partial<ContactDeletionApiError>>({code: 'unauthorized'})
   })
+
+  it('退職した担当者を在籍に戻すのは、在籍・有効の3列だけを送り、拒否理由を利用者向けに変換する', async () => {
+    const calls: Array<[string, Record<string, unknown>]> = []
+    const api = createContactDeletionApi(async (id, fields) => { calls.push([id, fields]); return {success: true} })
+    await expect(api.reinstateContact({contactId})).resolves.toEqual({contactId})
+    expect(calls).toEqual([[contactId, {pl_statuscode: 100000000, statecode: 0, statuscode: 1}]])
+    await expect(api.reinstateContact({contactId: 'not-a-guid'})).rejects.toMatchObject({code: 'invalid-guid'})
+
+    const rejectedBy = (message: string) => createContactDeletionApi(async () => ({success: false, error: new Error(message)}))
+    await expect(rejectedBy('退職済み担当者を在籍に戻せるのはシステム管理者のみです。').reinstateContact({contactId}))
+      .rejects.toMatchObject({code: 'unauthorized'})
+    await expect(rejectedBy('所属の取引先が取引終了または無効のため、在籍に戻せません。').reinstateContact({contactId}))
+      .rejects.toMatchObject({code: 'partner-closed'})
+    await expect(createContactDeletionApi(async () => { throw new Error('offline') }).reinstateContact({contactId}))
+      .rejects.toMatchObject({code: 'transport-error'})
+  })
 })

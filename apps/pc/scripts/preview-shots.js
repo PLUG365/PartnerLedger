@@ -75,7 +75,7 @@ async (page) => {
     { name: '担当者詳細-長い氏名・空の項目', run: openContact('とても長い氏名の確認用担当者さんのお名前') },
     { name: '担当者詳細-空の項目', run: openContact('サンプル 三郎') },
     // --- アーカイブ・登録フォーム・名刺 ---
-    { name: 'アーカイブ-退職した担当者', run: async (p) => { await nav('アーカイブ')(p); await p.getByRole('button', { name: /^退職した担当者/ }).click() } },
+    { name: 'アーカイブ-退職した担当者', run: async (p) => { await nav('アーカイブ')(p); await p.getByRole('button', { name: /^退職・取引終了の担当者/ }).click() } },
     { name: '登録-取引先を登録フォーム', run: async (p) => { await nav('新規登録')(p); await p.getByRole('button', { name: /取引先を登録/ }).click() } },
     { name: '登録-担当者を登録フォーム', run: async (p) => { await nav('新規登録')(p); await p.getByRole('button', { name: /担当者を登録/ }).click() } },
     { name: '登録-名刺で登録', run: async (p) => { await nav('新規登録')(p); await p.getByRole('button', { name: /名刺で登録/ }).click() } },

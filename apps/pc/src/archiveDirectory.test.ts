@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { ArchiveDirectoryError, createArchiveDirectoryApi, parseArchivedContacts, parseArchivedPartners, parseDeletedContacts } from './archiveDirectory'
+import { ArchiveDirectoryError, createArchiveDirectoryApi, mergeArchivedContacts, parseArchivedContacts, parseArchivedPartners, parseDeletedContacts, toEndedPartnerArchiveContact } from './archiveDirectory'
 
 const partnerId = '11111111-1111-4111-8111-111111111111'
 const contactId = '22222222-2222-4222-8222-222222222222'
 const parentId = '33333333-3333-4333-8333-333333333333'
 
 describe('archiveDirectory', () => {
+  it('取引終了の担当者は状態を保ったまま理由「取引終了」で並べ、同じ人が退職にもいれば退職を優先する', () => {
+    const ended = toEndedPartnerArchiveContact({id: contactId, name: '在籍のまま', partnerId, partnerName: '終了会社', status: '在籍'})
+    expect(ended).toMatchObject({status: '在籍', archiveReason: '取引終了', state: 'Active'})
+    const retired = {...ended, status: '退職' as const, archiveReason: '退職' as const, state: 'Inactive' as const}
+    const other = {...ended, id: parentId}
+    expect(mergeArchivedContacts([retired], [ended, other]).map(contact => [contact.id, contact.archiveReason])).toEqual([[contactId, '退職'], [parentId, '取引終了']])
+  })
+
   it('終了取引先はActive行でもアーカイブ対象として解析する', () => {
     const items = parseArchivedPartners([{
       pl_partnerid: partnerId,

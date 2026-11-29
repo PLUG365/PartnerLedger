@@ -98,4 +98,42 @@ describe('Dataverse担当者一覧の読み取り契約', () => {
     const creatorId = '66666666-6666-4666-8666-666666666666'
     expect(parseContactDirectory([{...validRecord, _createdby_value: creatorId}])[0].createdById).toBe(creatorId)
   })
+
+  describe('取引を終了した取引先の担当者', () => {
+    const endedPartnerId = '77777777-7777-4777-8777-777777777777'
+    const endedContactId = '88888888-8888-4888-8888-888888888888'
+    const rows = [validRecord, {...validRecord, pl_contactid: endedContactId, _pl_partnerlookup_value: endedPartnerId.toUpperCase(), pl_statuscode: 100000001}]
+
+    it('通常の一覧から外し、状態はそのままアーカイブ用に返す', async () => {
+      const api = createContactDirectoryApi({
+        listContacts: async () => ({success: true, data: rows}),
+        listArchivedPartners: async () => ({success: true, data: [{pl_partnerid: endedPartnerId}]}),
+      })
+      expect((await api.listContacts()).map(contact => contact.id)).toEqual([contactId])
+      const archived = await api.listContactsOfArchivedPartners()
+      expect(archived.map(contact => [contact.id, contact.status])).toEqual([[endedContactId, '休職']])
+    })
+
+    it('取引終了の取引先を読めないときは、混ぜたまま見せずに失敗にする', async () => {
+      const api = createContactDirectoryApi({
+        listContacts: async () => ({success: true, data: rows}),
+        listArchivedPartners: async () => ({success: false, data: []}),
+      })
+      await expect(api.listContacts()).rejects.toMatchObject({code: 'transport-error'})
+      const broken = createContactDirectoryApi({
+        listContacts: async () => ({success: true, data: rows}),
+        listArchivedPartners: async () => ({success: true, data: [{pl_partnerid: 'not-a-guid'}]}),
+      })
+      await expect(broken.listContacts()).rejects.toMatchObject({code: 'invalid-response'})
+    })
+
+    it('取引終了の取引先が無ければ、全員を通常の一覧に出す', async () => {
+      const api = createContactDirectoryApi({
+        listContacts: async () => ({success: true, data: rows}),
+        listArchivedPartners: async () => ({success: true, data: []}),
+      })
+      expect(await api.listContacts()).toHaveLength(2)
+      expect(await api.listContactsOfArchivedPartners()).toEqual([])
+    })
+  })
 })
