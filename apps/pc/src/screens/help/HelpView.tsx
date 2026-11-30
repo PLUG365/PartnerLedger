@@ -9,6 +9,7 @@ import {VStack} from '@astryxdesign/core/VStack'
 import {ArrowRight, Check, Minus, ShieldCheck, UserCheck, Users} from 'lucide-react'
 import type {ApprovalGroupSummary, PeopleApi, PersonSummary} from '../../peopleDirectory'
 import {Loading} from '../shared/components'
+import {NavIcon, type NavIconName} from '../shared/NavIcon'
 import {PersonName} from '../shared/PersonName'
 
 // ヘルプ画面（2026-11-29、利用者の依頼）。正本は docs/user-manual.md と docs/import-guide.md。
@@ -22,6 +23,16 @@ const sections: {id: SectionId; title: string; summary: string}[] = [
   {id: 'change', title: '承認者・管理者の変え方', summary: 'どこで・何をするか'},
   {id: 'requests', title: '申請の流れ', summary: '下書きから反映まで'},
   {id: 'import', title: 'インポート後にやること', summary: '導入する管理者向けのチェックリスト'},
+]
+
+const basicMenus: {menu: string; icon: NavIconName; text: string}[] = [
+  {menu: 'ホーム', icon: 'home', text: '処理待ちの名刺など、今やること'},
+  {menu: '承認申請', icon: 'approvals', text: '変更申請と、その状態'},
+  {menu: '新規登録', icon: 'add', text: '取引先・担当者・名刺の登録'},
+  {menu: '取引先リスト', icon: 'building', text: '取引中の会社と詳細'},
+  {menu: '担当者リスト', icon: 'users', text: '在籍・休職中の人と詳細'},
+  {menu: 'アーカイブ', icon: 'archive', text: '取引を終えた会社、退職した人。ここから再開・在籍に戻す'},
+  {menu: '設定', icon: 'settings', text: '承認が必要な変更と契約種類（管理者）'},
 ]
 
 const sectionAnchor = (id: SectionId) => `help-${id}`
@@ -71,17 +82,12 @@ function BasicsSection() {
       {title: '片付ける', detail: '終了・退職はアーカイブへ', tone: 'success'},
     ]}/>
     <div className="help-grid">
-      {[
-        {menu: 'ホーム', text: '処理待ちの名刺など、今やること'},
-        {menu: '承認申請', text: '変更申請と、その状態'},
-        {menu: '新規登録', text: '取引先・担当者・名刺の登録'},
-        {menu: '取引先リスト', text: '取引中の会社と詳細'},
-        {menu: '担当者リスト', text: '在籍・休職中の人と詳細'},
-        {menu: 'アーカイブ', text: '取引を終えた会社、退職した人。ここから再開・在籍に戻す'},
-        {menu: '設定', text: '承認が必要な変更と契約種類（管理者）'},
-      ].map(item => <Card key={item.menu} variant="muted" padding={4}>
+      {basicMenus.map(item => <Card key={item.menu} variant="muted" padding={4}>
         <VStack gap={1}>
-          <Text weight="semibold">{item.menu}</Text>
+          <HStack gap={2} vAlign="center">
+            <NavIcon name={item.icon}/>
+            <Text weight="semibold">{item.menu}</Text>
+          </HStack>
           <Text type="supporting" color="secondary">{item.text}</Text>
         </VStack>
       </Card>)}

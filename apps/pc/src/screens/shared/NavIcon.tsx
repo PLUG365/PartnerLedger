@@ -18,5 +18,5 @@ export function NavIcon({name}: {name: NavIconName}) {
     'panel-open': Menu,
   }
   const Icon = icons[name]
-  return <Icon className="nav-icon" aria-hidden="true" strokeWidth={1.8} />
+  return <Icon className="nav-icon" aria-hidden="true" focusable="false" strokeWidth={1.8} />
 }
