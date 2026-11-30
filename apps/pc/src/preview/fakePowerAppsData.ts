@@ -4,7 +4,7 @@
 //
 // 実機の Dataverse は filter で行を絞って返す。アプリ側のパーサーは「絞られている前提」で
 // 矛盾する行（非Activeなど）を拒否するので、見本でも簡易な OData filter（eq / ne / and / or / contains）を評価する。
-import { directContractUpdateSettings, tables } from './fixtures'
+import { directContractUpdateSettings, PREVIEW_USER_ID, tables } from './fixtures'
 import { normalizePartnerNameForCheck, normalizePhoneDigits } from '../partnerDuplicateCheck'
 
 type Result<T> = { success: boolean; data: T; error?: unknown }
@@ -91,6 +91,9 @@ function compileFilter(filter: string): (row: Row) => boolean {
 function select(table: string, options: Options): Row[] {
   let rows = tables[table] ?? []
   if (table === 'pl_settingses' && new URLSearchParams(window.location.search).has('contractUpdateDirect')) rows = directContractUpdateSettings
+  if (table === 'pl_settingses' && new URLSearchParams(window.location.search).has('tradeDirect')) {
+    rows = rows.map(row => ({...row, pl_policyjson: JSON.stringify({...JSON.parse(String(row.pl_policyjson)), tradingStatus: false})}))
+  }
   if (options?.filter) {
     try {
       rows = rows.filter(compileFilter(options.filter))
@@ -103,6 +106,7 @@ function select(table: string, options: Options): Row[] {
 }
 
 const primaryKey = (table: string) => `${table.replace(/s$/, '')}id`
+const boundRecord = (value: unknown) => typeof value === 'string' ? value.match(/\(([^)]+)\)$/)?.[1] : undefined
 
 const client = {
   async retrieveMultipleRecordsAsync(table: string, options?: Options): Promise<Result<unknown[]>> {
@@ -117,7 +121,19 @@ const client = {
     return row ? ok(structuredClone(row)) : { success: false, data: undefined, error: new Error('preview: not found') }
   },
   async createRecordAsync(table: string, record: Record<string, unknown>): Promise<Result<unknown>> {
-    const row = { ...record, [primaryKey(table)]: newId() }
+    const row: Row = { ...record, [primaryKey(table)]: newId() }
+    if (table === 'pl_requests') {
+      row._pl_partnerlookup_value = boundRecord(record['pl_PartnerLookup@odata.bind'])
+      row._pl_contractlookup_value = boundRecord(record['pl_ContractLookup@odata.bind'])
+      row._pl_requestinguserlookup_value = PREVIEW_USER_ID
+      row.pl_requeststatuscode = '下書き'
+      row.statecode = 0
+    }
+    if (table === 'pl_submissionversions') {
+      row._pl_requestlookup_value = boundRecord(record['pl_RequestLookup@odata.bind'])
+      row.pl_submissionstatuscode = '下書き'
+      row.statecode = 0
+    }
     ;(tables[table] ??= []).push(row)
     log('create', table, record)
     return ok(row)
@@ -127,6 +143,17 @@ const client = {
     const row = (tables[table] ?? []).find(r => String(r[key] ?? '').toLowerCase() === recordId.toLowerCase())
     if (row) {
       Object.assign(row, changes)
+      if (table === 'pl_requests' && changes.pl_requeststatuscode === '提出中') {
+        row.pl_requestedat = new Date().toISOString()
+        const draft = tables.pl_submissionversions.find(version => version._pl_requestlookup_value === recordId && version.pl_submissionstatuscode === '下書き')
+        if (draft) Object.assign(draft, {pl_submissionstatuscode: '提出済み', pl_submittedat: row.pl_requestedat, pl_versionnumber: 1})
+      }
+      if (table === 'pl_partners' && typeof changes.pl_tradingstatuscode === 'number') {
+        const labels: Record<number, string> = {100000000: '未承認', 100000001: '取引中', 100000002: '休止中', 100000003: '終了'}
+        const label = labels[changes.pl_tradingstatuscode]
+        row.pl_tradingstatuscodename = label
+        row['pl_tradingstatuscode@OData.Community.Display.V1.FormattedValue'] = label
+      }
       if (table === 'pl_contacts' && typeof changes.pl_statuscode === 'number') {
         const label = changes.pl_statuscode === 100000000 ? '在籍'
           : changes.pl_statuscode === 100000001 ? '休職'
@@ -157,6 +184,11 @@ const client = {
   async executeAsync(request: unknown): Promise<Result<unknown>> {
     log('execute', request)
     const dvReq = (request as {dataverseRequest?: {action?: string; parameters?: {operationName?: string; body?: Record<string, unknown>}}})?.dataverseRequest
+    if (dvReq?.action === 'customapi' && dvReq.parameters?.operationName === 'RetrievePrincipalAccess') {
+      const target = dvReq.parameters.body?.Target
+      const readOnly = target === JSON.stringify({'@odata.id': `pl_partners(${tables.pl_partners?.[1]?.pl_partnerid})`})
+      return ok({AccessRights: readOnly ? 'ReadAccess, AppendToAccess' : 'ReadAccess, WriteAccess, AppendToAccess'})
+    }
     if (dvReq?.action === 'customapi' && dvReq.parameters?.operationName === 'pl_CheckPartnerDuplicate') {
       const body = dvReq.parameters.body ?? {}
       const targetName = normalizePartnerNameForCheck(typeof body.pl_companyname === 'string' ? body.pl_companyname : '')

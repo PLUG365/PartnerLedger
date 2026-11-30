@@ -5,6 +5,7 @@
 
 // Models
 export * as CommonModels from './models/CommonModels';
+export * as Pl_CheckPartnerDuplicateModel from './models/Pl_CheckPartnerDuplicateModel';
 export * as Pl_bulletinpostsModel from './models/Pl_bulletinpostsModel';
 export * as Pl_businesscardreviewsModel from './models/Pl_businesscardreviewsModel';
 export * as Pl_capturebatchsModel from './models/Pl_capturebatchsModel';
@@ -19,10 +20,12 @@ export * as Pl_partnersharesettingsModel from './models/Pl_partnersharesettingsM
 export * as Pl_requestsModel from './models/Pl_requestsModel';
 export * as Pl_settingsesModel from './models/Pl_settingsesModel';
 export * as Pl_submissionversionsModel from './models/Pl_submissionversionsModel';
+export * as RetrievePrincipalAccessModel from './models/RetrievePrincipalAccessModel';
 export * as SystemusersModel from './models/SystemusersModel';
 export * as TeamsModel from './models/TeamsModel';
 
 // Services
+export * from './services/Pl_CheckPartnerDuplicateService';
 export * from './services/Pl_bulletinpostsService';
 export * from './services/Pl_businesscardreviewsService';
 export * from './services/Pl_capturebatchsService';
@@ -37,5 +40,6 @@ export * from './services/Pl_partnersharesettingsService';
 export * from './services/Pl_requestsService';
 export * from './services/Pl_settingsesService';
 export * from './services/Pl_submissionversionsService';
+export * from './services/RetrievePrincipalAccessService';
 export * from './services/SystemusersService';
 export * from './services/TeamsService';

@@ -188,7 +188,7 @@ namespace PartnerLedger.Plugins
                 request,
                 expected.RequestStatus,
                 releaseActiveRequestKey: decision == ApprovalDecision.却下);
-            ApprovalSubmissionRepository.UpdateSubmissionVersionStatus(service, version, expected.SubmissionVersionStatus);
+            ApprovalSubmissionRepository.UpdateSubmissionVersionStatus(service, version, expected.SubmissionVersionStatus, link.DecisionComment);
             MarkLinkDecisionApplied(service, link);
             OperationLogRepository.RecordApproval(
                 service,

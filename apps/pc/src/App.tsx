@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState} from 'react'
+import {lazy, Suspense, useCallback, useEffect, useRef, useState} from 'react'
 import {getContext} from '@microsoft/power-apps/app'
 import './App.css'
 import {type BusinessCardQueueLoadState} from './businessCardQueue'
@@ -10,7 +10,7 @@ import {dataverseBusinessCardOcrJobContextApi} from './dataverseBusinessCardOcrJ
 import type {BusinessCardCaptureResult} from './businessCardCapture'
 import {dataverseBusinessCardFormalRegistrationApi} from './dataverseBusinessCardFormalRegistrationApi'
 import {dataverseBusinessCardBulkCaptureApi} from './dataverseBusinessCardBulkCaptureApi'
-import {dataversePartnerDirectoryApi, getEndedPartnerForReopen} from './dataversePartnerDirectoryApi'
+import {dataversePartnerDirectoryApi, getActivePartner, getEndedPartnerForReopen} from './dataversePartnerDirectoryApi'
 import {type PartnerDirectoryLoadState} from './partnerDirectory'
 import {dataverseContactDirectoryApi} from './dataverseContactDirectoryApi'
 import {type ContactDirectoryLoadState} from './contactDirectory'
@@ -24,9 +24,10 @@ import {dataverseApprovalSettingsWriteApi} from './standardApprovalSettingsWrite
 import {dataverseContractApprovalPolicyReadApi} from './standardContractApprovalPolicyReadApi'
 import {dataverseContactParentDirectoryApi} from './dataverseContactParentDirectoryApi'
 import {type ContactRegistrationParent} from './contactParentDirectory'
-import {dataverseApprovalReadApi} from './dataverseApprovalReadApi'
-import type {ApprovalReadLoadState} from './approvalReadModel'
-import {ApprovalCenterView} from './ApprovalCenter'
+import {dataverseApprovalReadApi, listOpenApprovalRequests, type OpenApprovalRequest} from './dataverseApprovalReadApi'
+import type {ApprovalInboxItem, ApprovalReadLoadState} from './approvalReadModel'
+import {partnerApprovalRequestTypes} from './partnerApprovalDraft'
+import type {PartnerEditTarget} from './partnerDirectUpdate'
 import {isDataverseGuid} from './dataverseIds'
 import {partnerLinkFromQuery, type PartnerLink} from './appLinks'
 import {loadApprovalActor, type ApprovalActor} from './approvalActor'
@@ -61,6 +62,7 @@ import {PeopleApiContext} from './screens/shared/peopleContext'
 import {dataversePeopleApi} from './dataversePeopleApi'
 import {LiveSettingsView} from './screens/settings/LiveSettingsView'
 import {RegistrationForm} from './screens/registration/RegistrationForm'
+import {Loading} from './screens/shared/components'
 
 export {LiveMessageBoard} from './screens/shared/LiveMessageBoard'
 export {LivePartnerShareSettingsPanel} from './screens/partners/LivePartnerShareSettingsPanel'
@@ -82,6 +84,8 @@ export {LiveContractTypeSettings} from './screens/settings/LiveContractTypeSetti
 export {LiveSettingsView} from './screens/settings/LiveSettingsView'
 
 type DesktopView = 'home' | 'ledger' | 'approvals' | 'new' | 'company-register' | 'contact-register' | 'card-register' | 'contacts' | 'trash' | 'settings' | 'help'
+
+const ApprovalCenterView = lazy(async () => ({default: (await import('./ApprovalCenter')).ApprovalCenterView}))
 
 function initialCaptureIdParam(): string | null {
   return typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('captureId')
@@ -130,7 +134,13 @@ const archiveReopenApis: ReopenPartnerApis = {
 
 export default function App() {
   const [view, setView] = useState<DesktopView>(() => initialCaptureIdParam() ? 'home' : initialRequestIdParam() ? 'approvals' : 'ledger')
+  const navigationSequence = useRef(0)
   const [partnerLink, setPartnerLink] = useState<PartnerLink | undefined>(() => initialPartnerLink())
+  const [initialPartnerEdit, setInitialPartnerEdit] = useState<PartnerEditTarget>()
+  const [initialContractUpdateId, setInitialContractUpdateId] = useState<string>()
+  const [showApprovalHelp, setShowApprovalHelp] = useState(false)
+  const [reopenId, setReopenId] = useState<string>()
+  const [closedPartners, setClosedPartners] = useState<ReadonlySet<string>>(new Set())
   const [navCollapsed, setNavCollapsed] = useState(false)
   const [selectedId, setSelectedId] = useState(() => initialPartnerLink()?.id ?? '')
   const [detailOpen, setDetailOpen] = useState(() => Boolean(initialPartnerLink()))
@@ -149,6 +159,7 @@ export default function App() {
   const [liveContactDetailOpen, setLiveContactDetailOpen] = useState(false)
   const [archiveLoadSequence, setArchiveLoadSequence] = useState(0)
   const [archiveState, setArchiveState] = useState<ArchiveDirectoryLoadState>({status: 'loading'})
+  const [openTradeRequests, setOpenTradeRequests] = useState<OpenApprovalRequest[]>([])
   const [approvalLoadSequence, setApprovalLoadSequence] = useState(0)
   const [approvalReadState, setApprovalReadState] = useState<ApprovalReadLoadState>({status: 'loading'})
   const [approvalFocusRequestId, setApprovalFocusRequestId] = useState<string | undefined>(() => initialRequestIdParam())
@@ -203,7 +214,12 @@ export default function App() {
   const reloadBusinessCardQueue = () => { setBusinessCardQueueState({status: 'loading'}); setBusinessCardQueueLoadSequence(sequence => sequence + 1) }
 
   const navigate = (next: DesktopView) => {
+    navigationSequence.current += 1
     setNotice('')
+    setInitialPartnerEdit(undefined)
+    setInitialContractUpdateId(undefined)
+    setShowApprovalHelp(false)
+    setReopenId(undefined)
     setApprovalFocusRequestId(undefined)
     setPartnerLink(undefined)
     if (next === 'ledger') { setSelectedId(''); setQuery(''); setDetailOpen(false); reloadPartners() }
@@ -216,9 +232,50 @@ export default function App() {
     setView(next)
   }
 
-  const showPartner = (partnerId: string, message = '') => { setSelectedId(partnerId); setQuery(''); setDetailOpen(Boolean(partnerId)); reloadPartners(); setNotice(message); setView('ledger') }
-  const showContact = (contactId: string, message = '') => { setSelectedContactId(contactId); setLiveContactQuery(''); setLiveContactDetailOpen(Boolean(contactId)); reloadContacts(); setNotice(message); setView('contacts') }
-  const handleLivePartnerUpdated = (partnerId: string) => showPartner(partnerId, '取引先を更新しました。')
+  const showPartner = (partnerId: string, message = '') => { navigationSequence.current += 1; setInitialPartnerEdit(undefined); setInitialContractUpdateId(undefined); setSelectedId(partnerId); setQuery(''); setDetailOpen(Boolean(partnerId)); reloadPartners(); setNotice(message); setView('ledger') }
+  const showContact = (contactId: string, message = '') => { navigationSequence.current += 1; setSelectedContactId(contactId); setLiveContactQuery(''); setLiveContactDetailOpen(Boolean(contactId)); reloadContacts(); setNotice(message); setView('contacts') }
+  const handleLivePartnerUpdated = (partnerId: string, tradingStatus?: string, reviewSharing?: boolean) => {
+    if (tradingStatus === '終了') {
+      setClosedPartners(current => new Set([...current, partnerId.toLowerCase()]))
+      reloadContacts()
+      showPartner('', '取引を終了しました。アーカイブで確認できます。')
+      return
+    }
+    setPartnerLink(reviewSharing ? {id: partnerId, tab: '共有設定'} : undefined)
+    showPartner(partnerId, '取引先を更新しました。')
+  }
+  const openSharing = (partnerId: string) => {
+    setPartnerLink({id: partnerId, tab: '共有設定'})
+    showPartner(partnerId)
+  }
+  const openApproval = (requestId?: string) => {
+    navigate('approvals')
+    setApprovalFocusRequestId(validRequestId(requestId))
+  }
+  const restartApproval = async ({request}: ApprovalInboxItem) => {
+    if (!request.partnerId) return
+    const sequence = ++navigationSequence.current
+    let current
+    try {
+      current = await getActivePartner(request.partnerId)
+    } catch {
+      if (navigationSequence.current === sequence) setNotice('取引先を開けませんでした。接続と閲覧権限を確認してください。')
+      return
+    }
+    if (navigationSequence.current !== sequence) return
+    if (current.tradingStatus === '終了') {
+      navigate('trash')
+      if (request.requestType === 'partner.trading-status') setReopenId(current.id)
+      else setNotice('取引を再開してから、変更を申請してください。')
+      return
+    }
+    const editTarget = (Object.keys(partnerApprovalRequestTypes) as PartnerEditTarget[])
+      .find(target => partnerApprovalRequestTypes[target] === request.requestType)
+    setPartnerLink({id: current.id, tab: request.requestType === 'contract.update' ? '契約・期限' : '基本情報'})
+    showPartner(current.id, '現在の内容を確認し、必要な変更を申請してください。')
+    setInitialPartnerEdit(editTarget)
+    if (request.requestType === 'contract.update') setInitialContractUpdateId(request.contractId)
+  }
   const handleLiveContactUpdated = (result: ContactUpdateResult) => {
     if (result.retired) showContact('', '担当者を退職にしました。アーカイブで確認できます。')
     else showContact(result.contactId, '担当者を更新しました。')
@@ -226,7 +283,12 @@ export default function App() {
   const handleLiveContactDeleted = () => showContact('', '担当者を削除しました。一覧と検索から外れています。')
   const handleDeletedContactRestored = () => { reloadArchive(); reloadContacts() }
   // 取引を再開したら、取引先と、その取引先の担当者が通常の一覧へ戻る。
-  const handlePartnerReopened = () => { reloadArchive(); reloadPartners(); reloadContacts() }
+  const handlePartnerReopened = (partnerId: string) => {
+    setClosedPartners(current => new Set([...current].filter(id => id !== partnerId.toLowerCase())))
+    reloadArchive()
+    reloadPartners()
+    reloadContacts()
+  }
   const openBusinessCardReview = (captureId: string) => { setRegistrationOwners([]); setRegistrationOwnerState('loading'); setBusinessCardReviewCaptureId(captureId); setNotice(''); setView('home') }
   const openBusinessCardQueue = () => navigate('home')
   const createDataverseBusinessCardOcrJob = useCallback(async (capture: Extract<BusinessCardCaptureResult, {success: true}>) => {
@@ -244,7 +306,15 @@ export default function App() {
   useEffect(() => {
     let cancelled = false
     void dataverseContactDirectoryApi.listContacts()
-      .then(contacts => { if (!cancelled) setLiveContactDirectoryState({status: 'ready', contacts}) })
+      .then(contacts => {
+        if (cancelled) return
+        setLiveContactDirectoryState({status: 'ready', contacts})
+        setClosedPartners(current => {
+          if (!current.size) return current
+          const visibleParents = new Set(contacts.map(contact => contact.partnerId.toLowerCase()))
+          return new Set([...current].filter(id => visibleParents.has(id)))
+        })
+      })
       .catch(() => { if (!cancelled) setLiveContactDirectoryState({status: 'error', message: loadErrorMessage('担当者')}) })
     return () => { cancelled = true }
   }, [contactDirectoryLoadSequence])
@@ -268,6 +338,14 @@ export default function App() {
       .catch(() => { if (!cancelled) setArchiveState({status: 'error', message: loadErrorMessage('アーカイブ')}) })
     return () => { cancelled = true }
   }, [archiveLoadSequence, view, approvalActor?.isAdministrator])
+  useEffect(() => {
+    if (view !== 'trash') return
+    let cancelled = false
+    void listOpenApprovalRequests('partner.trading-status')
+      .then(requests => { if (!cancelled) setOpenTradeRequests(requests) })
+      .catch(() => { if (!cancelled) setOpenTradeRequests([]) })
+    return () => { cancelled = true }
+  }, [view, archiveLoadSequence])
   useEffect(() => {
     // 主担当の候補は、取引先の登録・名刺の確認に加え、主担当の変更（取引先リスト）と申請の表示（承認申請）でも使う。
     if (view !== 'company-register' && view !== 'ledger' && view !== 'approvals' && !businessCardReviewCaptureId) return
@@ -316,7 +394,7 @@ export default function App() {
     return () => document.removeEventListener('keydown', closeOnEscape)
   }, [detailOpen, liveContactDetailOpen])
   const changeTheme = (next: ThemePreference) => { setTheme(next); saveThemePreference(next); applyThemePreference(next) }
-  const searchHeader = (text: string) => searchDirectory(liveDirectoryState.status === 'ready' ? liveDirectoryState.partners : [], liveContactDirectoryState.status === 'ready' ? liveContactDirectoryState.contacts : [], text)
+  const searchHeader = (text: string) => searchDirectory(liveDirectoryState.status === 'ready' ? liveDirectoryState.partners : [], liveContactDirectoryState.status === 'ready' ? liveContactDirectoryState.contacts : [], text, 8, closedPartners)
   const breadcrumbItems = breadcrumbLabels[view]
   const navButton = (target: DesktopView, label: string, icon: NavIconName, activeViews: DesktopView[] = [target]) =>
     <button title={label} aria-label={label} aria-current={activeViews.includes(view) ? 'page' : undefined} className={activeViews.includes(view) ? 'nav-active' : ''} onClick={() => navigate(target)}><NavIcon name={icon} /><span className="nav-label">{label}</span></button>
@@ -355,22 +433,22 @@ export default function App() {
         {notice && <div className="app-notice"><Banner status="info" role="status" title={notice} isDismissable dismissLabel="通知を閉じる" onDismiss={() => setNotice('')}/></div>}
         {view === 'ledger' && linkedPartnerMissing && <div className="app-notice"><Banner status="warning" role="status" title="リンクの取引先が見つかりませんでした" description="閲覧できる権限がないか、取引が終了してアーカイブに移った可能性があります。" isDismissable dismissLabel="通知を閉じる" onDismiss={() => setPartnerLink(undefined)}/></div>}
         {view === 'home' && <HomeView queueState={businessCardQueueState} reviewCaptureId={businessCardReviewCaptureId} registrationOwners={registrationOwners} registrationOwnerState={registrationOwnerState} formalRegistrationApi={dataverseBusinessCardFormalRegistrationApi} currentUserId={approvalActor?.systemUserId} dismissApi={dataverseBusinessCardDismissApi} onRefreshQueue={reloadBusinessCardQueue} onOpenReview={openBusinessCardReview} onRegisterCard={() => navigate('card-register')} onRegistered={openBusinessCardQueue} onCloseReview={() => setBusinessCardReviewCaptureId(undefined)} onLedger={() => navigate('ledger')} onRegister={() => navigate('new')} onContacts={() => navigate('contacts')}/>}
-        {view === 'approvals' && <ApprovalCenterView state={approvalReadState} writeApi={dataverseStandardApprovalWriteApi} actor={approvalActor} focusRequestId={approvalFocusRequestId} users={registrationOwners} onRefresh={reloadApprovals}/>}
+        {view === 'approvals' && <Suspense fallback={<Loading label="承認申請を読み込んでいます…"/>}><ApprovalCenterView state={approvalReadState} writeApi={dataverseStandardApprovalWriteApi} actor={approvalActor} focusRequestId={approvalFocusRequestId} users={registrationOwners} onRefresh={reloadApprovals} onRestart={item => void restartApproval(item)} onApprovers={() => { navigate('help'); setShowApprovalHelp(true) }} onReviewSharing={openSharing}/></Suspense>}
         {view === 'ledger' && <>
-          <LivePartnerDirectory state={liveDirectoryState} query={query} selectedId={selectedId} onQueryChange={setQuery} onShowDetail={id => { setSelectedId(id); setDetailOpen(true) }} onRefresh={reloadPartners}/>
-          {detailOpen && liveSelected && <><button className="detail-drawer-backdrop" aria-label="詳細を閉じる" onClick={closeDetail}/><LivePartnerDetail key={liveSelected.id} partner={liveSelected} initialTab={partnerLink?.id.toLowerCase() === liveSelected.id.toLowerCase() ? partnerLink.tab : undefined} contractReadApi={dataverseContractReadApi} partnerUpdateApi={dataverseStandardPartnerUpdateApi} approvalWriteApi={dataverseStandardApprovalWriteApi} bulletinBoardApi={dataverseBulletinBoardApi} onPartnerUpdated={handleLivePartnerUpdated} owners={registrationOwners} onAddContact={partnerId => { setContactRegistrationPartnerId(partnerId); navigate('contact-register') }} onShowContact={contactId => showContact(contactId)} onClose={closeDetail}/></>}
+          <LivePartnerDirectory state={liveDirectoryState} query={query} selectedId={selectedId} onQueryChange={setQuery} onShowDetail={id => { setPartnerLink(undefined); setInitialPartnerEdit(undefined); setInitialContractUpdateId(undefined); setSelectedId(id); setDetailOpen(true) }} onRefresh={reloadPartners}/>
+          {detailOpen && liveSelected && <><button className="detail-drawer-backdrop" aria-label="詳細を閉じる" onClick={closeDetail}/><LivePartnerDetail key={liveSelected.id} partner={liveSelected} currentUserId={approvalActor?.systemUserId} initialEditTarget={initialPartnerEdit} initialContractUpdateId={initialContractUpdateId} onOpenApproval={openApproval} initialTab={partnerLink?.id.toLowerCase() === liveSelected.id.toLowerCase() ? partnerLink.tab : undefined} contractReadApi={dataverseContractReadApi} partnerUpdateApi={dataverseStandardPartnerUpdateApi} approvalWriteApi={dataverseStandardApprovalWriteApi} bulletinBoardApi={dataverseBulletinBoardApi} onPartnerUpdated={handleLivePartnerUpdated} owners={registrationOwners} onAddContact={partnerId => { setContactRegistrationPartnerId(partnerId); navigate('contact-register') }} onShowContact={contactId => showContact(contactId)} onClose={closeDetail}/></>}
         </>}
         {view === 'new' && <NewRegistrationView onCompany={() => navigate('company-register')} onContact={() => { setContactRegistrationPartnerId(undefined); navigate('contact-register') }} onBusinessCard={() => navigate('card-register')}/>}
-        {view === 'company-register' && <RegistrationForm api={dataverseStandardPartnerRegistrationApi} owners={registrationOwners} ownersState={registrationOwnerState} onCancel={() => navigate('new')} onSaved={partnerId => showPartner(partnerId)}/>}
+        {view === 'company-register' && <RegistrationForm api={dataverseStandardPartnerRegistrationApi} owners={registrationOwners} ownersState={registrationOwnerState} currentUserId={approvalActor?.systemUserId} onCancel={() => navigate('new')} onSaved={partnerId => showPartner(partnerId)}/>}
         {view === 'contact-register' && <ContactRegistrationForm key={contactRegistrationPartnerId ?? 'none'} api={dataverseStandardContactRegistrationApi} parents={contactRegistrationParents} parentsState={contactRegistrationParentState} initialPartnerId={contactRegistrationPartnerId} onCancel={() => { if (contactRegistrationPartnerId) { setPartnerLink({id: contactRegistrationPartnerId, tab: '担当者'}); showPartner(contactRegistrationPartnerId) } else navigate('new') }} onSaved={contactId => showContact(contactId)}/>}
         {view === 'card-register' && <DataverseBusinessCardRegistration api={dataverseBusinessCardCaptureApi} bulkApi={dataverseBusinessCardBulkCaptureApi} onCreateOcrJob={createDataverseBusinessCardOcrJob} onOpenQueue={openBusinessCardQueue}/>}
         {view === 'contacts' && <>
           <LiveContactDirectory state={liveContactDirectoryState} query={liveContactQuery} selectedId={selectedContactId} onQueryChange={setLiveContactQuery} onShowDetail={id => { setSelectedContactId(id); setLiveContactDetailOpen(true) }} onRefresh={reloadContacts}/>
           {liveContactDetailOpen && liveSelectedContact && <><button className="detail-drawer-backdrop" aria-label="詳細を閉じる" onClick={closeLiveContactDetail}/><LiveContactDetail key={liveSelectedContact.id} contact={liveSelectedContact} api={dataverseContactUpdateApi} deleteApi={dataverseContactDeletionApi} bulletinBoardApi={dataverseBulletinBoardApi} currentUserId={approvalActor?.systemUserId} isAdministrator={approvalActor?.isAdministrator ?? false} onUpdated={handleLiveContactUpdated} onDeleted={handleLiveContactDeleted} onClose={closeLiveContactDetail}/></>}
         </>}
-        {view === 'trash' && <LiveArchiveView state={archiveState} canRestoreDeleted={approvalActor?.isAdministrator ?? false} restoreApi={dataverseContactDeletionApi} reopenApis={archiveReopenApis} onRestored={handleDeletedContactRestored} onPartnerReopened={handlePartnerReopened} onRefresh={reloadArchive}/>}
+        {view === 'trash' && <LiveArchiveView state={archiveState} canRestoreDeleted={approvalActor?.isAdministrator ?? false} restoreApi={dataverseContactDeletionApi} reopenApis={archiveReopenApis} initialReopenId={reopenId} openTradeRequests={openTradeRequests} onOpenApproval={openApproval} onRestored={handleDeletedContactRestored} onPartnerReopened={handlePartnerReopened} onRefresh={reloadArchive}/>}
         {view === 'settings' && <LiveSettingsView approvalPolicyReadApi={dataverseContractApprovalPolicyReadApi} approvalSettingsWriteApi={dataverseApprovalSettingsWriteApi} canEditApprovalPolicy={approvalActor?.isAdministrator ?? false} contractTypeManagementApi={dataverseContractTypeManagementApi}/>}
-        {view === 'help' && <HelpView peopleApi={dataversePeopleApi}/>}
+        {view === 'help' && <HelpView peopleApi={dataversePeopleApi} initialSection={showApprovalHelp ? 'roles' : undefined}/>}
       </main>
     </div>
   </div></PeopleApiContext.Provider></AstryxRoot>

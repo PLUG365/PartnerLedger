@@ -19,6 +19,7 @@ export interface Pl_submissionversionsBase {
   pl_approvaltitle?: string;
   pl_changesetjson?: string;
   pl_changesummary?: string;
+  pl_decisioncomment?: string;
   pl_fixedat?: string;
   pl_name?: string;
   pl_policyversion?: string;

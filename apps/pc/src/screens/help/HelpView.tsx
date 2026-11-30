@@ -204,9 +204,9 @@ function ChangeSection() {
           <Steps items={[
             <Text>Microsoft 365 管理センター → チームとグループ を開く</Text>,
             <Text>承認グループを選び、メンバーを追加・削除する</Text>,
-            <Text>追加した人に、このアプリを共有する（リンクから申請を開くため）</Text>,
+            <Text>後任にアプリを共有し、試験依頼の受信と申請詳細を開けることを確認する</Text>,
           ]}/>
-          <Banner status="warning" title="入れ替えのときに気をつけること" description="追加した人には、追加の後に提出された申請から依頼が届きます。外した人も、外す前に届いた依頼には応答できます（最長21日）。承認グループそのものを別のグループに替えるのは勧めません。"/>
+          <Banner status="warning" title="入れ替えのときに気をつけること" description="変更直後の新規依頼が旧承認者に届くことがあります。後任の受信を確かめてから提出を再開してください。旧承認者に残った依頼は、必要に応じて管理者が取り消し、出し直します。"/>
         </VStack>
       </Card>
       <Card variant="muted" padding={4}>
@@ -295,7 +295,10 @@ function ImportSection() {
   </Section>
 }
 
-export function HelpView({peopleApi}: {peopleApi?: PeopleApi}) {
+export function HelpView({peopleApi, initialSection}: {peopleApi?: PeopleApi; initialSection?: SectionId}) {
+  useEffect(() => {
+    if (initialSection) scrollToSection(initialSection)
+  }, [initialSection])
   return <VStack gap={5} className="help-view">
     <Card padding={5} elevation="low">
       <VStack gap={4}>

@@ -24,6 +24,7 @@ export function RegistrationForm({
   duplicateCheckApi = dataversePartnerDuplicateCheckApi,
   owners,
   ownersState,
+  currentUserId,
   onCancel,
   onSaved,
 }: {
@@ -31,6 +32,7 @@ export function RegistrationForm({
   duplicateCheckApi?: PartnerDuplicateCheckApi
   owners: PartnerRegistrationOwner[]
   ownersState: PartnerRegistrationOwnerLoadState
+  currentUserId?: string
   onCancel: () => void
   onSaved: (partnerId: string) => void
 }) {
@@ -44,7 +46,7 @@ export function RegistrationForm({
   const [address, setAddress] = useState('')
   const [phone, setPhone] = useState('')
   const [idempotencyKey] = useState(() => createPartnerRegistrationIdempotencyKey())
-  const selectedOwnerId = mainOwnerId || owners[0]?.id || ''
+  const selectedOwnerId = mainOwnerId || owners.find(owner => owner.id.toLowerCase() === currentUserId?.toLowerCase())?.id || ''
   const ownerOptions = owners.map(owner => ({value: owner.id, label: owner.name}))
 
   const executeRegister = async (duplicateCheckLogId?: string) => {
@@ -75,6 +77,11 @@ export function RegistrationForm({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (status === 'checking' || status === 'submitting' || status === 'success' || ownersState !== 'ready' || !owners.length) return
+    if (!selectedOwnerId) {
+      setError(new PartnerRegistrationApiError('主担当を選択してください。', 'required'))
+      setStatus('error')
+      return
+    }
     if (!name.trim()) {
       setError(new PartnerRegistrationApiError('会社名を指定してください。', 'required'))
       setStatus('error')

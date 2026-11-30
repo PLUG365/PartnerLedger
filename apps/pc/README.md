@@ -27,6 +27,12 @@ npx --yes @microsoft/power-apps-cli app add data-source --non-interactive --conn
 
 使う表：`pl_partner`、`pl_contact`、`pl_contract`、`pl_contracttype`、`pl_partnersharesetting`、`pl_request`、`pl_submissionversion`、`pl_settings`、`pl_bulletinpost`、`pl_capturebatch`、`pl_cardcapture`、`pl_cardinputversion`、`pl_ocrjob`、`pl_businesscardreview`、`systemuser`、`team`。
 
+開発環境をつなぎ直すときは、取引先の重複チェックを行う Dataverse API も追加します。
+
+```text
+npx pa app add dataverse-api --api-name pl_CheckPartnerDuplicate --non-interactive
+```
+
 生成されたコードは手で編集しないでください。表に列を足したときは、同じコマンドをもう一度実行して作り直します。
 
 ## ローカルで動かす

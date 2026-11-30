@@ -91,7 +91,7 @@ public sealed class CreatePreValidationPrivilegeBoundaryTests
             {
                 throw new NotSupportedException(targetMethod?.Name);
             }
-            Values.TryGetValue(targetMethod.Name[4..], out var value);
+            Values.TryGetValue(targetMethod.Name.Substring(4), out var value);
             return value;
         }
     }

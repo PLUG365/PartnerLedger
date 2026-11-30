@@ -1,0 +1,51 @@
+{
+  "name": "pl_CheckPartnerDuplicate",
+  "title": "pl_CheckPartnerDuplicate",
+  "type": "Microsoft.PowerApps/dataverseOperation",
+  "properties": {
+    "displayName": "pl_CheckPartnerDuplicate",
+    "swagger": {
+      "swagger": "2.0",
+      "info": {
+        "title": "pl_CheckPartnerDuplicate",
+        "version": "1.0"
+      },
+      "basePath": "/api/data/v9.2",
+      "paths": {
+        "/pl_CheckPartnerDuplicate": {
+          "post": {
+            "operationId": "pl_CheckPartnerDuplicate",
+            "parameters": [
+              {
+                "name": "pl_companyname",
+                "in": "body",
+                "required": false,
+                "type": "string",
+                "x-ms-dataverse-type": "StringType",
+                "x-ms-csdl-type": "Edm.String"
+              },
+              {
+                "name": "pl_phone",
+                "in": "body",
+                "required": false,
+                "type": "string",
+                "x-ms-dataverse-type": "StringType",
+                "x-ms-csdl-type": "Edm.String"
+              }
+            ],
+            "responses": {
+              "200": {
+                "description": "Success",
+                "schema": {
+                  "type": "object",
+                  "x-ms-dataverse-type": "LookupType",
+                  "x-ms-csdl-type": "mscrm.pl_CheckPartnerDuplicateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

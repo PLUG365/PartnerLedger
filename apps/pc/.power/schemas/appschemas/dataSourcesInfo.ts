@@ -40,6 +40,37 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "pl_checkpartnerduplicate": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "",
+    "dataSourceType": "Dataverse",
+    "apis": {
+      "pl_CheckPartnerDuplicate": {
+        "path": "/api/data/v9.2/pl_CheckPartnerDuplicate",
+        "method": "POST",
+        "parameters": [
+          {
+            "name": "pl_companyname",
+            "in": "body",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "pl_phone",
+            "in": "body",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  },
   "pl_contacts": {
     "tableId": "",
     "version": "",
@@ -102,6 +133,38 @@ export const dataSourcesInfo = {
     "primaryKey": "pl_submissionversionid",
     "dataSourceType": "Dataverse",
     "apis": {}
+  },
+  "retrieveprincipalaccess": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "",
+    "dataSourceType": "Dataverse",
+    "apis": {
+      "RetrievePrincipalAccess": {
+        "path": "/api/data/v9.2/systemusers({id})/Microsoft.Dynamics.CRM.RetrievePrincipalAccess",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "guid"
+          },
+          {
+            "name": "Target",
+            "in": "query",
+            "required": true,
+            "type": "object"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          }
+        }
+      }
+    }
   },
   "systemusers": {
     "tableId": "",

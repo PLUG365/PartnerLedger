@@ -17,6 +17,7 @@ namespace PartnerLedger.Plugins
             public ApprovalLinkStatus Status { get; set; }
             public string ExternalRequestKey { get; set; } = string.Empty;
             public string DecisionCode { get; set; } = string.Empty;
+            public string? DecisionComment { get; set; }
             public bool ResultKnown { get; set; }
             public DateTime? DecidedAt { get; set; }
             public DateTime? ResponseAt { get; set; }
@@ -35,6 +36,7 @@ namespace PartnerLedger.Plugins
                     "pl_linkstatuscode",
                     "pl_externalrequestkey",
                     "pl_decisioncode",
+                    "pl_decisioncomment",
                     "pl_resultknown",
                     "pl_decidedat",
                     "pl_responseat",
@@ -49,6 +51,7 @@ namespace PartnerLedger.Plugins
                 Status = ParseStatus(entity.GetAttributeValue<string>("pl_linkstatuscode")),
                 ExternalRequestKey = entity.GetAttributeValue<string>("pl_externalrequestkey") ?? string.Empty,
                 DecisionCode = entity.GetAttributeValue<string>("pl_decisioncode") ?? string.Empty,
+                DecisionComment = entity.GetAttributeValue<string>("pl_decisioncomment"),
                 ResultKnown = entity.GetAttributeValue<bool?>("pl_resultknown") ?? false,
                 DecidedAt = entity.GetAttributeValue<DateTime?>("pl_decidedat"),
                 ResponseAt = entity.GetAttributeValue<DateTime?>("pl_responseat"),

@@ -25,4 +25,10 @@ describe('ヘッダーの検索', () => {
     expect(searchDirectory(partners, contacts, '  ')).toEqual([])
     expect(searchDirectory(partners, contacts, '株式会社', 1)).toHaveLength(1)
   })
+
+  it('更新直後の古い一覧に取引終了の会社と担当者が残っていても、検索に出さない', () => {
+    const closed = new Set(['p1'])
+    expect(searchDirectory(partners, contacts, '青空', 8, closed)).toEqual([])
+    expect(searchDirectory(partners, contacts, 'ABC', 8, closed).map(result => result.id)).toEqual(['p2'])
+  })
 })

@@ -91,7 +91,10 @@ export function createPartnerDirectUpdateApi(service: PartnerDirectUpdateService
       try {
         result = await service.update(partnerId, fields)
       } catch {
-        throw new PartnerDirectUpdateError('取引先の直接更新に失敗しました。入力を保持したまま再試行してください。', 'transport-error')
+        throw new PartnerDirectUpdateError('保存結果を確認できませんでした。接続が戻ったら保存結果を確認してください。', 'transport-error')
+      }
+      if (!result.success && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new PartnerDirectUpdateError('通信が切れています。接続が戻ったら保存結果を確認してください。', 'transport-error')
       }
       if (!result.success) throw new PartnerDirectUpdateError('取引先を更新できませんでした。承認設定と権限を確認してください。', 'operation-rejected')
       return {partnerId}

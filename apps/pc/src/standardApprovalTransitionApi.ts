@@ -275,6 +275,9 @@ export function createStandardApprovalWriteApi(service: StandardApprovalWriteSer
       } catch {
         throw new StandardApprovalWriteError('申請の保存に失敗しました。入力を保持したまま再試行してください。', 'transport-error')
       }
+      if (!result.success && /同じ対象・申請種別の承認中申請が既にあります/.test(errorText(result.error))) {
+        throw new StandardApprovalWriteError('同じ対象の申請がすでに進行中です。承認申請で状態を確認してください。', 'existing-request')
+      }
       return {requestId: requireCreatedId(result, 'pl_requestid')}
     },
     createSubmissionDraft: async input => {

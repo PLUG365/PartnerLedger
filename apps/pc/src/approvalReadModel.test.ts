@@ -55,7 +55,7 @@ describe('承認一覧の読み取り境界', () => {
   it('差戻し後の未提出の修正版は、最新の提出版とは別に返す', () => {
     const model = createApprovalInboxModel([{...request(), pl_requeststatuscode: '差戻し'}], [
       {...submission('44444444-4444-4444-8444-444444444444', 1, '2026-09-13T01:01:00Z'), pl_submissionstatuscode: '差戻し', pl_changesetjson: '{"version":1}'},
-      {pl_submissionversionid: '55555555-5555-4555-8555-555555555555', _pl_requestlookup_value: requestId, pl_name: '修正版', pl_submissionstatuscode: '下書き', pl_changesetjson: '{"draft":true}'},
+      {pl_submissionversionid: '55555555-5555-4555-8555-555555555555', _pl_requestlookup_value: requestId, pl_name: '修正版', pl_submissionstatuscode: '下書き', pl_versionnumber: 2, pl_changesetjson: '{"draft":true}'},
     ])
 
     expect(model[0].latestSubmission?.id).toBe('44444444-4444-4444-8444-444444444444')

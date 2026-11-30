@@ -33,7 +33,7 @@ export class PartnerApprovalDraftSaveError extends Error {
   }
 }
 
-const requestTypes: Record<PartnerEditTarget, string> = {
+export const partnerApprovalRequestTypes: Record<PartnerEditTarget, string> = {
   companyName: 'partner.company-name',
   tradingStatus: 'partner.trading-status',
   address: 'partner.address',
@@ -109,7 +109,7 @@ export async function savePartnerApprovalDraft(
     try {
       const result = await api.createRequest({
         name: `${input.partner.name} ${input.target === 'companyName' ? '会社名' : input.target === 'tradingStatus' ? '取引状態' : input.target === 'address' ? '住所' : input.target === 'mainOwner' ? '主担当' : '代表電話'}変更`,
-        requestTypeCode: requestTypes[input.target],
+        requestTypeCode: partnerApprovalRequestTypes[input.target],
         partnerId,
         idempotencyKey: options.idempotencyKey,
       })
@@ -138,7 +138,10 @@ export function isReasonedSubmitFailure(error: unknown): error is StandardApprov
 /** 申請を保存した後、提出が失敗したときの文言。サーバーが理由を返したら、それを出して取り下げを案内する（2026-09-30）。 */
 export function submitFailureMessage(error: unknown): string {
   if (isReasonedSubmitFailure(error)) {
-    return `申請を保存しましたが、提出できませんでした。${error.message}「承認申請」画面でこの申請を取り下げてから、別の人を選んで申請し直してください。`
+    return `申請を保存しましたが、提出できませんでした。${error.message}「承認申請」で下書きを開き、別の人を選んでください。`
+  }
+  if (error instanceof StandardApprovalWriteError && error.code === 'transport-error') {
+    return '下書きは保存しましたが、提出結果を確認できませんでした。「承認申請」で状態を確認してください。'
   }
   return submitFailureFallback
 }

@@ -35,7 +35,7 @@ function asOperationResult(result: AllPagesResult<Pl_partners>): PartnerDirector
  * 取引を再開する前に、終了した取引先を1件読み直す（取引状態の変更に必要な列をそろえるため）。
  * アクティブで、いまも「終了」のときだけ返す。それ以外は書かずに失敗させる。
  */
-export async function getEndedPartnerForReopen(partnerId: string): Promise<PartnerDirectoryItem> {
+export async function getActivePartner(partnerId: string): Promise<PartnerDirectoryItem> {
   if (!isDataverseGuid(partnerId)) throw new Error('取引先の指定が不正です。')
   const result = await Pl_partnersService.getAll({
     select: partnerDirectorySelect,
@@ -44,9 +44,14 @@ export async function getEndedPartnerForReopen(partnerId: string): Promise<Partn
   })
   if (!result.success) throw new Error('取引先を読み込めませんでした。')
   const partners = parsePartnerDirectory(result.data ?? [])
-  if (partners.length !== 1) throw new Error('取引先が見つからないか、取引を再開できない状態です。')
-  if (partners[0].tradingStatus !== '終了') throw new Error('この取引先はすでに取引が再開されています。アーカイブを再読み込みしてください。')
+  if (partners.length !== 1) throw new Error('取引先が見つからないか、閲覧できる権限がありません。')
   return partners[0]
+}
+
+export async function getEndedPartnerForReopen(partnerId: string): Promise<PartnerDirectoryItem> {
+  const partner = await getActivePartner(partnerId)
+  if (partner.tradingStatus !== '終了') throw new Error('この取引先はすでに取引が再開されています。アーカイブを再読み込みしてください。')
+  return partner
 }
 
 export const dataversePartnerDirectoryApi: PartnerDirectoryApi = createPartnerDirectoryApi({

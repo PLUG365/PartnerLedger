@@ -71,11 +71,15 @@ describe('partnerApprovalDraft', () => {
 })
 
 describe('申請を保存した後の提出の失敗（2026-09-30）', () => {
-  it('主担当の変更が断られた理由を出し、取り下げて出し直すよう案内する', () => {
+  it('主担当の変更が断られた理由を出し、同じ下書きで選び直せるよう案内する', () => {
     const message = submitFailureMessage(new StandardApprovalWriteError('選んだ主担当は、通常の有効な利用者ではないため選べません。', 'main-owner-unavailable'))
     expect(message).toContain('選んだ主担当は、通常の有効な利用者ではないため選べません。')
-    expect(message).toContain('取り下げ')
+    expect(message).toContain('下書きを開き')
     expect(submitFailureMessage(new StandardApprovalWriteError('選んだ人は、すでにこの取引先の主担当です。', 'main-owner-unchanged'))).toContain('すでにこの取引先の主担当')
+  })
+
+  it('通信例外では提出失敗と言い切らず、申請の状態の照合を案内する', () => {
+    expect(submitFailureMessage(new StandardApprovalWriteError('接続エラー', 'transport-error'))).toContain('提出結果を確認できませんでした')
   })
 
   it('理由の分からない失敗は、これまでどおり承認申請の画面から提出するよう案内する', () => {

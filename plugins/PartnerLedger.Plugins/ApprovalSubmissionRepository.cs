@@ -187,13 +187,15 @@ namespace PartnerLedger.Plugins
         public static void UpdateSubmissionVersionStatus(
             IOrganizationService service,
             SubmissionVersionRecord submissionVersion,
-            ApprovalSubmissionVersionStatus status)
+            ApprovalSubmissionVersionStatus status,
+            string? decisionComment = null)
         {
             var entity = new Entity(SubmissionVersionEntityName, submissionVersion.Id)
             {
                 ["pl_submissionstatuscode"] = status.ToString(),
                 RowVersion = submissionVersion.RowVersion,
             };
+            if (decisionComment != null) entity["pl_decisioncomment"] = decisionComment;
             UpdateAsApprovalServer(service, entity);
         }
 

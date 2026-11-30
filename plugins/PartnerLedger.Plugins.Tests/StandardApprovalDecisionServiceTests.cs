@@ -22,6 +22,19 @@ namespace PartnerLedger.Plugins.Tests
             = "{\"schemaVersion\":1,\"companyName\":true,\"tradingStatus\":true,\"address\":false,\"phone\":false,\"contractUpdate\":true}";
 
         [Theory]
+        [InlineData("差戻し")]
+        [InlineData("却下")]
+        public void 確知済みコメントを該当する提出版へ反映する(string decision)
+        {
+            var service = SeedLinkedResult(decision);
+            service.Update(new Entity("pl_approvallink", ApprovalLinkId) { ["pl_decisioncomment"] = "契約期間を確認してください。" });
+
+            Assert.True(Apply(service).Success);
+            var version = service.Retrieve("pl_submissionversion", SubmissionVersionId, new ColumnSet(true));
+            Assert.Equal("契約期間を確認してください。", version.GetAttributeValue<string>("pl_decisioncomment"));
+        }
+
+        [Theory]
         [InlineData(ApprovalDecision.承認, ApprovalRequestStatus.反映済み, ApprovalSubmissionVersionStatus.反映済み)]
         [InlineData(ApprovalDecision.差戻し, ApprovalRequestStatus.差戻し, ApprovalSubmissionVersionStatus.差戻し)]
         [InlineData(ApprovalDecision.却下, ApprovalRequestStatus.却下, ApprovalSubmissionVersionStatus.却下)]

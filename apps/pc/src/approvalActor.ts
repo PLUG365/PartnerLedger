@@ -18,8 +18,8 @@ export type ApprovalCancellationAction =
   | {kind: 'administrator-withdraw'; reasonRequired: true}
   | {kind: 'administrator-cancel'; reasonRequired: true}
 
-function sameGuid(left: string | undefined, right: string): boolean {
-  return Boolean(left) && left!.toLowerCase() === right.toLowerCase()
+export function isApprovalRequester(request: Pick<ApprovalRequestSummary, 'requestingUserId'>, actor?: ApprovalActor): boolean {
+  return Boolean(actor && request.requestingUserId?.toLowerCase() === actor.systemUserId.toLowerCase())
 }
 
 /**
@@ -31,7 +31,7 @@ export function approvalCancellationAction(
   actor: ApprovalActor | undefined,
 ): ApprovalCancellationAction | undefined {
   if (!actor) return undefined
-  const isRequester = sameGuid(request.requestingUserId, actor.systemUserId)
+  const isRequester = isApprovalRequester(request, actor)
   if (request.status === '下書き' || request.status === '差戻し') {
     if (isRequester) return {kind: 'withdraw', reasonRequired: false}
     if (actor.isAdministrator) return {kind: 'administrator-withdraw', reasonRequired: true}

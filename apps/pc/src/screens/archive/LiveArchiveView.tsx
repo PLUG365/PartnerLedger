@@ -57,6 +57,9 @@ export function LiveArchiveView({
   reopenApis,
   onRestored = () => {},
   onPartnerReopened = () => {},
+  openTradeRequests = [],
+  initialReopenId,
+  onOpenApproval,
   initialTab = 'partners',
   onRefresh,
 }: {
@@ -69,11 +72,16 @@ export function LiveArchiveView({
   reopenApis?: ReopenPartnerApis
   onRestored?: (contactId: string) => void
   onPartnerReopened?: (partnerId: string) => void
+  openTradeRequests?: readonly {id: string; partnerId: string; status: string}[]
+  initialReopenId?: string
+  onOpenApproval?: (requestId?: string) => void
   onRefresh: () => void
 }) {
   const [tab, setTab] = useState<'partners' | 'contacts' | 'deleted'>(initialTab)
   const [query, setQuery] = useState('')
   const [reopenTarget, setReopenTarget] = useState<{id: string; name: string} | undefined>()
+  const [initialReopenDismissed, setInitialReopenDismissed] = useState(false)
+  const [savedRequests, setSavedRequests] = useState<ReadonlyMap<string, {id: string; status: string}>>(new Map())
   // 再開した取引先は、読み直しの結果が届く前でもすぐ一覧から外す（直後の読み直しが古い内容を返したことがある、2026-11-29 実機）。
   const [reopenedIds, setReopenedIds] = useState<ReadonlySet<string>>(new Set())
   const [confirmRestoreId, setConfirmRestoreId] = useState<string | undefined>()
@@ -85,6 +93,9 @@ export function LiveArchiveView({
   if (state.status === 'loading' || state.status === 'idle') return <Loading label="アーカイブを読み込んでいます…"/>
   if (state.status === 'error') return <LoadError message={state.message} onRetry={onRefresh}/>
   const activeTab = canRestoreDeleted || tab !== 'deleted' ? tab : 'partners'
+  const initialTarget = initialReopenDismissed ? undefined : state.partners.find(partner => partner.id === initialReopenId && partner.state === 'Active')
+  const openTarget = reopenTarget ?? initialTarget
+  const closeReopen = () => { setReopenTarget(undefined); setInitialReopenDismissed(true) }
   // 取引を終了した取引先の退職者は、サーバーが在籍に戻すのを拒否するので、先に取引先の再開を案内する。
   const archivedPartnerIds = new Set(state.partners.map(partner => partner.id.toLowerCase()))
   const partners = state.partners
@@ -141,8 +152,8 @@ export function LiveArchiveView({
   }
 
   const handleReopened = (partnerId: string) => {
-    const name = reopenTarget?.name ?? '取引先'
-    setReopenTarget(undefined)
+    const name = openTarget?.name ?? '取引先'
+    closeReopen()
     setReopenedIds(current => new Set([...current, partnerId.toLowerCase()]))
     setRestoreFeedback({kind: 'success', text: `「${name}」の取引を再開しました。取引先リストに表示されます。`})
     onPartnerReopened(partnerId)
@@ -159,11 +170,11 @@ export function LiveArchiveView({
       </div>
       <div className="table-filters">
         <SearchField label="アーカイブを検索" placeholder="名前・取引先・部署で検索" value={query} onChange={setQuery}/>
-        <RefreshButton onClick={onRefresh}/>
+        <RefreshButton onClick={() => { setSavedRequests(new Map()); onRefresh() }}/>
       </div>
     </div>
     <VStack paddingInline={5}>
-      <TabList hasDivider value={activeTab} onChange={value => { setTab(value as 'partners' | 'contacts' | 'deleted'); setConfirmRestoreId(undefined); setRestoreFeedback(undefined); setReopenTarget(undefined) }} aria-label="アーカイブの切替">
+      <TabList hasDivider value={activeTab} onChange={value => { setTab(value as 'partners' | 'contacts' | 'deleted'); setConfirmRestoreId(undefined); setRestoreFeedback(undefined); closeReopen() }} aria-label="アーカイブの切替">
         <Tab value="partners" label="終了した取引先" endContent={<Badge label={partners.length} variant="neutral"/>}/>
         <Tab value="contacts" label="退職・取引終了の担当者" endContent={<Badge label={contacts.length} variant="neutral"/>}/>
         {canRestoreDeleted && <Tab value="deleted" label="削除した担当者" endContent={<Badge label={deletedContacts.length} variant="neutral"/>}/>}
@@ -177,14 +188,16 @@ export function LiveArchiveView({
       />
     </VStack>}
     {activeTab === 'partners' ? <>
-      {reopenTarget && reopenApis && <VStack paddingInline={5} paddingBlockStart={3}>
+      {openTarget && reopenApis && <VStack paddingInline={5} paddingBlockStart={3}>
         <ReopenPartnerPanel
-          key={reopenTarget.id}
-          partnerId={reopenTarget.id}
-          partnerName={reopenTarget.name}
+          key={openTarget.id}
+          partnerId={openTarget.id}
+          partnerName={openTarget.name}
           apis={reopenApis}
-          onCancel={() => setReopenTarget(undefined)}
+          onCancel={closeReopen}
           onReopened={handleReopened}
+          onOpenApproval={onOpenApproval}
+          onApprovalSaved={({requestId, submitted}) => setSavedRequests(current => new Map(current).set(openTarget.id.toLowerCase(), {id: requestId, status: submitted === undefined ? '提出結果を確認' : submitted ? '提出中' : '下書き'}))}
         />
       </VStack>}
       <div className="table-scroll">
@@ -196,22 +209,29 @@ export function LiveArchiveView({
             </tr>
           </thead>
           <tbody>
-            {listedPartners.map(partner => <tr key={partner.id}>
+            {listedPartners.map(partner => {
+              const key = partner.id.toLowerCase()
+              const request = openTradeRequests.find(request => request.partnerId.toLowerCase() === key) ?? savedRequests.get(key)
+              return <tr key={partner.id}>
               <td><span className="company-link"><span className="company-symbol">{nameInitial(partner.name)}</span><span><b>{partner.name}</b><small>{partner.state === 'Inactive' ? '無効' : partner.tradingStatus}</small></span></span></td>
               <td>{partner.mainOwnerName ?? '—'}</td>
               <td>{partner.registeredBy ?? '—'}<small className="live-directory-date">{formatDirectoryDate(partner.registeredAt)}</small></td>
               {reopenApis && <td>
                 {/* 無効（非アクティブ）の取引先は、承認の反映でも扱えないため再開の対象にしない。 */}
-                {partner.state === 'Active' && <Button
+                {partner.state === 'Active' && request && onOpenApproval && <HStack gap={2} wrap="wrap" vAlign="center">
+                  <Badge label={request.status === '提出中' || request.status === '承認済み' || request.status === '反映待ち' ? '申請中' : request.status} variant="info"/>
+                  <Button type="button" variant="secondary" size="sm" label="申請を開く" className="archive-approval-link" onClick={() => onOpenApproval(request.id)}/>
+                </HStack>}
+                {partner.state === 'Active' && !request && <Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   label="取引を再開"
-                  isDisabled={reopenTarget?.id === partner.id}
+                  isDisabled={openTarget?.id === partner.id}
                   onClick={() => { setReopenTarget({id: partner.id, name: partner.name}); setRestoreFeedback(undefined) }}
                 />}
               </td>}
-            </tr>)}
+            </tr>})}
           </tbody>
         </table>
       </div>

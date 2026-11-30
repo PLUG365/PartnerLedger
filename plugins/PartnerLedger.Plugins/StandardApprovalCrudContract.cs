@@ -91,6 +91,7 @@ namespace PartnerLedger.Plugins
         {
             "pl_resultknown",
             "pl_decisioncode",
+            "pl_decisioncomment",
         };
 
         private static readonly ISet<string> ApprovalLinkAuthorityAttributes = new HashSet<string>(StringComparer.Ordinal)
@@ -207,7 +208,7 @@ namespace PartnerLedger.Plugins
 
         /// <summary>
         /// グループ承認の結果を標準のApprovalLink Updateへ渡すための最小allow-list。
-        /// 結果、判定値以外のLink列はすべてサーバー導出値として拒否する。
+        /// 結果・判定・差戻し／却下の任意コメントだけを受け取る。
         /// </summary>
         public static StandardApprovalCrudResult ValidateApprovalLinkResultUpdate(Entity? target)
         {
@@ -250,6 +251,16 @@ namespace PartnerLedger.Plugins
                 return StandardApprovalCrudResult.Invalid(StandardApprovalCrudError.DecisionRequired);
             if (!resultKnown && !string.IsNullOrWhiteSpace(decision))
                 return StandardApprovalCrudResult.Invalid(StandardApprovalCrudError.DecisionMustBeEmpty);
+
+            if (target.Attributes.TryGetValue("pl_decisioncomment", out var comment) && comment != null)
+            {
+                if (!(comment is string text))
+                    return StandardApprovalCrudResult.Invalid(StandardApprovalCrudError.ValueTypeMismatch);
+                if (text.Length > 1000)
+                    return StandardApprovalCrudResult.Invalid(StandardApprovalCrudError.ValueTooLong);
+                if (!resultKnown || (decision?.Trim() != "差戻し" && decision?.Trim() != "却下"))
+                    return StandardApprovalCrudResult.Invalid(StandardApprovalCrudError.UnexpectedAttribute);
+            }
 
             return StandardApprovalCrudResult.Valid();
         }

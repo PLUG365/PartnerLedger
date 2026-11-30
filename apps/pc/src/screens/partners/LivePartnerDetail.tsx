@@ -47,6 +47,7 @@ import {formatDirectoryDate} from '../shared/helpers'
 import {type ContractTypeReadLoadState, LiveContractReadSection} from './LiveContractReadSection'
 import {LiveContractRegistrationForm} from './LiveContractRegistrationForm'
 import {PersonName} from '../shared/PersonName'
+import {useRecordWriteAccess} from '../../dataverseRecordAccess'
 
 export type PartnerEditTarget = 'companyName' | 'tradingStatus' | 'address' | 'phone' | 'mainOwner'
 
@@ -134,14 +135,19 @@ function PartnerContactsTab({partnerId, api, onAddContact, onShowContact}: {part
   </VStack>
 }
 
-export function LivePartnerDetail({partner, initialTab, contractReadApi = dataverseContractReadApi, contractTypeReadApi = dataverseContractTypeReadApi, contractRegistrationApi = dataverseStandardContractRegistrationApi, approvalWriteApi = dataverseStandardApprovalWriteApi, partnerUpdateApi = dataverseStandardPartnerUpdateApi, contractDirectUpdateApi = dataverseStandardContractUpdateApi, contractApprovalPolicyReadApi = dataverseContractApprovalPolicyReadApi, shareSettingReadApi = dataversePartnerShareSettingReadApi, shareSettingWriteApi = dataversePartnerShareSettingApi, sharePrincipalDirectoryApi = dataversePartnerSharePrincipalDirectoryApi, bulletinBoardApi = dataverseBulletinBoardApi, contactDirectoryApi = dataverseContactDirectoryApi, owners = [], onPartnerUpdated, onAddContact, onShowContact, onClose}: {partner: PartnerDirectoryItem; initialTab?: PartnerDetailTab; owners?: PartnerRegistrationOwner[]; contractReadApi?: ContractReadApi; contractTypeReadApi?: ContractTypeReadApi; contractRegistrationApi?: ContractLedgerRegistrationApi; approvalWriteApi?: StandardApprovalWriteApi; partnerUpdateApi?: PartnerDirectUpdateApi; contractDirectUpdateApi?: ContractDirectUpdateApi; contractApprovalPolicyReadApi?: ContractApprovalPolicyReadApi; shareSettingReadApi?: PartnerShareSettingReadApi; shareSettingWriteApi?: PartnerShareSettingApi; sharePrincipalDirectoryApi?: PartnerSharePrincipalDirectoryApi; bulletinBoardApi?: BulletinBoardApi; contactDirectoryApi?: ContactDirectoryApi; onPartnerUpdated?: (partnerId: string) => void; onAddContact?: (partnerId: string) => void; onShowContact?: (contactId: string) => void; onClose: () => void}) {
+export function LivePartnerDetail({partner, initialTab, initialEditTarget, initialContractUpdateId, currentUserId, onOpenApproval, contractReadApi = dataverseContractReadApi, contractTypeReadApi = dataverseContractTypeReadApi, contractRegistrationApi = dataverseStandardContractRegistrationApi, approvalWriteApi = dataverseStandardApprovalWriteApi, partnerUpdateApi = dataverseStandardPartnerUpdateApi, contractDirectUpdateApi = dataverseStandardContractUpdateApi, contractApprovalPolicyReadApi = dataverseContractApprovalPolicyReadApi, shareSettingReadApi = dataversePartnerShareSettingReadApi, shareSettingWriteApi = dataversePartnerShareSettingApi, sharePrincipalDirectoryApi = dataversePartnerSharePrincipalDirectoryApi, bulletinBoardApi = dataverseBulletinBoardApi, contactDirectoryApi = dataverseContactDirectoryApi, owners = [], onPartnerUpdated, onAddContact, onShowContact, onClose}: {partner: PartnerDirectoryItem; initialTab?: PartnerDetailTab; initialEditTarget?: PartnerEditTarget; initialContractUpdateId?: string; currentUserId?: string; onOpenApproval?: (requestId?: string) => void; owners?: PartnerRegistrationOwner[]; contractReadApi?: ContractReadApi; contractTypeReadApi?: ContractTypeReadApi; contractRegistrationApi?: ContractLedgerRegistrationApi; approvalWriteApi?: StandardApprovalWriteApi; partnerUpdateApi?: PartnerDirectUpdateApi; contractDirectUpdateApi?: ContractDirectUpdateApi; contractApprovalPolicyReadApi?: ContractApprovalPolicyReadApi; shareSettingReadApi?: PartnerShareSettingReadApi; shareSettingWriteApi?: PartnerShareSettingApi; sharePrincipalDirectoryApi?: PartnerSharePrincipalDirectoryApi; bulletinBoardApi?: BulletinBoardApi; contactDirectoryApi?: ContactDirectoryApi; onPartnerUpdated?: (partnerId: string, tradingStatus?: string, reviewSharing?: boolean) => void; onAddContact?: (partnerId: string) => void; onShowContact?: (contactId: string) => void; onClose: () => void}) {
   const [tab, setTab] = useState<PartnerDetailTab>(initialTab ?? '基本情報')
+  const writeAccess = useRecordWriteAccess(currentUserId, 'pl_partner', partner.id)
   const [contractState, setContractState] = useState<ContractReadLoadState>({status: 'idle'})
   const [contractTypeState, setContractTypeState] = useState<ContractTypeReadLoadState>({status: 'idle'})
   const [contractRegistrationOpen, setContractRegistrationOpen] = useState(false)
   const [contractApprovalTarget, setContractApprovalTarget] = useState<ContractReadItem>()
   const [contractDirectUpdateTarget, setContractDirectUpdateTarget] = useState<ContractReadItem>()
-  const [partnerEditTarget, setPartnerEditTarget] = useState<PartnerEditTarget>()
+  const [dismissedContractLink, setDismissedContractLink] = useState(false)
+  const [partnerEditTarget, setPartnerEditTarget] = useState<PartnerEditTarget | null>(null)
+  const [skipInitialEdit, setSkipInitialEdit] = useState(false)
+  const activeEditTarget = partnerEditTarget ?? (skipInitialEdit ? undefined : initialEditTarget)
+  const closePartnerEdit = () => { setSkipInitialEdit(true); setPartnerEditTarget(null) }
   const [contractApprovalPolicyState, setContractApprovalPolicyState] = useState<ContractApprovalPolicyLoadState>({status: 'idle'})
   const [contractRefreshToken, setContractRefreshToken] = useState(0)
 
@@ -194,12 +200,20 @@ export function LivePartnerDetail({partner, initialTab, contractReadApi = datave
   }, [contractApprovalPolicyReadApi, tab, contractRefreshToken])
 
   const availableContractTypes = contractTypeState.status === 'ready' ? contractTypeState.contractTypes : []
+  const linkedContract = initialContractUpdateId && !dismissedContractLink && contractState.status === 'ready'
+    ? contractState.contracts.find(contract => contract.id.toLowerCase() === initialContractUpdateId.toLowerCase())
+    : undefined
+  const contractPolicy = contractApprovalPolicyState.status === 'ready' ? contractApprovalPolicyState.policy : undefined
+  const approvalTarget = contractApprovalTarget ?? (contractPolicy?.contractUpdate ? linkedContract : undefined)
+  const directTarget = contractDirectUpdateTarget ?? (contractPolicy?.contractUpdate === false ? linkedContract : undefined)
+  const cannotOpenLinkedContract = Boolean(initialContractUpdateId && !dismissedContractLink && contractState.status === 'ready' && !linkedContract)
   const handleContractSaved = () => {
     setContractRegistrationOpen(false)
     setContractRefreshToken(current => current + 1)
   }
   const handleContractDirectUpdated = () => {
     setContractDirectUpdateTarget(undefined)
+    setDismissedContractLink(true)
     setContractRefreshToken(current => current + 1)
   }
 
@@ -226,8 +240,8 @@ export function LivePartnerDetail({partner, initialTab, contractReadApi = datave
       </TabList>
     </div>
     <div className="tab-content">
-      {tab === '基本情報' && (partnerEditTarget
-        ? <LivePartnerEditForm partner={partner} target={partnerEditTarget} owners={owners} policy={contractApprovalPolicyState.status === 'ready' ? contractApprovalPolicyState.policy : {companyName: false, tradingStatus: false, address: false, phone: false, contractUpdate: false, mainOwner: true, settingsVersion: 0}} updateApi={partnerUpdateApi!} approvalApi={approvalWriteApi!} onCancel={() => setPartnerEditTarget(undefined)} onUpdated={partnerId => { setPartnerEditTarget(undefined); onPartnerUpdated?.(partnerId) }}/>
+      {tab === '基本情報' && (activeEditTarget && contractApprovalPolicyState.status === 'ready' && writeAccess !== 'checking' && (writeAccess !== 'read-only' || contractApprovalPolicyState.policy[activeEditTarget])
+        ? <LivePartnerEditForm partner={partner} target={activeEditTarget} owners={owners} policy={contractApprovalPolicyState.policy} updateApi={partnerUpdateApi} approvalApi={approvalWriteApi} onCancel={closePartnerEdit} onOpenApproval={onOpenApproval} onReviewSharing={() => { closePartnerEdit(); setTab('共有設定') }} onUpdated={(partnerId, tradingStatus) => { closePartnerEdit(); onPartnerUpdated?.(partnerId, tradingStatus, activeEditTarget === 'mainOwner') }}/>
         : <VStack gap={5} style={{minWidth: 0}}>
             <dl className="detail-grid">
               <Info label="業種" value={partner.industry ?? '未登録'}/>
@@ -241,13 +255,14 @@ export function LivePartnerDetail({partner, initialTab, contractReadApi = datave
             <Divider/>
             <VStack as="section" gap={3} style={{minWidth: 0}}>
               <Heading level={3}>取引先を編集</Heading>
-              {contractApprovalPolicyState.status === 'loading' || contractApprovalPolicyState.status === 'idle'
+              {writeAccess === 'read-only' && <Text type="supporting" color="secondary">この取引先の基本情報は閲覧専用です。承認が必要な変更は申請できます。</Text>}
+              {writeAccess === 'checking' || contractApprovalPolicyState.status === 'loading' || contractApprovalPolicyState.status === 'idle'
                 ? <Loading/>
                 : contractApprovalPolicyState.status === 'error'
                   ? <Banner status="error" role="alert" title={contractApprovalPolicyState.message}/>
                   : <>
                       <HStack gap={2} wrap="wrap" className="partner-field-actions">
-                        {partnerApprovalTargetKeys.map(target => (
+                        {partnerApprovalTargetKeys.filter(target => writeAccess !== 'read-only' || contractApprovalPolicyState.policy[target]).map(target => (
                           <Button
                             key={target}
                             variant={contractApprovalPolicyState.policy[target] ? 'primary' : 'secondary'}
@@ -261,7 +276,7 @@ export function LivePartnerDetail({partner, initialTab, contractReadApi = datave
                     </>}
             </VStack>
           </VStack>)}
-      {tab === '契約・期限' && (contractRegistrationOpen ? <LiveContractRegistrationForm partner={partner} contractTypes={availableContractTypes} api={contractRegistrationApi} onSaved={handleContractSaved} onCancel={() => setContractRegistrationOpen(false)}/> : contractApprovalTarget ? <LiveContractApprovalDraftForm partner={partner} contract={contractApprovalTarget} api={approvalWriteApi} onCancel={() => setContractApprovalTarget(undefined)}/> : contractDirectUpdateTarget ? <LiveContractDirectUpdateForm partner={partner} contract={contractDirectUpdateTarget} api={contractDirectUpdateApi} onSaved={handleContractDirectUpdated} onCancel={() => setContractDirectUpdateTarget(undefined)}/> : <LiveContractReadSection state={contractState} contractTypeState={contractTypeState} approvalPolicyState={contractApprovalPolicyState} onRegister={availableContractTypes.length ? () => setContractRegistrationOpen(true) : undefined} onRequestUpdate={contractApprovalPolicyState.status === 'ready' && contractApprovalPolicyState.policy.contractUpdate ? setContractApprovalTarget : undefined} onDirectUpdate={contractApprovalPolicyState.status === 'ready' && !contractApprovalPolicyState.policy.contractUpdate ? setContractDirectUpdateTarget : undefined}/>)}
+      {tab === '契約・期限' && (contractRegistrationOpen ? <LiveContractRegistrationForm partner={partner} contractTypes={availableContractTypes} api={contractRegistrationApi} onSaved={handleContractSaved} onCancel={() => setContractRegistrationOpen(false)}/> : approvalTarget ? <LiveContractApprovalDraftForm partner={partner} contract={approvalTarget} api={approvalWriteApi} onOpenApproval={onOpenApproval} onCancel={() => { setContractApprovalTarget(undefined); setDismissedContractLink(true) }}/> : directTarget ? <LiveContractDirectUpdateForm partner={partner} contract={directTarget} api={contractDirectUpdateApi} onSaved={handleContractDirectUpdated} onCancel={() => { setContractDirectUpdateTarget(undefined); setDismissedContractLink(true) }}/> : <>{cannotOpenLinkedContract && <Banner status="info" role="status" title="元の契約を開けませんでした。契約の閲覧権限を確認してください。"/>}<LiveContractReadSection state={contractState} contractTypeState={contractTypeState} approvalPolicyState={contractApprovalPolicyState} onRegister={availableContractTypes.length ? () => setContractRegistrationOpen(true) : undefined} onRequestUpdate={contractApprovalPolicyState.status === 'ready' && contractApprovalPolicyState.policy.contractUpdate ? setContractApprovalTarget : undefined} onDirectUpdate={contractApprovalPolicyState.status === 'ready' && !contractApprovalPolicyState.policy.contractUpdate ? setContractDirectUpdateTarget : undefined}/></>)}
       {tab === '担当者' && <PartnerContactsTab partnerId={partner.id} api={contactDirectoryApi} onAddContact={onAddContact} onShowContact={onShowContact}/>}
       {tab === '掲示板' && <LiveMessageBoard api={bulletinBoardApi} scope={{partnerId: partner.id}}/>}
       {tab === '共有設定' && <LivePartnerShareSettingsPanel key={partner.id} partnerId={partner.id} api={shareSettingReadApi} writeApi={shareSettingWriteApi} principalDirectoryApi={sharePrincipalDirectoryApi}/>}

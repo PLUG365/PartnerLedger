@@ -1,3 +1,4 @@
+import {useRecordWriteAccess} from '../../dataverseRecordAccess'
 import {useState, type FormEvent} from 'react'
 import {Badge, type BadgeVariant} from '@astryxdesign/core/Badge'
 import {Banner} from '@astryxdesign/core/Banner'
@@ -61,6 +62,7 @@ export function LiveContactDetail({
   onDeleted?: (contactId: string) => void
   onClose: () => void
 }) {
+  const writeAccess = useRecordWriteAccess(currentUserId, 'pl_contact', contact.id)
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
@@ -199,7 +201,7 @@ export function LiveContactDetail({
           <div className="contact-detail-section">
             <VStack gap={3} hAlign="start">
               <HStack gap={2} wrap="wrap">
-                <Button variant="secondary" label="担当者を編集" isDisabled={deleting} onClick={openEdit}/>
+                {writeAccess === 'read-only' ? <Text type="supporting" color="secondary">この担当者情報は閲覧専用です。</Text> : writeAccess !== 'checking' && <Button variant="secondary" label="担当者を編集" isDisabled={deleting} onClick={openEdit}/>}
                 {deletable && !deleteOpen && (
                   <Button
                     type="button"

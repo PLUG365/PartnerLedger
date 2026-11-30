@@ -17,6 +17,33 @@ namespace PartnerLedger.Plugins.Tests
         private static readonly DateTime RespondedAtUtc = new(2026, 9, 16, 4, 0, 0, DateTimeKind.Utc);
 
         [Fact]
+        public void 差戻しのコメントを保存し別のコメントでの再送は拒否する()
+        {
+            var service = SeedLink();
+            var target = ResultTarget(resultKnown: true, decisionCode: "差戻し");
+            target["pl_decisioncomment"] = "  日付を確認してください。  ";
+            Assert.True(ApplyAndPersist(service, target, RespondedAtUtc).Success);
+            Assert.Equal("日付を確認してください。", RetrieveLink(service).GetAttributeValue<string>("pl_decisioncomment"));
+
+            var replay = ResultTarget(resultKnown: true, decisionCode: "差戻し");
+            replay["pl_decisioncomment"] = "別のコメント";
+            var result = StandardApprovalResultService.Apply(service, replay, InitiatingUserId, RespondedAtUtc.AddMinutes(1));
+            Assert.False(result.Success);
+            Assert.Equal(ApprovalResultIngressError.IdempotencyKeyConflict, result.ErrorCode);
+        }
+
+        [Fact]
+        public void コメント単独と承認時のコメントの入力は拒否する()
+        {
+            var commentOnly = new Entity("pl_approvallink", ApprovalLinkId) { ["pl_decisioncomment"] = "理由" };
+            Assert.False(StandardApprovalCrudContract.ValidateApprovalLinkResultUpdate(commentOnly).IsValid);
+
+            var approval = ResultTarget(resultKnown: true, decisionCode: "承認");
+            approval["pl_decisioncomment"] = "理由";
+            Assert.False(StandardApprovalCrudContract.ValidateApprovalLinkResultUpdate(approval).IsValid);
+        }
+
+        [Fact]
         public void 確知結果は最小入力からサーバー値を補完して保存する()
         {
             var service = SeedLink();

@@ -299,7 +299,7 @@ namespace PartnerLedger.Plugins
             if (mainOwnerOperation != null)
             {
                 var newMainOwnerId = mainOwnerOperation.Value.UserIdValue ?? Guid.Empty;
-                var currentMainOwner = targetResult.Target.CurrentRow?.GetAttributeValue<EntityReference>(PartnerStandardCreateContract.MainOwnerAttribute);
+                var currentMainOwner = targetResult.Target.CurrentRow.GetAttributeValue<EntityReference>(PartnerStandardCreateContract.MainOwnerAttribute);
                 if (currentMainOwner != null && currentMainOwner.Id == newMainOwnerId)
                     return StandardApprovalSubmitResult.Failure(requestId, StandardApprovalSubmitError.MainOwnerUnchanged);
                 if (!PartnerMainOwnerChange.IsShareableUser(service, newMainOwnerId))

@@ -7,7 +7,8 @@ PartnerLedger を自分の環境で改造するための手順です。導入し
 | もの | 使いみち |
 | --- | --- |
 | Node.js（22.12 以降の 22 系、24 系、または 26 以上） | 画面（Code App）のビルド・テスト |
-| .NET SDK 9 以降 | プラグインのビルド（.NET Framework 4.6.2 向け）とテスト（.NET 9） |
+| .NET SDK 9 以降 | プラグインのビルド（.NET Framework 4.6.2 向け） |
+| Windows と .NET Framework 4.8 以降 | プラグインのテスト |
 | Power Platform CLI（`pac`） | ソリューションのまとめ・インポート、プラグインの差し替え |
 | Python 3 | ソリューションの取り込み・書き出しの台本（`scripts/*.py`） |
 | PowerShell 7（`pwsh`） | ソリューションの構造検査（`scripts/test-solution-environment-variables.ps1`） |

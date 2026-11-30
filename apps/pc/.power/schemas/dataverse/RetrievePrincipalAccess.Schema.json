@@ -1,0 +1,53 @@
+{
+  "name": "RetrievePrincipalAccess",
+  "title": "RetrievePrincipalAccess",
+  "type": "Microsoft.PowerApps/dataverseOperation",
+  "properties": {
+    "displayName": "RetrievePrincipalAccess",
+    "swagger": {
+      "swagger": "2.0",
+      "info": {
+        "title": "RetrievePrincipalAccess",
+        "version": "1.0"
+      },
+      "basePath": "/api/data/v9.2",
+      "paths": {
+        "/systemusers({id})/Microsoft.Dynamics.CRM.RetrievePrincipalAccess": {
+          "get": {
+            "operationId": "RetrievePrincipalAccess",
+            "parameters": [
+              {
+                "name": "id",
+                "in": "path",
+                "required": true,
+                "type": "string",
+                "format": "guid",
+                "x-ms-dataverse-type": "UniqueidentifierType",
+                "x-ms-csdl-type": "Edm.Guid"
+              },
+              {
+                "name": "Target",
+                "in": "query",
+                "required": true,
+                "type": "object",
+                "x-ms-dataverse-type": "LookupType",
+                "x-ms-csdl-type": "mscrm.crmbaseentity"
+              }
+            ],
+            "responses": {
+              "200": {
+                "description": "Success",
+                "schema": {
+                  "type": "object",
+                  "x-ms-dataverse-type": "LookupType",
+                  "x-ms-csdl-type": "mscrm.RetrievePrincipalAccessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "entitySetName": "systemusers"
+}

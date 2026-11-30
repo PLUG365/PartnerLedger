@@ -320,11 +320,16 @@ describe('承認申請の画面', () => {
       approvalItem('下書き', 'partner.company-name', nameChange, '2026-09-10T00:00:00.000Z'),
       approvalItem('差戻し', 'contract.update', contractChange, '2026-09-11T00:00:00.000Z'),
     ]
-    const html = renderToStaticMarkup(<ApprovalCenterView state={{status: 'ready', items}} writeApi={writeApi} onRefresh={() => {}} />)
+    const me = '11111111-1111-4111-8111-111111111111'
+    const ownItems = items.map(item => ({...item, request: {...item.request, requestingUserId: me}}))
+    const html = renderToStaticMarkup(<ApprovalCenterView state={{status: 'ready', items: ownItems}} writeApi={writeApi} actor={{systemUserId: me, isAdministrator: false}} onRefresh={() => {}} />)
     expect((html.match(/>提出する</g) ?? []).length).toBe(1)
     expect((html.match(/>修正して再提出</g) ?? []).length).toBe(1)
     for (const text of ['対応が必要', '承認待ち', '完了', 'すべて', '休止中', '契約の更新・終了判断', '判断', '終了', '2027-03-31', 'なし', '（空欄）']) expect(html).toContain(text)
     expectPlainLanguage(html)
+    const other = renderToStaticMarkup(<ApprovalCenterView state={{status: 'ready', items: ownItems}} writeApi={writeApi} actor={{systemUserId: '22222222-2222-4222-8222-222222222222', isAdministrator: true}} onRefresh={() => {}} />)
+    expect(other).not.toContain('>提出する<')
+    expect(other).not.toContain('>修正して再提出<')
   })
 
   it('反映失敗は理由を表示して完了に分け、本人にも管理者にも操作を出さない', () => {
@@ -423,9 +428,10 @@ describe('承認申請の画面', () => {
 
   it('差戻し後に保存した未提出の修正版は、提出するボタンと修正後の内容を出す', () => {
     const rejected = approvalItem('差戻し', 'partner.company-name', nameChange)
+    const me = '11111111-1111-4111-8111-111111111111'
     const draftChange = JSON.stringify({schemaVersion: 1, target: {entity: 'pl_partner', id: partner.id}, changes: [{attribute: 'pl_name', value: '青空ソリューションズ（修正後）'}]})
-    const item: ApprovalInboxItem = {...rejected, draftSubmission: {id: 'sv-draft', requestId: rejected.request.id, name: '修正版', status: '下書き', changeSetJson: draftChange}}
-    const html = renderToStaticMarkup(<ApprovalCenterView state={{status: 'ready', items: [item]}} writeApi={writeApi} onRefresh={() => {}} />)
+    const item: ApprovalInboxItem = {...rejected, request: {...rejected.request, requestingUserId: me}, draftSubmission: {id: 'sv-draft', requestId: rejected.request.id, name: '修正版', status: '下書き', changeSetJson: draftChange}}
+    const html = renderToStaticMarkup(<ApprovalCenterView state={{status: 'ready', items: [item]}} writeApi={writeApi} actor={{systemUserId: me, isAdministrator: false}} onRefresh={() => {}} />)
     for (const text of ['>提出する<', '>修正して再提出<', '変更内容（修正後・未提出）', '青空ソリューションズ（修正後）']) expect(html).toContain(text)
     expect(html).not.toContain('青空ソリューションズ ホールディングス')
   })

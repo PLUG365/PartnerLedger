@@ -127,7 +127,7 @@ namespace PartnerLedger.Plugins
         /// Writes a trace message to the trace log.
         /// </summary>
         /// <param name="message">Message name to trace.</param>
-        void Trace(string message, [CallerMemberName] string method = null);
+        void Trace(string message, [CallerMemberName] string? method = null);
     }
 
     /// <summary>
@@ -212,7 +212,7 @@ namespace PartnerLedger.Plugins
         /// Writes a trace message to the trace log.
         /// </summary>
         /// <param name="message">Message name to trace.</param>
-        public void Trace(string message, [CallerMemberName] string method = null)
+        public void Trace(string message, [CallerMemberName] string? method = null)
         {
             if (string.IsNullOrWhiteSpace(message) || TracingService == null)
             {

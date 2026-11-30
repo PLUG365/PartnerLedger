@@ -121,7 +121,7 @@ const contractChange = (index: number, changes: Array<{ attribute: string; value
   schemaVersion: 1, target: { entity: 'pl_contract', id: id(500 + index) }, changes,
 })
 // [申請名, 種別, 状態, 取引先の番号, 申請者の番号, 申請日時, 取消理由, 提出版（状態, 版, 変更内容）, 差戻し後の未提出の修正版]
-type Submission = { status: string; version: number; json?: string }
+type Submission = { status: string; version: number; json?: string; comment?: string }
 const requestSeeds: Array<{ name: string; type: string; status: string; partner: number; user: number; at: string; reason?: string; submissions: Submission[] }> = [
   { name: '会社名の変更（見本商事）', type: 'partner.company-name', status: '下書き', partner: 0, user: 0, at: '2026-11-27T09:30:00Z',
     submissions: [{ status: '下書き', version: 1, json: ownerChange(0, 'pl_name', '株式会社見本商事ホールディングス') }] },
@@ -138,7 +138,9 @@ const requestSeeds: Array<{ name: string; type: string; status: string; partner:
   { name: '会社名の変更（反映済み）', type: 'partner.company-name', status: '反映済み', partner: 0, user: 0, at: '2026-11-20T09:00:00Z',
     submissions: [{ status: '承認済み', version: 1, json: ownerChange(0, 'pl_name', '株式会社見本商事') }] },
   { name: '取引状態の変更（終了）', type: 'partner.trading-status', status: '却下', partner: 6, user: 0, at: '2026-11-19T09:00:00Z',
-    submissions: [{ status: '提出済み', version: 1, json: ownerChange(6, 'pl_tradingstatuscode', 100000003) }] },
+    submissions: [{ status: '却下', version: 1, comment: '取引先から回答が届いてから、もう一度申請してください。', json: ownerChange(6, 'pl_tradingstatuscode', 100000003) }] },
+  { name: '取引の再開（終了商会）', type: 'partner.trading-status', status: '提出中', partner: 6, user: 0, at: '2026-11-28T09:00:00Z',
+    submissions: [{ status: '提出済み', version: 1, json: ownerChange(6, 'pl_tradingstatuscode', 100000001) }] },
   { name: '住所の変更（取消）', type: 'partner.address', status: '取消', partner: 4, user: 2, at: '2026-11-18T09:00:00Z', reason: '承認者が長期休職中のため、いったん取り消して再申請する。理由が長い場合の折り返し確認用の文章です。',
     submissions: [{ status: '提出済み', version: 1, json: ownerChange(4, 'pl_address', '北海道札幌市北区') }] },
   { name: '代表電話の変更（反映失敗）', type: 'partner.phone', status: '反映失敗', partner: 0, user: 0, at: '2026-11-17T09:00:00Z', reason: '対象の取引先が別の申請で更新されていたため反映できませんでした。',
@@ -157,6 +159,7 @@ const submissionVersions: Row[] = requestSeeds.flatMap((seed, i) => seed.submiss
   pl_submissionversionid: id(400 + i * 10 + j), pl_name: `${seed.name} 第${submission.version}版`, pl_submissionstatuscode: submission.status,
   pl_versionnumber: submission.version, pl_fixedat: seed.at, pl_submittedat: submission.status === '下書き' ? null : seed.at,
   pl_changesetjson: submission.json ?? null, _pl_requestlookup_value: id(300 + i), statecode: 0,
+  pl_decisioncomment: submission.comment ?? null,
 })))
 
 // ---- 共有設定 ----

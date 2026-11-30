@@ -5,7 +5,7 @@ namespace PartnerLedger.Plugins
 {
     /// <summary>
     /// グループ承認の結果を、標準のpl_ApprovalLink Updateから受け取る境界。
-    /// 呼出し元は結果の確知性と判定値だけを渡し、外部要求キー・状態・時刻は
+    /// 呼出し元は結果の確知性、判定値、差戻し・却下のコメントを渡し、外部要求キー・状態・時刻は
     /// 保存済みLinkとサーバー実行時刻から解決する。対象行の更新や承認状態の確定は行わない。
     /// </summary>
     public static class StandardApprovalResultService
@@ -120,6 +120,10 @@ namespace PartnerLedger.Plugins
             }
 
             var normalizedDecisionCode = resultKnown ? decision.ToString() : null;
+            var includesComment = target.Attributes.Contains("pl_decisioncomment");
+            var comment = target.GetAttributeValue<string>("pl_decisioncomment")?.Trim();
+            if (string.IsNullOrEmpty(comment)) comment = null;
+            if (includesComment) target["pl_decisioncomment"] = comment;
             var idempotencyKey = BuildIdempotencyKey(link.Id, resultKnown, normalizedDecisionCode);
             var logName = ResultLogName(link.Id, normalizedDecisionCode);
             var replay = OperationLogRepository.FindApproval(service, OperationCode, idempotencyKey);
@@ -129,6 +133,7 @@ namespace PartnerLedger.Plugins
                 var sameCurrentState = replay.TargetRequestId == link.RequestId.Value
                     && replay.TargetSubmissionVersionId == link.SubmissionVersionId.Value
                     && string.Equals(replay.Name, logName, StringComparison.Ordinal)
+                    && (!includesComment || string.Equals(link.DecisionComment, comment, StringComparison.Ordinal))
                     && IsCurrentResultState(link, expectedStatus, resultKnown, normalizedDecisionCode);
                 return sameCurrentState
                     ? Success(link.Id, link.Status, resultKnown, isReplay: true)

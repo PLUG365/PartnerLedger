@@ -80,7 +80,7 @@ public sealed class StandardApprovalDecisionMarkerTests
         {
             if (targetMethod is null || !targetMethod.Name.StartsWith("get_", StringComparison.Ordinal))
                 throw new NotSupportedException(targetMethod?.Name);
-            Values.TryGetValue(targetMethod.Name[4..], out var value);
+            Values.TryGetValue(targetMethod.Name.Substring(4), out var value);
             return value;
         }
     }

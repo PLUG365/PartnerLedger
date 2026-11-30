@@ -25,6 +25,7 @@ namespace PartnerLedger.Plugins
         {
             "pl_linkstatuscode",
             "pl_decisioncode",
+            "pl_decisioncomment",
             "pl_resultknown",
             "pl_decidedat",
             "pl_responseat",

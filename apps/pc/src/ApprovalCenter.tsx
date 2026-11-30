@@ -16,9 +16,9 @@ import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { Inbox } from 'lucide-react'
-import { approvalCancellationAction, type ApprovalActor } from './approvalActor'
+import { approvalCancellationAction, isApprovalRequester, type ApprovalActor } from './approvalActor'
 import type { ApprovalInboxItem, ApprovalReadLoadState } from './approvalReadModel'
-import { approvalRequestTypeLabels, changeAttributeLabel, choiceLabels, dateAttributes, filterLabels, formatApprovalDate, formatChangeValue, parseChangeSet, saveResubmissionDraft, sortApprovalItems, statusGroup, statusReasonLabel, writeErrorMessage, type ApprovalFilter, type ChangeValue, type ParsedChangeSet } from './approvalPresentation'
+import { approvalRequestTypeLabels, approvalWaitingTime, changeAttributeLabel, choiceLabels, dateAttributes, filterLabels, formatApprovalDate, formatChangeValue, parseChangeSet, saveResubmissionDraft, sortApprovalItems, statusGroup, statusReasonLabel, writeErrorMessage, type ApprovalFilter, type ChangeValue, type ParsedChangeSet } from './approvalPresentation'
 import { LoadError, Loading } from './screens/shared/components'
 import type { StandardApprovalWriteApi } from './standardApprovalTransitionApi'
 import { RefreshButton, SearchField } from './TableControls'
@@ -49,6 +49,7 @@ function ResubmitForm({item, changeSet, api, users = [], onCancel, onDone}: {ite
   const [error, setError] = useState('')
   const set = (attribute: string, value: ChangeValue) => setValues(current => ({...current, [attribute]: value}))
 
+  const draftOnly = item.request.status === '下書き'
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (saving) return
@@ -75,6 +76,10 @@ function ResubmitForm({item, changeSet, api, users = [], onCancel, onDone}: {ite
       setSaving(false)
       return
     }
+    if (draftOnly) {
+      onDone('下書きを更新しました。')
+      return
+    }
     try {
       await api.submit({requestId: item.request.id})
       onDone('修正して再提出しました。')
@@ -86,7 +91,7 @@ function ResubmitForm({item, changeSet, api, users = [], onCancel, onDone}: {ite
   return <Card variant="muted" padding={4}>
     <form className="approval-resubmit-form" onSubmit={event => void submit(event)}>
       <VStack gap={4}>
-        <Heading level={4}>内容を修正して再提出</Heading>
+        <Heading level={4}>{draftOnly ? '下書きを編集' : '内容を修正して再提出'}</Heading>
         <VStack gap={3}>
           {changeSet.changes.map(change => {
             const label = changeAttributeLabel(changeSet.target.entity, change.attribute)
@@ -147,7 +152,7 @@ function ResubmitForm({item, changeSet, api, users = [], onCancel, onDone}: {ite
         {error && <Banner status="error" role="alert" title={error}/>}
         <HStack gap={2} hAlign="end" wrap="wrap">
           <Button type="button" variant="secondary" label="キャンセル" onClick={onCancel} isDisabled={saving}/>
-          <Button type="submit" variant="primary" label={saving ? '再提出中…' : '再提出する'} isLoading={saving} isDisabled={saving}/>
+          <Button type="submit" variant="primary" label={saving ? '保存中…' : draftOnly ? '下書きを更新' : '再提出する'} isLoading={saving} isDisabled={saving}/>
         </HStack>
       </VStack>
     </form>
@@ -160,7 +165,7 @@ const cancellationLabels = {
   'administrator-cancel': {open: '取り消す', confirm: '承認申請を取り消す', busy: '取消中…', reason: '取消の理由', done: '承認申請を取り消しました。承認者に届いた承認依頼は残りますが、応答しても反映されません。'},
 } as const
 
-export function ApprovalRequestCard({item, api, actor, users = [], onChanged}: {item: ApprovalInboxItem; api?: StandardApprovalWriteApi; actor?: ApprovalActor; users?: ApprovalUser[]; onChanged?: (message: string) => void}) {
+export function ApprovalRequestCard({item, api, actor, users = [], onChanged, onRestart, onApprovers, onReviewSharing}: {item: ApprovalInboxItem; api?: StandardApprovalWriteApi; actor?: ApprovalActor; users?: ApprovalUser[]; onChanged?: (message: string) => void; onRestart?: (item: ApprovalInboxItem) => void; onApprovers?: () => void; onReviewSharing?: (partnerId: string) => void}) {
   const {request, latestSubmission, draftSubmission} = item
   const changeSet = parseChangeSet((draftSubmission ?? latestSubmission)?.changeSetJson)
   const [busy, setBusy] = useState(false)
@@ -168,8 +173,13 @@ export function ApprovalRequestCard({item, api, actor, users = [], onChanged}: {
   const [resubmitting, setResubmitting] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [reason, setReason] = useState('')
-  const canSubmitDraft = Boolean(api && (request.status === '下書き' || request.status === '差戻し') && draftSubmission)
-  const canResubmit = Boolean(api && request.status === '差戻し' && changeSet)
+  const ownRequest = isApprovalRequester(request, actor)
+  const canSubmitDraft = Boolean(api && ownRequest && (request.status === '下書き' || request.status === '差戻し') && draftSubmission)
+  const canResubmit = Boolean(api && ownRequest && request.status === '差戻し' && changeSet)
+  const canEditDraft = Boolean(api && ownRequest && request.status === '下書き' && draftSubmission && changeSet)
+  const canRestart = Boolean(ownRequest && request.partnerId && onRestart && ['取消', '反映失敗', '却下'].includes(request.status))
+  const waitingTime = approvalWaitingTime(item)
+  const canReviewSharing = ownRequest && request.status === '反映済み' && request.requestType === 'partner.main-owner' && request.partnerId && onReviewSharing
   const cancellation = api?.cancel ? approvalCancellationAction(request, actor) : undefined
   const labels = cancellation ? cancellationLabels[cancellation.kind] : undefined
   const reasonMissing = Boolean(cancellation?.reasonRequired && !reason.trim())
@@ -211,11 +221,18 @@ export function ApprovalRequestCard({item, api, actor, users = [], onChanged}: {
           <Text type="supporting" color="secondary" wordBreak="break-word">{approvalRequestTypeLabels[request.requestType] ?? request.requestType}{request.partnerName ? ` · ${request.partnerName}` : ''}</Text>
         </VStack>
         <HStack gap={2} vAlign="center" hAlign="end" wrap="wrap" className="approval-card-actions">
-          {canSubmitDraft && <Button variant="primary" size="sm" type="button" label={busy ? '提出中…' : '提出する'} isLoading={busy} isDisabled={busy} onClick={() => void submitDraft()}/>}
+          {canSubmitDraft && !resubmitting && <Button variant="primary" size="sm" type="button" label={busy ? '提出中…' : '提出する'} isLoading={busy} isDisabled={busy} onClick={() => void submitDraft()}/>}
+          {canEditDraft && !resubmitting && <Button variant="secondary" size="sm" type="button" label="下書きを編集" onClick={() => setResubmitting(true)}/>}
           {canResubmit && !resubmitting && <Button variant="primary" size="sm" type="button" label="修正して再提出" onClick={() => setResubmitting(true)}/>}
-          {labels && !cancelOpen && <Button variant="secondary" size="sm" type="button" label={labels.open} onClick={() => setCancelOpen(true)}/>}
+          {canRestart && <Button variant="secondary" size="sm" type="button" label="申請を作り直す" onClick={() => onRestart?.(item)}/>}
+          {canReviewSharing && <Button variant="secondary" size="sm" type="button" label="引き継ぎの共有を確認" onClick={() => { if (request.partnerId) onReviewSharing(request.partnerId) }}/> }
+          {labels && !cancelOpen && !resubmitting && <Button variant="secondary" size="sm" type="button" label={labels.open} onClick={() => setCancelOpen(true)}/>}
         </HStack>
       </HStack>
+      {waitingTime && <HStack gap={3} wrap="wrap" vAlign="center">
+        <Text type="supporting" color="secondary">承認待ち {waitingTime.days}日 · 期限の目安 {waitingTime.deadline}</Text>
+        {onApprovers && <Button type="button" variant="ghost" label="承認者を確認" className="approval-follow-up" onClick={onApprovers}/>}
+      </HStack>}
       <HStack gap={4} wrap="wrap">
         <Text type="supporting" color="secondary">申請者：<PersonName userId={request.requestingUserId} name={request.requestingUserName}/></Text>
         <Text type="supporting" color="secondary">申請日時：{formatApprovalDate(request.requestedAt)}</Text>
@@ -251,12 +268,18 @@ export function ApprovalRequestCard({item, api, actor, users = [], onChanged}: {
         </VStack>
       </Card>}
       {error && <Banner status="error" role="alert" title={error}/>}
+      {latestSubmission?.decisionComment && (request.status === '却下' || request.status === '差戻し') && <Card variant="muted" padding={4}>
+        <VStack gap={1}>
+          <Text type="supporting" weight="semibold">承認者のコメント</Text>
+          <Text wordBreak="break-word" style={{whiteSpace: 'pre-wrap'}}>{latestSubmission.decisionComment}</Text>
+        </VStack>
+      </Card>}
       {request.cancellationReason && <Banner status={request.status === '反映失敗' ? 'error' : 'info'} title={`${statusReasonLabel(request.status)}：${request.cancellationReason}`}/>}
     </VStack>
   </article>
 }
 
-export function ApprovalCenterView({state, writeApi, actor, focusRequestId, users = [], onRefresh}: {state: ApprovalReadLoadState; writeApi?: StandardApprovalWriteApi; actor?: ApprovalActor; focusRequestId?: string; users?: ApprovalUser[]; onRefresh: () => void}) {
+export function ApprovalCenterView({state, writeApi, actor, focusRequestId, users = [], onRefresh, onRestart, onApprovers, onReviewSharing}: {state: ApprovalReadLoadState; writeApi?: StandardApprovalWriteApi; actor?: ApprovalActor; focusRequestId?: string; users?: ApprovalUser[]; onRefresh: () => void; onRestart?: (item: ApprovalInboxItem) => void; onApprovers?: () => void; onReviewSharing?: (partnerId: string) => void}) {
   const [filter, setFilter] = useState<ApprovalFilter>('all')
   const [message, setMessage] = useState('')
   const [query, setQuery] = useState('')
@@ -303,14 +326,14 @@ export function ApprovalCenterView({state, writeApi, actor, focusRequestId, user
         ? <div className="approval-focus">
           <VStack gap={2} paddingBlockStart={3}>
             <Banner status="info" title="承認依頼のリンクから開いた申請"/>
-            <ApprovalRequestCard item={focused} api={writeApi} actor={actor} users={users} onChanged={handleChanged}/>
+            <ApprovalRequestCard item={focused} api={writeApi} actor={actor} users={users} onChanged={handleChanged} onRestart={onRestart} onApprovers={onApprovers} onReviewSharing={onReviewSharing}/>
           </VStack>
         </div>
         : <VStack paddingInline={5} paddingBlockStart={3}>
           <Banner status="warning" role="status" title="リンクの申請が見つかりませんでした。閲覧できる権限がないか、申請が無くなっている可能性があります。"/>
         </VStack>)}
       {state.status === 'ready' && <div className="approval-list">
-        {listed.map(item => <ApprovalRequestCard key={item.request.id} item={item} api={writeApi} actor={actor} users={users} onChanged={handleChanged}/>)}
+        {listed.map(item => <ApprovalRequestCard key={item.request.id} item={item} api={writeApi} actor={actor} users={users} onChanged={handleChanged} onRestart={onRestart} onApprovers={onApprovers} onReviewSharing={onReviewSharing}/>)}
         {!listed.length && <EmptyState isCompact headingLevel={3} icon={<Inbox size={24} aria-hidden="true" strokeWidth={1.8}/>} title="該当する申請はありません。"/>}
         {filter === 'pending' && <Banner status="info" title="承認はTeams・Outlookの承認依頼から行います。"/>}
       </div>}

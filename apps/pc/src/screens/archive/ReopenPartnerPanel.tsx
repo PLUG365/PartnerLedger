@@ -26,12 +26,14 @@ export type ReopenPartnerApis = {
  * 終了した取引先の取引を再開する（B、2026-11-29）。
  * 取引状態の変更そのもので、承認設定がONなら申請、OFFなら直接更新。新しい書込み経路は作らない。
  */
-export function ReopenPartnerPanel({partnerId, partnerName, apis, onCancel, onReopened}: {
+export function ReopenPartnerPanel({partnerId, partnerName, apis, onCancel, onReopened, onApprovalSaved, onOpenApproval}: {
   partnerId: string
   partnerName: string
   apis: ReopenPartnerApis
   onCancel: () => void
   onReopened: (partnerId: string) => void
+  onApprovalSaved?: (result: {requestId: string; submitted?: boolean}) => void
+  onOpenApproval?: (requestId?: string) => void
 }) {
   const [state, setState] = useState<{status: 'loading'} | {status: 'ready'; partner: PartnerDirectoryItem; policy: ContractApprovalPolicy} | {status: 'error'; message: string}>({status: 'loading'})
 
@@ -63,6 +65,8 @@ export function ReopenPartnerPanel({partnerId, partnerName, apis, onCancel, onRe
       beforeSave={async () => { await apis.loadEndedPartner(partnerId) }}
       onCancel={onCancel}
       onUpdated={onReopened}
+      onApprovalSaved={onApprovalSaved}
+      onOpenApproval={onOpenApproval}
     />}
   </Card>
 }

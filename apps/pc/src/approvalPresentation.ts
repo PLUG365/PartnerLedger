@@ -69,8 +69,21 @@ export function statusReasonLabel(status: string) {
 }
 
 export function formatApprovalDate(value?: string) {
-  if (!value) return '—'
-  return new Intl.DateTimeFormat('ja-JP', {dateStyle: 'short', timeStyle: 'short'}).format(new Date(value))
+  const date = value ? new Date(value) : undefined
+  if (!date || !Number.isFinite(date.getTime())) return '—'
+  return new Intl.DateTimeFormat('ja-JP', {dateStyle: 'short', timeStyle: 'short'}).format(date)
+}
+
+const millisecondsPerDay = 24 * 60 * 60 * 1000
+
+export function approvalWaitingTime(item: ApprovalInboxItem, now = Date.now()) {
+  if (item.request.status !== '提出中') return undefined
+  const submitted = Date.parse(item.latestSubmission?.submittedAt ?? item.request.requestedAt ?? '')
+  if (!Number.isFinite(submitted)) return undefined
+  return {
+    days: Math.max(0, Math.floor((now - submitted) / millisecondsPerDay)),
+    deadline: formatApprovalDate(new Date(submitted + 21 * millisecondsPerDay).toISOString()),
+  }
 }
 
 export function writeErrorMessage(error: unknown, fallback: string) {

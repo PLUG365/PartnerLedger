@@ -196,6 +196,11 @@ $topActions = $approvalFlow.properties.definition.actions
 $initAssignees = $topActions.Init_approval_assignees
 $approverTeam = $bridgeActions.Get_approver_team
 $approverMembers = $bridgeActions.List_approver_members
+$cachedMembersGate = $bridgeActions.If_member_list_was_cached
+$membersRetry = $cachedMembersGate.actions.Read_group_members_again
+$firstCacheFlag = "toLower(string(coalesce(outputs('List_approver_members')?['headers']?['x-ms-apihub-cached-response'], '')))"
+$retryCacheFlag = "toLower(string(coalesce(outputs('Read_group_members_again')?['headers']?['x-ms-apihub-cached-response'], '')))"
+$expectedMemberSource = "@if(equals($firstCacheFlag, 'true'), if(and(equals(actions('Read_group_members_again')?['status'], 'Succeeded'), equals($retryCacheFlag, 'false'), empty(body('Read_group_members_again')?['@odata.nextLink']), less(length(coalesce(body('Read_group_members_again')?['value'], json('[]'))), 998)), coalesce(body('Read_group_members_again')?['value'], json('[]')), json('[]')), coalesce(body('List_approver_members')?['value'], json('[]')))"
 $filterMembers = $bridgeActions.Filter_approver_members
 $selectAddresses = $bridgeActions.Select_approver_addresses
 $membersFound = $bridgeActions.If_members_found
@@ -227,12 +232,21 @@ if ($null -eq $initAssignees -or $null -eq $approverTeam -or $null -eq $approver
     [int]$approverMembers.inputs.parameters.'$top' -ne 999 -or
     (Get-RunAfterNames $approverMembers) -cne 'Get_approver_team' -or
     (Get-RunAfterStatuses $approverMembers 'Get_approver_team') -cne 'Succeeded' -or
+    $cachedMembersGate.type -cne 'If' -or
+    $cachedMembersGate.expression.equals[0] -cne "@$firstCacheFlag" -or
+    $cachedMembersGate.expression.equals[1] -cne 'true' -or
+    (Get-RunAfterNames $cachedMembersGate) -cne 'List_approver_members' -or
+    (Get-RunAfterStatuses $cachedMembersGate 'List_approver_members') -cne 'Succeeded' -or
+    $membersRetry.inputs.host.connectionName -cne $approverMembers.inputs.host.connectionName -or
+    $membersRetry.inputs.host.operationId -cne 'ListGroupMembers' -or
+    $membersRetry.inputs.parameters.groupId -cne $approverMembers.inputs.parameters.groupId -or
+    [int]$membersRetry.inputs.parameters.'$top' -ne 998 -or
     $filterMembers.type -cne 'Query' -or
-    $filterMembers.inputs.from -cne "@coalesce(body('List_approver_members')?['value'], json('[]'))" -or
+    $filterMembers.inputs.from -cne $expectedMemberSource -or
     # ゲスト（UPNに#EXT#）はDataverseのチーム（メンバーシップの種類「メンバー」）に入らず、申請を開けないので除く。
     $filterMembers.inputs.where -cne "@and(not(contains(toLower(coalesce(item()?['userPrincipalName'], '')), '#ext#')), not(empty(coalesce(item()?['mail'], item()?['userPrincipalName'], ''))))" -or
-    (Get-RunAfterNames $filterMembers) -cne 'List_approver_members' -or
-    (Get-RunAfterStatuses $filterMembers 'List_approver_members') -cne 'Succeeded' -or
+    (Get-RunAfterNames $filterMembers) -cne 'If_member_list_was_cached' -or
+    (Get-RunAfterStatuses $filterMembers 'If_member_list_was_cached') -cne 'Failed|Succeeded|TimedOut' -or
     $selectAddresses.type -cne 'Select' -or
     $selectAddresses.inputs.from -cne "@body('Filter_approver_members')" -or
     $selectAddresses.inputs.select -cne "@toLower(coalesce(item()?['mail'], item()?['userPrincipalName']))" -or
@@ -391,11 +405,34 @@ if ($startApproval.limit.timeout -cne 'P21D' -or
     throw 'Approval Bridge must time out after 21 days and cancel only a still-submitted request, with a reason, through the standard request update.'
 }
 $ifApproved = $cancelledGuard.else.actions.If_approved
-if ($ifApproved.expression.equals[0] -cne "@body('Start_group_approval')?['outcome']" -or
-    $ifApproved.expression.equals[1] -cne 'Approve' -or
-    $ifApproved.else.actions.If_rejected.expression.equals[0] -cne "@body('Start_group_approval')?['outcome']" -or
-    $ifApproved.else.actions.If_rejected.expression.equals[1] -cne 'Reject') {
-    throw 'Approval Bridge Approve and Reject branches must continue to consume the same single group Approval response.'
+$nonApproval = $ifApproved.else.actions.If_rejected
+$outcome = "@body('Start_group_approval')?['outcome']"
+$comments = "@take(trim(coalesce(body('Start_group_approval')?['responses']?[0]?['comments'], '')), 1000)"
+$nonApprovalTerms = @($nonApproval.expression.or)
+$nonApprovalWrites = @($nonApproval.actions.PSObject.Properties.Value | Where-Object {$_.inputs.host.operationId -eq 'UpdateOnlyRecord'})
+if ($startParams.approvalType -cne 'CustomResponse' -or
+    ($startParams.'WebhookApprovalCreationInput/responseOptions' -join '|') -cne '承認|却下|差戻し' -or
+    $ifApproved.expression.equals[0] -cne $outcome -or
+    $ifApproved.expression.equals[1] -cne '承認' -or
+    $nonApprovalTerms.Count -ne 2 -or
+    $nonApprovalTerms[0].equals[0] -cne $outcome -or
+    $nonApprovalTerms[1].equals[0] -cne $outcome -or
+    $nonApprovalTerms[0].equals[1] -cne '却下' -or
+    $nonApprovalTerms[1].equals[1] -cne '差戻し' -or
+    $nonApprovalWrites.Count -ne 2 -or
+    ((ConvertTo-Json -Depth 20 $nonApproval.else) -match 'UpdateOnlyRecord')) {
+    throw 'Approval Bridge must accept only the three exact responses and skip unknown outcomes.'
+}
+foreach ($write in $nonApprovalWrites) {
+    $resultInput = $write.inputs.parameters
+    if ($resultInput.entityName -cne 'pl_approvallinks' -or
+        $resultInput.recordId -cne "@body('Get_approval_link')?['pl_approvallinkid']" -or
+        $resultInput.item.pl_resultknown -ne $true -or
+        $resultInput.item.pl_decisioncode -cne $outcome -or
+        $resultInput.item.pl_decisioncomment -cne $comments -or
+        @($resultInput.item.PSObject.Properties).Count -ne 3) {
+        throw 'Approval Bridge must associate the same bounded comment and outcome with the link in both attempts.'
+    }
 }
 # 2026-09-26（A＋C）：承認結果の書込みが成功した後に申請を読み直し、反映失敗なら申請者へメールする。
 # 書込み（初回または再試行）が成功したときだけ読み直し、それ以外の申請状態では何も送らない。

@@ -23,7 +23,7 @@ namespace PartnerLedger.Plugins.Tests
                     return text.IndexOf("ds_application", StringComparison.OrdinalIgnoreCase) >= 0
                         || text.IndexOf("pl_applicationlookup", StringComparison.OrdinalIgnoreCase) >= 0;
                 })
-                .Select(path => Path.GetRelativePath(solution, path))
+                .Select(path => path.Substring(solution.Length + 1))
                 .ToList();
 
             Assert.Empty(offending);
@@ -42,8 +42,9 @@ namespace PartnerLedger.Plugins.Tests
         [Fact]
         public void 環境変数の値ファイルをSolutionへ含めない()
         {
-            var values = Directory.EnumerateFiles(SolutionDirectory(), "environmentvariablevalues.json", SearchOption.AllDirectories)
-                .Select(path => Path.GetRelativePath(SolutionDirectory(), path))
+            var solution = SolutionDirectory();
+            var values = Directory.EnumerateFiles(solution, "environmentvariablevalues.json", SearchOption.AllDirectories)
+                .Select(path => path.Substring(solution.Length + 1))
                 .ToList();
 
             Assert.Empty(values);

@@ -157,13 +157,18 @@
                   "operationId": "StartAndWaitForAnApproval"
                 },
                 "parameters": {
-                  "approvalType": "Basic",
+                  "approvalType": "CustomResponse",
                   "WebhookApprovalCreationInput/title": "PartnerLedger 承認: @{if(empty(body('Get_submission_version')?['pl_approvaltitle']), body('Get_request')?['pl_name'], body('Get_submission_version')?['pl_approvaltitle'])}",
                   "WebhookApprovalCreationInput/assignedTo": "@variables('approval_assignees')",
                   "WebhookApprovalCreationInput/details": "申請者：@{body('Get_request')?['_pl_requestinguserlookup_value@OData.Community.Display.V1.FormattedValue']}\n\n@{if(empty(body('Get_submission_version')?['pl_changesummary']), concat('提出版: ', body('Get_submission_version')?['pl_name']), replace(body('Get_submission_version')?['pl_changesummary'], decodeUriComponent('%0A'), concat(decodeUriComponent('%0A'), decodeUriComponent('%0A'))))}\n\n内容はPartnerLedgerの「承認申請」でも確認できます（下のリンクから開けます）。申請がPartnerLedgerで取り消された場合、この承認依頼に応答しても反映されません。",
                   "WebhookApprovalCreationInput/enableNotifications": true,
                   "WebhookApprovalCreationInput/itemLink": "@if(empty(outputs('Compose_app_link')), 'https://apps.powerapps.com/', outputs('Compose_app_link'))",
-                  "WebhookApprovalCreationInput/itemLinkDescription": "PartnerLedgerで申請を開く"
+                  "WebhookApprovalCreationInput/itemLinkDescription": "PartnerLedgerで申請を開く",
+                  "WebhookApprovalCreationInput/responseOptions": [
+                    "承認",
+                    "却下",
+                    "差戻し"
+                  ]
                 }
               },
               "limit": {
@@ -403,7 +408,8 @@
                                   "recordId": "@body('Get_approval_link')?['pl_approvallinkid']",
                                   "item": {
                                     "pl_resultknown": true,
-                                    "pl_decisioncode": "却下"
+                                    "pl_decisioncode": "@body('Start_group_approval')?['outcome']",
+                                    "pl_decisioncomment": "@take(trim(coalesce(body('Start_group_approval')?['responses']?[0]?['comments'], '')), 1000)"
                                   }
                                 }
                               }
@@ -441,7 +447,8 @@
                                   "recordId": "@body('Get_approval_link')?['pl_approvallinkid']",
                                   "item": {
                                     "pl_resultknown": true,
-                                    "pl_decisioncode": "却下"
+                                    "pl_decisioncode": "@body('Start_group_approval')?['outcome']",
+                                    "pl_decisioncomment": "@take(trim(coalesce(body('Start_group_approval')?['responses']?[0]?['comments'], '')), 1000)"
                                   }
                                 }
                               }
@@ -453,14 +460,24 @@
                               "Leave_link_unresolved": {
                                 "runAfter": {},
                                 "type": "Compose",
-                                "inputs": "承認結果がApprove/Reject以外のため、ApprovalLinkを更新しない。"
+                                "inputs": "承認・却下・差戻し以外の応答のため、申請を更新しません。"
                               }
                             }
                           },
                           "expression": {
-                            "equals": [
-                              "@body('Start_group_approval')?['outcome']",
-                              "Reject"
+                            "or": [
+                              {
+                                "equals": [
+                                  "@body('Start_group_approval')?['outcome']",
+                                  "却下"
+                                ]
+                              },
+                              {
+                                "equals": [
+                                  "@body('Start_group_approval')?['outcome']",
+                                  "差戻し"
+                                ]
+                              }
                             ]
                           },
                           "type": "If"
@@ -470,7 +487,7 @@
                     "expression": {
                       "equals": [
                         "@body('Start_group_approval')?['outcome']",
-                        "Approve"
+                        "承認"
                       ]
                     },
                     "type": "If"
@@ -641,15 +658,51 @@
                 }
               }
             },
-            "Filter_approver_members": {
+            "If_member_list_was_cached": {
               "runAfter": {
                 "List_approver_members": [
                   "Succeeded"
                 ]
               },
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@toLower(string(coalesce(outputs('List_approver_members')?['headers']?['x-ms-apihub-cached-response'], '')))",
+                  "true"
+                ]
+              },
+              "actions": {
+                "Read_group_members_again": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365groups",
+                      "connectionName": "shared_office365groups",
+                      "operationId": "ListGroupMembers"
+                    },
+                    "parameters": {
+                      "groupId": "@body('Get_approver_team')?['azureactivedirectoryobjectid']",
+                      "$top": 998
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            },
+            "Filter_approver_members": {
+              "runAfter": {
+                "If_member_list_was_cached": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
               "type": "Query",
               "inputs": {
-                "from": "@coalesce(body('List_approver_members')?['value'], json('[]'))",
+                "from": "@if(equals(toLower(string(coalesce(outputs('List_approver_members')?['headers']?['x-ms-apihub-cached-response'], ''))), 'true'), if(and(equals(actions('Read_group_members_again')?['status'], 'Succeeded'), equals(toLower(string(coalesce(outputs('Read_group_members_again')?['headers']?['x-ms-apihub-cached-response'], ''))), 'false'), empty(body('Read_group_members_again')?['@odata.nextLink']), less(length(coalesce(body('Read_group_members_again')?['value'], json('[]'))), 998)), coalesce(body('Read_group_members_again')?['value'], json('[]')), json('[]')), coalesce(body('List_approver_members')?['value'], json('[]')))",
                 "where": "@and(not(contains(toLower(coalesce(item()?['userPrincipalName'], '')), '#ext#')), not(empty(coalesce(item()?['mail'], item()?['userPrincipalName'], ''))))"
               }
             },

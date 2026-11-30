@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <CanvasApp xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <Name>pl_partnerledger_b51b4</Name>
-  <AppVersion>2026-11-29T01:35:33Z</AppVersion>
+  <AppVersion>2026-11-30T03:26:09Z</AppVersion>
   <Status>Ready</Status>
   <CreatedByClientVersion>0.0.0.0</CreatedByClientVersion>
   <MinClientVersion>0.0.0.0</MinClientVersion>
@@ -28,9 +28,15 @@
   <IsCustomizable>1</IsCustomizable>
   <CodeAppPackageUris>
     <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/index.html_ContentType_text/html</CodeAppPackageUri>
-    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/SwipeActionsLayer-DKLu5yvy.js_ContentType_application/javascript</CodeAppPackageUri>
-    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/Tooltip-035d0DfA.js_ContentType_application/javascript</CodeAppPackageUri>
-    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/index-B6VQRG3Q.css_ContentType_text/css</CodeAppPackageUri>
-    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/index-CFDyd9c8.js_ContentType_application/javascript</CodeAppPackageUri>
+    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/ApprovalCenter-1HJUO5Zi.js_ContentType_application/javascript</CodeAppPackageUri>
+    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/SwipeActionsLayer-Bd0xrq_w.js_ContentType_application/javascript</CodeAppPackageUri>
+    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/astryx-calendar-BzmoSJKM.js_ContentType_application/javascript</CodeAppPackageUri>
+    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/astryx-date-input-B95OKFC1.js_ContentType_application/javascript</CodeAppPackageUri>
+    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/astryx-select-Z7-ddEqp.js_ContentType_application/javascript</CodeAppPackageUri>
+    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/astryx-sheet-CJQQHyQl.js_ContentType_application/javascript</CodeAppPackageUri>
+    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/index-CLfWEAuQ.js_ContentType_application/javascript</CodeAppPackageUri>
+    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/index-I9bIvdME.css_ContentType_text/css</CodeAppPackageUri>
+    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/power-apps-BmqNJ0Jz.js_ContentType_application/javascript</CodeAppPackageUri>
+    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/react-DZ1wALnK.js_ContentType_application/javascript</CodeAppPackageUri>
   </CodeAppPackageUris>
 </CanvasApp>

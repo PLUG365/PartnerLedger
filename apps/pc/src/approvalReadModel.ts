@@ -10,6 +10,7 @@ export type ApprovalRequestSummary = {
   cancellationReason?: string
   requestedAt?: string
   partnerId?: string
+  contractId?: string
   partnerName?: string
   requestingUserId?: string
   requestingUserName?: string
@@ -25,6 +26,7 @@ export type ApprovalSubmissionSummary = {
   fixedAt?: string
   submittedAt?: string
   changeSetJson?: string
+  decisionComment?: string
 }
 
 export type ApprovalInboxItem = {
@@ -157,6 +159,7 @@ export function parseApprovalRequestRecord(value: unknown): ApprovalRequestSumma
     cancellationReason: optionalString(record, 'pl_cancellationreason'),
     requestedAt: optionalIsoDate(record, 'pl_requestedat'),
     partnerId: optionalGuid(record, '_pl_partnerlookup_value'),
+    contractId: optionalGuid(record, '_pl_contractlookup_value'),
     partnerName: resolveLabel(record, 'pl_partnerlookupname', formattedPartnerLookupName),
     requestingUserId: optionalGuid(record, '_pl_requestinguserlookup_value'),
     requestingUserName: resolveLabel(record, 'pl_requestinguserlookupname', formattedRequestingUserLookupName),
@@ -176,6 +179,7 @@ export function parseApprovalSubmissionVersionRecord(value: unknown): ApprovalSu
     fixedAt: optionalIsoDate(record, 'pl_fixedat'),
     submittedAt: optionalIsoDate(record, 'pl_submittedat'),
     changeSetJson: optionalString(record, 'pl_changesetjson'),
+    decisionComment: optionalString(record, 'pl_decisioncomment'),
   }
 }
 
@@ -207,8 +211,8 @@ export function createApprovalInboxModel(requestRows: unknown[], submissionRows:
     // A version without an accessible parent is not displayed. This prevents
     // a partial ACL response from becoming an orphaned detail in the UI.
     if (!requestIds.has(submission.requestId)) continue
-    latestByRequest.set(submission.requestId, latestSubmission(latestByRequest.get(submission.requestId), submission))
-    if (submission.status === '下書き') draftByRequest.set(submission.requestId, latestSubmission(draftByRequest.get(submission.requestId), submission))
+    const versions = submission.status === '下書き' ? draftByRequest : latestByRequest
+    versions.set(submission.requestId, latestSubmission(versions.get(submission.requestId), submission))
   }
 
   return requests
