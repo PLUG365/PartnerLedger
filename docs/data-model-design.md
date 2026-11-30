@@ -1,8 +1,12 @@
 # PartnerLedger データモデル設計
 
+現行の承認は Power Automate の承認フローと Dataverse のプラグインで処理する。承認フローはソリューションの `Workflows` に収録し、運用手順は[インポート手順書](import-guide.md)に記載する。本文中の DecisionFlow 連携や承認基盤の旧 Custom API は設計時の記録。
+
 2026-09-27：旧アクセス付与`pl_AccessGrant`テーブルと`pl_OperationLog.pl_TargetGrantLookup`列を削除した（旧Custom API経路の名残で、どこからも使われていなかった。経緯は実装計画（開発記録、非公開））。取引先の共有は共有設定（`pl_PartnerShareSetting`）と承認者Teamへの初期Read共有だけで扱う。以下の`pl_AccessGrant`に関する節は経緯として残している。
 
 2026-09-26：どこからも参照されずデータも無かった7列（`pl_AccessGrant.pl_DelegationCode`、`pl_ApprovalLink.pl_RetryCount`、`pl_BusinessCardReview.pl_ResolutionCode`／`pl_ResolutionNote`、`pl_Notification.pl_LastAttemptAt`／`pl_NotificationKindCode`、`pl_Settings.pl_EffectiveAt`）と、合成データ1行のダミー値だけだった`pl_CardInputVersion.pl_ImageHash`を削除した。以下の表に残るこれらの列の記述は削除前の設計記録。
+
+2026-11-30：擬似UATの修正で、`pl_ApprovalLink`と`pl_SubmissionVersion`に`pl_decisioncomment`（表示名「承認者のコメント」、文字列、列セキュリティ無し）を追加した。承認フローは却下・差戻しの応答コメントを`pl_ApprovalLink`へ書き（サーバーは結果確知かつ判定が却下・差戻しのときだけ受け付け、1,000文字まで）、結果取込みのプラグインが同じ提出版の`pl_SubmissionVersion`へ写す。再提出しても前の提出版のコメントは書き換えない。画面は最新提出版のコメントを、状態が却下・差戻しのときだけ表示する。閲覧範囲は提出版行の読取権限と同じで、権限は広げない。
 
 2026-09-14の方式見直し：Custom APIゼロの標準機能優先レビュー（開発記録、非公開）に従い、必要要件を満たしつつ独自処理・維持管理を最小化する。PL-030は[初期共有＝登録時にサーバーが承認者グループ（保護された閲覧）と主担当（編集）へ共有、登録後＝会社アクセス保持者](requirements.md#company-sharing-policy)（2026-09-28改訂。それ以前は初期共有＝承認者）、PL-006/032は初回リリース対象外。PL-031の全申請・完了後Readも承認済み。旧API追加案・日付付き記録を実行指示にしない。会社ACLの旧管理者限定・登録者初期管理・申請の一時共有と失効・重複保留は移行対象であり、**R2スキーマ、標準CRUDの最小同期Plugin、公開PCの共有設定Create、承認者M365グループTeamのInitialSetup許可／拒否まで開発環境へ適用・公開・実機確認済みである。** 既存テーブル・API・データは移行受入まで削除・停止していない。既存／外部共有行は`pl_ismanagedprojection=false`（または旧行の欠落をfalse扱い）で未照合として保持する。現在地はHANDOFFを参照する。
 

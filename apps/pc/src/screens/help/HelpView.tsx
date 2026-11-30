@@ -204,9 +204,9 @@ function ChangeSection() {
           <Steps items={[
             <Text>Microsoft 365 管理センター → チームとグループ を開く</Text>,
             <Text>承認グループを選び、メンバーを追加・削除する</Text>,
-            <Text>後任にアプリを共有し、試験依頼の受信と申請詳細を開けることを確認する</Text>,
+            <Text>後任にアプリを共有する。後任が個人宛ての試験依頼を受け取り、申請詳細を開けたら、通常の提出を再開する</Text>,
           ]}/>
-          <Banner status="warning" title="入れ替えのときに気をつけること" description="変更直後の新規依頼が旧承認者に届くことがあります。後任の受信を確かめてから提出を再開してください。旧承認者に残った依頼は、必要に応じて管理者が取り消し、出し直します。"/>
+          <Banner status="warning" title="交代前の依頼は元の宛先に残ります" description="処理できない依頼は管理者が取り消し、申請者が出し直します。最新のメンバー一覧を確認できずグループ宛てになった依頼は、承認センターで確認できます。"/>
         </VStack>
       </Card>
       <Card variant="muted" padding={4}>

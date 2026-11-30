@@ -13,7 +13,8 @@
 - 取引先（会社）・担当者（人）・契約を登録し、一覧で探す
 - 名刺の画像から、AI が読み取った内容を確かめて取引先・担当者として登録する
 - 会社名・取引状態・主担当・契約の更新などの大事な変更を「変更申請」にし、承認されたら自動で反映する（どの変更に承認が要るかは管理者が設定で切り替えられます）
-- 承認依頼は承認者一人ひとりへ届き、Outlook のメールの中や Teams の承認アプリで承認・却下できる
+- 申請は下書きに保存してから提出することもできる。承認されるまでの経過日数と期限の目安が申請に表示される
+- 承認センターで承認・却下・差戻しができる。個人宛ての依頼は、対応する Outlook や Teams の承認アプリからも応答できる。却下・差戻しで入力したコメントは申請者の画面に表示される
 - 取引先ごとに、誰が見られるか・編集できるかを「共有設定」で決める（登録と同時に、承認者グループと主担当への共有が自動で付きます）
 - 契約の期限が近いときや名刺が処理されずに残っているときに、毎朝メールで知らせる
 
@@ -70,12 +71,12 @@ Windows では、ファイル名の長さの上限で複製に失敗すること
 
 ## English summary
 
-PartnerLedger is a Power Platform app for managing business partners, their contacts, contracts and business cards in one place. Important changes (company name, trading status, main owner, contract renewal decisions, and so on) go through an approval before they are applied.
+PartnerLedger is a Power Platform app for managing business partners, their contacts, contracts and business cards in one place. Important changes (company name, trading status, main owner, contract renewal decisions, and so on) go through an approval before they are applied. Approvers can approve, reject or send a request back for changes, and their comments are shown to the requester.
 
 - **UI**: a Power Apps Code App (React, TypeScript, Vite) in `apps/pc`, for PC and mobile browsers and the Power Apps mobile app.
 - **Data**: Dataverse tables shipped in the `solutions/PartnerLedger` solution.
 - **Server logic**: Dataverse plug-ins (C#, .NET Framework 4.6.2) in `plugins`, which validate input, apply approved changes and manage record sharing.
-- **Approvals, notifications, business cards**: five Power Automate flows. Approvals are assigned to each member of an approver group, so they can be approved inside Outlook and Teams. Business cards are read with the AI Builder business card reader.
+- **Approvals, notifications, business cards**: five Power Automate flows. Reviewers can respond in the Power Automate approvals center, and individually assigned requests can also be handled in supported Outlook clients or Teams. Business cards are read with the AI Builder business card reader.
 - **Security**: four security roles plus per-partner sharing. No dedicated application user is required.
 
 To install, download the managed solution from [Releases](../../releases), import it into an environment with Dataverse and follow the [import guide](docs/import-guide.md) (in Japanese). For development, run `npm ci` and `npm run check` at the repository root; see the [development guide](docs/development.md) (in Japanese) to customize the app in your own environment. On Windows, clone with `git clone -c core.longpaths=true` because some solution file names are long.
