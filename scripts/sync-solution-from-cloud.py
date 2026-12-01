@@ -4,7 +4,7 @@ Usage: python scripts/sync-solution-from-cloud.py
 - PAC CLIの有効な認証プロファイル（開発環境）からUnmanagedでexport／unpackする。
 - 環境固有の値はリポジトリへ入れない：environmentvariablevalues.json を除外し、
   Plugin StepのRun-as利用者名（ImpersonatingUserIdName）を空にする。
-- 人向け4 RoleのXMLはリポジトリ側（設計上の権限）を正とし、上書きしない。
+- 人向け3 RoleのXMLはリポジトリ側（設計上の権限）を正とし、上書きしない。
   クラウドへ未適用の権限差分は開発記録（Git管理外）で管理する。
 Dataverseへは書き込まない（exportは読み取り操作）。
 """
@@ -18,7 +18,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SOLUTION_DIR = REPO_ROOT / "solutions" / "PartnerLedger"
-DESIGNED_ROLES = ("PL システム保守.xml", "PL システム管理.xml", "PL 利用者.xml", "PL 承認.xml")
+DESIGNED_ROLES = ("PL システム管理.xml", "PL 利用者.xml", "PL 承認.xml")
 RUN_AS_NAME = re.compile(r"<ImpersonatingUserIdName>[^<]*</ImpersonatingUserIdName>")
 
 

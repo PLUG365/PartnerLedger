@@ -38,7 +38,6 @@ namespace PartnerLedger.Plugins
             "PL 利用者",
             "PL 承認",
             "PL システム管理",
-            "PL システム保守",
             "システム管理者",
             "System Administrator",
         };

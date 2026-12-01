@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -32,10 +33,14 @@ describe('承認結果の標準Update境界', () => {
 
 describe('人向けRoleの環境変数権限', () => {
   // 2026-09-26 Role方針③：承認系PluginのRun-asはシステム管理者なので、どの人向けRoleにも環境変数の権限は要らない。
-  it('4つの人向けRoleのどれにも、環境変数の読取・変更権限を与えない', async () => {
-    for (const roleName of ['PL システム保守', 'PL システム管理', 'PL 利用者', 'PL 承認']) {
+  it('3つの人向けRoleのどれにも、環境変数の読取・変更権限を与えない', async () => {
+    for (const roleName of ['PL システム管理', 'PL 利用者', 'PL 承認']) {
       const xml = await readFile(resolve(repositoryRoot, `solutions/PartnerLedger/Roles/${roleName}.xml`), 'utf8')
       expect(xml, roleName).not.toMatch(/<RolePrivilege name="prv(Read|Create|Write|Delete)EnvironmentVariable/)
     }
+  })
+
+  it('廃止した PL システム保守 のXMLが存在しない', () => {
+    expect(existsSync(resolve(repositoryRoot, 'solutions/PartnerLedger/Roles/PL システム保守.xml'))).toBe(false)
   })
 })

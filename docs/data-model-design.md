@@ -659,7 +659,7 @@ API本体・入力・応答・ステップの13コンポーネントを`PartnerL
 | 名刺・OCR・確認・処理 | UserOwned | 主管チーム／処理担当の必要範囲だけ。サーバー実行主体を所有者候補にする | PL-031改訂により承認者へのReadを追加しない |
 | 掲示板・アクセス付与・監査・通知 | UserOwned | 対象台帳の権限またはサーバー処理の必要範囲に限定 | 行共有の暗黙連鎖に依存しない |
 | 契約種類 | UserOwned | `PL 利用者`は組織レベルRead、`PL システム管理`だけCreate／Update。行単位Shareは使わない | 既存テーブルを維持。廃止は状態で管理 |
-| 導入設定・設定版 | UserOwned | `PL システム管理`と`PL システム保守`だけRead／Write。一般利用者は直接取得しない | 既存テーブルを維持。設定版を共通業務操作で解決 |
+| 導入設定・設定版 | UserOwned | `PL システム管理`だけRead／Write。一般利用者は直接取得しない | 既存テーブルを維持。設定版を共通業務操作で解決 |
 
 この再計画では、`pl_ContractType`と`pl_Settings`をOrganizationOwnedへ再作成しない。再作成はRelationship、Solution、既存参照、将来データ移行を伴う破壊的変更であり、別途対象・移行・戻し方の承認が必要である。UserOwnedのままでも組織レベルReadと管理者限定WriteをSecurity Roleで設定できることをTV-06／TV-13で確認する。確認できない場合だけ、OrganizationOwnedの新テーブル移行を再計画する。
 

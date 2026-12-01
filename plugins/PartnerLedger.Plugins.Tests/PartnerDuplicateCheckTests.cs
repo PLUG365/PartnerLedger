@@ -235,6 +235,25 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
+        public void 廃止されたPLシステム保守のみを持つ利用者はIsAuthorizedCallerがfalseで拒否される()
+        {
+            var (userService, systemService) = CreateServices(grantRole: false);
+            var retiredRoleId = Guid.NewGuid();
+            systemService.Seed(new Entity("role", retiredRoleId) { ["roleid"] = retiredRoleId, ["name"] = "PL システム保守" });
+            systemService.Seed(new Entity("systemuserroles", Guid.NewGuid())
+            {
+                ["roleid"] = retiredRoleId,
+                ["systemuserid"] = CallerId,
+            });
+
+            Assert.False(PartnerDuplicateCheckContract.IsAuthorizedCaller(systemService, CallerId));
+            var ex = Assert.Throws<InvalidPluginExecutionException>(() =>
+                PartnerDuplicateCheckContract.Execute(userService, systemService, CallerId, "テスト株式会社", null, NowUtc));
+            Assert.Contains("権限がありません", ex.Message);
+            Assert.Empty(GetOperationLogs(systemService));
+        }
+
+        [Fact]
         public void 短すぎる入力や空入力は列挙対策として拒否する()
         {
             var (userService, systemService) = CreateServices();

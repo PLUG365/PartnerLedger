@@ -20,14 +20,14 @@ class ApprovalLinkRoleGateTests(unittest.TestCase):
         self.roles = {
             "PL 利用者": [privileges()],
             "PL 承認": [privileges()],
-            "PL システム保守": [privileges((MODULE.WRITE_PRIVILEGE, "Global"))],
+            "PL システム管理": [privileges()],
         }
 
     def test_expected_role_boundary_passes(self):
         self.assertEqual([], MODULE.assess(self.roles))
 
-    def test_user_or_approver_write_fails(self):
-        for name in ("PL 利用者", "PL 承認"):
+    def test_any_role_write_fails(self):
+        for name in ("PL 利用者", "PL 承認", "PL システム管理"):
             with self.subTest(name=name):
                 roles = {key: list(value) for key, value in self.roles.items()}
                 roles[name] = [privileges((MODULE.WRITE_PRIVILEGE, "Basic"))]
@@ -37,12 +37,12 @@ class ApprovalLinkRoleGateTests(unittest.TestCase):
         self.roles["PL 承認"].append(privileges((MODULE.WRITE_PRIVILEGE, "Global")))
         self.assertIn("UNEXPECTED_APPROVAL_LINK_WRITE approver", MODULE.assess(self.roles))
 
-    def test_missing_role_or_global_maintenance_write_fails(self):
-        self.roles["PL 利用者"] = []
-        self.roles["PL システム保守"] = [privileges((MODULE.WRITE_PRIVILEGE, "Basic"))]
-        issues = MODULE.assess(self.roles)
-        self.assertIn("MISSING_ROLE user", issues)
-        self.assertIn("MISSING_GLOBAL_APPROVAL_LINK_WRITE maintenance", issues)
+    def test_missing_role_fails(self):
+        for name in ("PL 利用者", "PL 承認", "PL システム管理"):
+            with self.subTest(name=name):
+                roles = {key: list(value) for key, value in self.roles.items()}
+                roles[name] = []
+                self.assertIn(f"MISSING_ROLE {MODULE.ROLE_LABELS[name]}", MODULE.assess(roles))
 
 
 if __name__ == "__main__":

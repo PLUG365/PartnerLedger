@@ -28,7 +28,7 @@ PC でもスマホでも、同じアプリをブラウザ（または Power Apps
 | データ | Dataverse の表（`pl_` で始まる表） | [`solutions/PartnerLedger`](solutions/PartnerLedger) |
 | サーバー処理 | Dataverse プラグイン（C#、.NET Framework 4.6.2）。入力の検査、承認の反映、共有の付け外しなど | [`plugins`](plugins) |
 | 承認・通知・名刺 | Power Automate のフロー5つ（Power Automate の承認、Office 365 Outlook、AI Builder の名刺リーダー） | `solutions/PartnerLedger/Workflows` |
-| 権限 | 人向けのセキュリティロール4つ（PL 利用者・PL 承認・PL システム管理・PL システム保守）と、取引先ごとの共有 | `solutions/PartnerLedger/Roles` |
+| 権限 | 人向けのセキュリティロール3つ（PL 利用者・PL 承認・PL システム管理）と、取引先ごとの共有 | `solutions/PartnerLedger/Roles` |
 
 専用のアプリケーションユーザーやサービスプリンシパルは要りません。フローは、導入する人が割り当てる接続（Dataverse・承認・Office 365 Outlook・Office 365 Groups）で動きます。
 
@@ -77,7 +77,7 @@ PartnerLedger is a Power Platform app for managing business partners, their cont
 - **Data**: Dataverse tables shipped in the `solutions/PartnerLedger` solution.
 - **Server logic**: Dataverse plug-ins (C#, .NET Framework 4.6.2) in `plugins`, which validate input, apply approved changes and manage record sharing.
 - **Approvals, notifications, business cards**: five Power Automate flows. Reviewers can respond in the Power Automate approvals center, and individually assigned requests can also be handled in supported Outlook clients or Teams. Business cards are read with the AI Builder business card reader.
-- **Security**: four security roles plus per-partner sharing. No dedicated application user is required.
+- **Security**: three security roles plus per-partner sharing. No dedicated application user is required.
 
 To install, download the managed solution from [Releases](../../releases), import it into an environment with Dataverse and follow the [import guide](docs/import-guide.md) (in Japanese). For development, run `npm ci` and `npm run check` at the repository root; see the [development guide](docs/development.md) (in Japanese) to customize the app in your own environment. On Windows, clone with `git clone -c core.longpaths=true` because some solution file names are long.
 

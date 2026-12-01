@@ -160,7 +160,7 @@ function RolesSection({peopleApi}: {peopleApi?: PeopleApi}) {
   const groups = usePeople<ApprovalGroupSummary[]>(peopleApi?.listApprovalGroups)
   const admins = usePeople<PersonSummary[]>(peopleApi?.listAdministrators)
   return <Section id="roles" number={3} title="承認者と管理者">
-    <Heading level={3}>4つのセキュリティロール</Heading>
+    <Heading level={3}>3つのセキュリティロール</Heading>
     <div className="table-scroll">
       <table className="help-table help-table-roles">
         <caption className="sr-only">セキュリティロールと担当する仕事</caption>
@@ -169,7 +169,6 @@ function RolesSection({peopleApi}: {peopleApi?: PeopleApi}) {
           <tr><th scope="row">PL 利用者</th><td>日々の台帳業務を担当する人。取引先・担当者・契約・名刺を扱い、編集できる取引先や契約の変更を申請します。</td></tr>
           <tr><th scope="row">PL 承認</th><td>変更内容を判断する人。承認グループ経由で割り当てられ、申請の確認・承認・却下・差戻しや取引先の共有管理を行います。</td></tr>
           <tr><th scope="row">PL システム管理</th><td>PartnerLedgerの運用ルールを管理する人。承認設定と契約種類の管理、提出中の申請の取消、担当者の復元を行います。</td></tr>
-          <tr><th scope="row">PL システム保守</th><td>環境の移送や障害対応を担当する人。フローの接続や再処理など、日々の台帳業務を支える保守作業で使います。</td></tr>
         </tbody>
       </table>
     </div>

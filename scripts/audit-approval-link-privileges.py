@@ -12,8 +12,8 @@ import uuid
 
 
 CONTEXT = "app=dataverse-skills/1.14.0;skill=dv-security;agent=codex"
-ROLE_NAMES = ("PL 利用者", "PL 承認", "PL システム保守")
-ROLE_LABELS = {"PL 利用者": "user", "PL 承認": "approver", "PL システム保守": "maintenance"}
+ROLE_NAMES = ("PL 利用者", "PL 承認", "PL システム管理")
+ROLE_LABELS = {"PL 利用者": "user", "PL 承認": "approver", "PL システム管理": "admin"}
 WRITE_PRIVILEGE = "prvWritepl_ApprovalLink"
 
 
@@ -76,10 +76,8 @@ def assess(rows_by_name):
             continue
         for privileges in rows:
             writes = [row for row in privileges if row["PrivilegeName"] == WRITE_PRIVILEGE]
-            if name != "PL システム保守" and writes:
+            if writes:
                 issues.append(f"UNEXPECTED_APPROVAL_LINK_WRITE {ROLE_LABELS[name]}")
-            if name == "PL システム保守" and not any(row.get("Depth") == "Global" for row in writes):
-                issues.append("MISSING_GLOBAL_APPROVAL_LINK_WRITE maintenance")
     return issues
 
 

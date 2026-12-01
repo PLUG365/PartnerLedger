@@ -1,5 +1,7 @@
 # PartnerLedger 権限ロール・行アクセス対応表
 
+2026-12-01改訂：`PL システム保守` を廃止し、移送・運用する人向けロールは3つ（`PL 利用者`／`PL 承認`／`PL システム管理`）に確定した。プラグインは SYSTEM 権限で実行し、フローは運用管理者のシステム管理者接続で実行するため、保守ロールは不要となった（以下の2026-09-26以前の記述は改訂前の記録を含む）。
+
 2026-09-26：移送するRoleは人向け4つ（`PL システム保守`／`PL システム管理`／`PL 利用者`／`PL 承認`）だけに確定。`PL システム管理`は申請の全件Read／Write（取消用）を持ち、提出版Readは持たない。どの人向けRoleにも環境変数の権限は付けない（承認系PluginのRun-asはシステム管理者）。技術Roleと`PartnerLedger 環境設定読取`は廃止。詳細は実装計画（開発記録、非公開）。以下の技術Roleに関する記述は廃止前の記録。
 
 2026-09-14の再設計：PL-030の[初期共有＝承認者・登録後＝会社アクセス保持者](requirements.md#company-sharing-policy)、PL-031の全申請・完了後Read、重複確認の初回除外は要件確定済み。PartnerLedger独自Custom APIをゼロにする標準CRUD中心の受入（開発記録、非公開）を優先し、既存API・権限カタログ・過去テストを存続条件にしない。Role／共有投影Plugin／対象限定公開は承認を受けて開発環境へ適用済み。公開PC既定画面の標準`pl_partner`／共有設定CRUD切替も実機確認済み。承認者はユーザー指定のM365グループ`DecisionFlow-Deciders`に対応するDataverse Office group Teamを採用し、`PL 承認`割当とInitialSetup許可／拒否を実機確認済み。R4では`PL 利用者`へ提出版の標準Create／Write／Append=Basicを追加し、下書きCRUDガードStepとDiegoの実機確認まで完了した。R5では契約標準Createの`prvAppendTopl_ContractType`をGlobal追加し、管理者／DiegoのCreate境界を確認済み。旧Owner Teamは比較用に保持し、旧11 Custom API経路は削除済みである。以下の設計表と日付付き旧実測を区別する。最新の実績はHANDOFFを参照する。

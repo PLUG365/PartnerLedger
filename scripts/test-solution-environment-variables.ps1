@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 $solutionRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\solutions\PartnerLedger')).Path
 $definitionRoot = Join-Path $solutionRoot 'environmentvariabledefinitions'
@@ -119,16 +119,17 @@ foreach ($stepFile in $stepFiles) {
 
 # 一度きりの構築スクリプト（register-*／apply-*など）は2026-09-27に削除した。移送はソリューションのインポートと手順書だけで行う。
 
-# 2026-09-26 Role方針③：移送するRoleは人向け4つだけ。技術Role（Application User時代）は戻さない。
-$expectedRoleNames = @('PL システム保守', 'PL システム管理', 'PL 利用者', 'PL 承認')
+# 2026-09-26 Role方針③：移送するRoleは人向けのみ。技術Role（Application User時代）は戻さない。
+# 2026-12-01：PL システム保守 を廃止し、移送するRoleは人向け3つ（PL システム管理・PL 利用者・PL 承認）へ統一。
+$expectedRoleNames = @('PL システム管理', 'PL 利用者', 'PL 承認')
 $actualRoleNames = @(Get-ChildItem -LiteralPath $roleDirectory -Filter '*.xml' -File | ForEach-Object {
     [string]([xml](Get-Content -Raw -Encoding UTF8 -LiteralPath $_.FullName)).Role.name
 } | Sort-Object)
 if (($actualRoleNames -join '|') -cne (@($expectedRoleNames | Sort-Object) -join '|')) {
-    throw "The portable solution must carry only the four people-facing roles. Actual=[$($actualRoleNames -join ', ')]"
+    throw "The portable solution must carry only the three people-facing roles. Actual=[$($actualRoleNames -join ', ')]"
 }
 if (@($rootComponents | Where-Object { $_.type -eq '20' }).Count -ne $expectedRoleNames.Count) {
-    throw 'Solution.xml must list exactly the four people-facing roles as role root components.'
+    throw 'Solution.xml must list exactly the three people-facing roles as role root components.'
 }
 function Get-RolePrivilegeLevel([string] $roleName, [string] $privilegeName) {
     $path = Join-Path $roleDirectory "$roleName.xml"
@@ -610,4 +611,4 @@ if ($settingsKeys.Count -ne 1) {
     throw 'pl_Settings must carry exactly one alternate key on pl_settingsversion.'
 }
 
-Write-Output "PASS: $($expectedNames.Count) required text definitions, no embedded values, no retired execution-user definitions/Reader Role, OCR legacy registration guard, Approval Bridge environment recipient and fail-closed guard, PL-010 email line breaks, neutral Plugin Step configuration, retired mobile Canvas app/image flow absent, all $($stepFiles.Count) SDK Step roots resolve, four people-facing roles with the approval-cancel contract, four OCR/Owner Step-to-PluginType links resolve, PartnerLedger-only connection references with no DecisionFlow reference, the approval settings version key, and Code App assets resolve."
+Write-Output "PASS: $($expectedNames.Count) required text definitions, no embedded values, no retired execution-user definitions/Reader Role, OCR legacy registration guard, Approval Bridge environment recipient and fail-closed guard, PL-010 email line breaks, neutral Plugin Step configuration, retired mobile Canvas app/image flow absent, all $($stepFiles.Count) SDK Step roots resolve, three people-facing roles with the approval-cancel contract, four OCR/Owner Step-to-PluginType links resolve, PartnerLedger-only connection references with no DecisionFlow reference, the approval settings version key, and Code App assets resolve."
