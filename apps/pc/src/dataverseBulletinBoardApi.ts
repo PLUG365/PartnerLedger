@@ -4,6 +4,7 @@ import type { Pl_bulletinposts } from './generated/models/Pl_bulletinpostsModel'
 import { Pl_bulletinpostsService } from './generated/services/Pl_bulletinpostsService'
 import { isDataverseGuid } from './dataverseIds'
 import { pageOptions, retrieveAllPages } from './dataversePaging'
+import { isDataverseWritePermissionDenied } from './dataverseWritePermissionError'
 import { BulletinBoardApiError, isSameBulletinPost, normalizeBulletinPostRequest, type BulletinBoardScope, type BulletinPost, type BulletinPostCreateRequest } from './bulletinBoard'
 
 const formattedCreatedByName = '_createdby_value@OData.Community.Display.V1.FormattedValue'
@@ -117,10 +118,12 @@ export function createDataverseBulletinBoardApi(service: StandardBulletinBoardSe
         ...(normalized.contactId ? {pl_contactkey: normalized.contactId} : {}),
       }
       let result: IOperationResult<Pl_bulletinposts> | undefined
+      let createError: unknown
       try {
         result = await service.create(record)
-      } catch {
-        result = undefined
+        if (!result.success) createError = result.error
+      } catch (error) {
+        createError = error
       }
       if (result?.success && result.data) {
         const created = parseRecord(result.data)
@@ -135,6 +138,9 @@ export function createDataverseBulletinBoardApi(service: StandardBulletinBoardSe
       const existing = await findByRequestKey(normalized.requestKey)
       if (existing.length === 1 && isSameBulletinPost(existing[0], normalized)) return existing[0]
       if (existing.length > 0) throw new BulletinBoardApiError('前回の送信と内容が異なります。再読み込みしてから、もう一度お試しください。', 'request-key-conflict')
+      if (isDataverseWritePermissionDenied(createError, '掲示板への投稿には対象の編集権限が必要です。')) {
+        throw new BulletinBoardApiError('掲示板に投稿できません。入力内容は保持しています。掲示板の権限をシステム管理者に確認してください。', 'permission-denied')
+      }
       throw new BulletinBoardApiError('投稿できたか確認できませんでした。入力内容はそのままなので、もう一度お試しください。', 'transport-error')
     },
   }

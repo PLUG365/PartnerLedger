@@ -20,6 +20,7 @@ namespace PartnerLedger.Plugins
         RequestStateRequired,
         RequestInactive,
         NotRequester,
+        TargetWriteRequired,
         StateCannotSubmit,
         SubmissionVersionRequired,
         SubmissionVersionAmbiguous,
@@ -271,6 +272,9 @@ namespace PartnerLedger.Plugins
             var targetResult = ApprovalTargetRepository.RetrieveForRequest(service, requestId);
             if (!targetResult.IsValid || targetResult.Target == null)
                 return StandardApprovalSubmitResult.Failure(requestId, StandardApprovalSubmitError.TargetInvalid);
+            var targetReference = new EntityReference(targetResult.Target.EntityName, targetResult.Target.Id);
+            if (!StandardApprovalCrudGuardPlugin.HasTargetWrite(service, targetReference, initiatingUserId))
+                return StandardApprovalSubmitResult.Failure(requestId, StandardApprovalSubmitError.TargetWriteRequired);
 
             var policyResult = ApprovalPolicyContract.Resolve(
                 settingsResult.Settings.Policy,

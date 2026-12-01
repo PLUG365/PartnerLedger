@@ -5,6 +5,7 @@ import { Pl_requestsService } from './generated/services/Pl_requestsService'
 import { Pl_submissionversionsService } from './generated/services/Pl_submissionversionsService'
 import { boundId, lookupByKey, withCreatedRow } from './createdRecordId'
 import { isDataverseGuid } from './dataverseIds'
+import { withDataverseErrorMessage } from './dataverseErrorMessage'
 
 /**
  * 承認の公開入口は生成された標準CRUDだけにする。
@@ -74,7 +75,13 @@ let idempotencySequence = 0
 function errorText(error: unknown): string {
   if (!error || typeof error !== 'object') return typeof error === 'string' ? error : ''
   const candidate = error as {message?: unknown; response?: unknown; cause?: unknown}
-  return [typeof candidate.message === 'string' ? candidate.message : '', errorText(candidate.response), errorText(candidate.cause)].join(' ')
+  return [typeof candidate.message === 'string' ? withDataverseErrorMessage(candidate.message) : '', errorText(candidate.response), errorText(candidate.cause)].join(' ')
+}
+
+function rejectMissingTargetWrite(error: unknown) {
+  if (errorText(error).includes('変更申請には対象の編集権限が必要です。')) {
+    throw new StandardApprovalWriteError('変更申請には対象の編集権限が必要です。取引先の主担当に確認してください。', 'target-write-required')
+  }
 }
 
 // 提出を断った理由のうち、利用者が直せるもの（StandardApprovalSubmitPluginの「標準提出を拒否しました: <コード>」）。
@@ -262,7 +269,10 @@ async function requireSuccessfulUpdate<T>(
   } catch {
     throw new StandardApprovalWriteError(failureMessage, 'transport-error')
   }
-  if (!result.success) throw new StandardApprovalWriteError('下書きを保存できませんでした。状態と権限を確認してください。', 'operation-rejected')
+  if (!result.success) {
+    rejectMissingTargetWrite(result.error)
+    throw new StandardApprovalWriteError('下書きを保存できませんでした。状態と権限を確認してください。', 'operation-rejected')
+  }
 }
 
 export function createStandardApprovalWriteApi(service: StandardApprovalWriteService): StandardApprovalWriteApi {
@@ -278,6 +288,7 @@ export function createStandardApprovalWriteApi(service: StandardApprovalWriteSer
       if (!result.success && /同じ対象・申請種別の承認中申請が既にあります/.test(errorText(result.error))) {
         throw new StandardApprovalWriteError('同じ対象の申請がすでに進行中です。承認申請で状態を確認してください。', 'existing-request')
       }
+      if (!result.success) rejectMissingTargetWrite(result.error)
       return {requestId: requireCreatedId(result, 'pl_requestid')}
     },
     createSubmissionDraft: async input => {
@@ -288,6 +299,7 @@ export function createStandardApprovalWriteApi(service: StandardApprovalWriteSer
       } catch {
         throw new StandardApprovalWriteError('提出版の保存に失敗しました。入力を保持したまま再試行してください。', 'transport-error')
       }
+      if (!result.success) rejectMissingTargetWrite(result.error)
       return {submissionVersionId: requireCreatedId(result, 'pl_submissionversionid')}
     },
     updateRequestDraft: async input => {
@@ -309,6 +321,7 @@ export function createStandardApprovalWriteApi(service: StandardApprovalWriteSer
         throw new StandardApprovalWriteError('提出に失敗しました。入力を保持したまま権限と接続を確認してください。', 'transport-error')
       }
       if (!result.success) {
+        rejectMissingTargetWrite(result.error)
         const text = errorText(result.error)
         const known = submitRejections.find(rejection => rejection.pattern.test(text))
         if (known) throw new StandardApprovalWriteError(known.message, known.code)

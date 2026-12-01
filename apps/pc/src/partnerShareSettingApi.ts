@@ -1,4 +1,5 @@
 import { isDataverseGuid } from './dataverseIds'
+import { withDataverseErrorMessage } from './dataverseErrorMessage'
 
 export type PartnerSharePrincipalKind = 'User' | 'Team'
 export type PartnerShareAccessLevel = 'Read' | 'Write'
@@ -72,7 +73,7 @@ function readHttpStatus(error: unknown): number | undefined {
 function readErrorText(error: unknown): string {
   if (!error || typeof error !== 'object') return ''
   const candidate = error as {name?: unknown; message?: unknown; response?: unknown; cause?: unknown}
-  const direct = [candidate.name, candidate.message].filter((value): value is string => typeof value === 'string').join(' ')
+  const direct = [candidate.name, candidate.message].filter((value): value is string => typeof value === 'string').map(withDataverseErrorMessage).join(' ')
   const nested = [readErrorText(candidate.response), readErrorText(candidate.cause)].filter(Boolean).join(' ')
   return `${direct} ${nested}`.trim()
 }
@@ -83,6 +84,9 @@ function failureError(error: unknown): PartnerShareSettingApiError {
   // 共有先の側が理由の拒否。呼び出した人の権限不足と区別する（2026-09-28、検証環境で再現）。
   if (/support\s+user\s+has\s+insufficient\s+privileges/i.test(errorText)) {
     return new PartnerShareSettingApiError('この共有先（Microsoftのサポート用アカウントなど）には共有できません。別の人またはグループを選んでください。入力は保持されています。', 'principal-not-shareable')
+  }
+  if (errorText.includes('閲覧権限では共有設定を変更できません。')) {
+    return new PartnerShareSettingApiError('閲覧権限では共有設定を変更できません。共有が必要な場合は、この取引先の主担当に依頼してください。', 'authorization-denied')
   }
   const looksLikeAuthorizationDeny = /\b(?:401|403)\b|forbidden|access\s+denied|insufficient\s+privilege|does\s+not\s+have[^.]{0,120}(?:access|right|privilege)/i.test(errorText)
   if (status === 401 || status === 403 || looksLikeAuthorizationDeny) {

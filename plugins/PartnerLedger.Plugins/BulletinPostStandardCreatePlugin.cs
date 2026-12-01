@@ -1,4 +1,5 @@
 using System;
+using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
 
@@ -7,7 +8,7 @@ namespace PartnerLedger.Plugins
     /// <summary>
     /// 標準 pl_bulletinpost Create のPreValidation境界。
     /// 唯一の親である取引先を共有の正本とし、担当者向け投稿はContactKeyと
-    /// 担当者のRead／所属を呼出者本人のサービスで再検証する。
+    /// 担当者のRead／所属と、掲示板の対象行の編集権限を呼出者本人で再検証する。
     /// </summary>
     public sealed class BulletinPostStandardCreatePlugin : PluginBase
     {
@@ -48,6 +49,14 @@ namespace PartnerLedger.Plugins
 
             EnsurePartnerReadableAndActive(initiatingUserService, result.Value.PartnerId);
             EnsureContactReadableAndBelongsToPartner(initiatingUserService, result.Value.ContactId, result.Value.PartnerId);
+            var boardTarget = result.Value.ContactId.HasValue
+                ? new EntityReference("pl_contact", result.Value.ContactId.Value)
+                : new EntityReference("pl_partner", result.Value.PartnerId);
+            var access = PartnerShareSettingAuthorizationResolver.RetrievePrincipalAccess(
+                initiatingUserService, boardTarget, initiatingUserId);
+            if ((access & AccessRights.WriteAccess) == AccessRights.None)
+                throw new InvalidPluginExecutionException("掲示板への投稿には対象の編集権限が必要です。取引先の主担当に確認してください。");
+
             EnsureRequestKeyAvailable(initiatingUserService, result.Value);
             BulletinPostStandardCreateContract.ApplyServerDerivedAttributes(target!, result.Value, registeredAtUtc);
         }

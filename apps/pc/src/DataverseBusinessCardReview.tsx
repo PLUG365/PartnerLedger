@@ -17,6 +17,8 @@ import { BusinessCardReviewReadError, type BusinessCardReviewItem, type Business
 import type { BusinessCardOcrFields } from './businessCardOcrResult'
 import type { BusinessCardReviewConfirmationResult, BusinessCardReviewConfirmationApi } from './businessCardReviewConfirmation'
 import type { BusinessCardFormalRegistrationApi, BusinessCardFormalRegistrationResult } from './businessCardFormalRegistration'
+import {usePartnerRegistrationAccess} from './dataverseRecordAccess'
+import {PermissionNotice} from './screens/shared/PermissionNotice'
 import { dataverseBusinessCardReviewApi } from './dataverseBusinessCardReviewApi'
 import { dataverseBusinessCardReviewConfirmationApi } from './dataverseBusinessCardReviewConfirmationApi'
 import { initialRegistrationChoice, type CardPartnerCandidate, type CardPartnerSearchApi } from './businessCardPartnerSearch'
@@ -123,7 +125,7 @@ function OcrFields({title, fields}: {title: string; fields: BusinessCardOcrField
 type PartnerSearchStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 /** 既存の取引先から追加先を選ぶ欄。候補は利用者が見られる取引先だけ（検索はDataverseの権限で絞られる）。 */
-export function ExistingPartnerPicker({query, candidates, selectedId, searching, searchFailed = false, locked, saving, onQueryChange, onSearch, onSelect}: {query: string; candidates: CardPartnerCandidate[]; selectedId: string; searching: boolean; searchFailed?: boolean; locked: boolean; saving: boolean; onQueryChange: (value: string) => void; onSearch: () => void; onSelect: (id: string) => void}) {
+export function ExistingPartnerPicker({query, candidates, selectedId, searching, searchFailed = false, locked, saving, canRegister = true, onQueryChange, onSearch, onSelect}: {query: string; candidates: CardPartnerCandidate[]; selectedId: string; searching: boolean; searchFailed?: boolean; locked: boolean; saving: boolean; canRegister?: boolean; onQueryChange: (value: string) => void; onSearch: () => void; onSelect: (id: string) => void}) {
   return <VStack gap={3} width="100%">
     <HStack gap={3} vAlign="end" wrap="wrap" width="100%">
       <div style={{flex: '1 1 220px', minWidth: 0}}>
@@ -177,7 +179,7 @@ export function ExistingPartnerPicker({query, candidates, selectedId, searching,
         variant="primary"
         type="submit"
         label={saving ? '登録中…' : locked ? '登録済み' : '担当者を追加する'}
-        isDisabled={(locked || !selectedId) && !saving}
+        isDisabled={(locked || !selectedId || !canRegister) && !saving}
         isLoading={saving}
       />
     </HStack>
@@ -190,6 +192,7 @@ function FormalRegistrationForm({
   owners,
   ownersState,
   partnerSearchApi,
+  currentUserId,
   partnerDuplicateCheckApi = dataversePartnerDuplicateCheckApi,
   contactDuplicateCheckApi = dataverseContactDuplicateCheckApi,
   onRegistered,
@@ -200,6 +203,7 @@ function FormalRegistrationForm({
   owners: BusinessCardRegistrationOwner[]
   ownersState: BusinessCardRegistrationOwnerState
   partnerSearchApi?: CardPartnerSearchApi
+  currentUserId?: string
   partnerDuplicateCheckApi?: PartnerDuplicateCheckApi
   contactDuplicateCheckApi?: ContactDuplicateCheckApi
   onRegistered?: () => void
@@ -226,6 +230,7 @@ function FormalRegistrationForm({
   const [query, setQuery] = useState(companyName)
   const [mode, setMode] = useState<'existing' | 'new'>('new')
   const [partnerId, setPartnerId] = useState('')
+  const {access, message: accessMessage, retry: retryAccess} = usePartnerRegistrationAccess(currentUserId, mode === 'existing' ? partnerId : '', 'contact')
   const [manualSearch, setManualSearch] = useState(false)
 
   const runSearch = useCallback(async (text: string, onOpen: boolean) => {
@@ -262,6 +267,7 @@ function FormalRegistrationForm({
   }, [])
 
   const executeFormalRegister = async (duplicateCheckLogId?: string) => {
+    if (mode === 'existing' && access !== 'allowed') return
     const request = mode === 'existing'
       ? (partnerId ? {item, existingPartnerId: partnerId} : undefined)
       : (mainOwnerId ? {item, mainOwnerId, ...(duplicateCheckLogId ? {duplicateCheckLogId} : {})} : undefined)
@@ -284,7 +290,7 @@ function FormalRegistrationForm({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (saving || checkingDuplicates || result?.success) return
-    if (mode === 'existing' && !partnerId) return
+    if (mode === 'existing' && (!partnerId || access !== 'allowed')) return
     if (mode === 'new' && !mainOwnerId) return
 
     setCheckingDuplicates(true)
@@ -385,6 +391,7 @@ function FormalRegistrationForm({
     )}
     {searchedOnOpen && mode === 'existing' && (
       <form onSubmit={submit}>
+        {partnerId && <PermissionNotice message={accessMessage} onRetry={access !== 'checking' && access !== 'allowed' ? retryAccess : undefined}/>}
         <ExistingPartnerPicker
           query={query}
           candidates={candidates}
@@ -393,6 +400,7 @@ function FormalRegistrationForm({
           searchFailed={searchStatus === 'error'}
           locked={locked}
           saving={saving}
+          canRegister={access === 'allowed'}
           onQueryChange={setQuery}
           onSearch={() => { setManualSearch(true); void runSearch(query, false) }}
           onSelect={setPartnerId}
@@ -475,7 +483,7 @@ function FormalRegistrationForm({
   </VStack>
 }
 
-function ReviewConfirmationForm({item, onConfirm, formalRegistrationApi, partnerSearchApi, registrationOwners = [], registrationOwnerState = 'idle', onRegistered, onDismissCard}: {item: BusinessCardReviewItem; onConfirm?: (fields: BusinessCardOcrFields) => Promise<BusinessCardReviewConfirmationResult>; formalRegistrationApi?: BusinessCardFormalRegistrationApi; partnerSearchApi?: CardPartnerSearchApi; registrationOwners?: BusinessCardRegistrationOwner[]; registrationOwnerState?: BusinessCardRegistrationOwnerState; onRegistered?: () => void; onDismissCard?: () => Promise<void>}) {
+function ReviewConfirmationForm({item, onConfirm, formalRegistrationApi, partnerSearchApi, currentUserId, registrationOwners = [], registrationOwnerState = 'idle', onRegistered, onDismissCard}: {item: BusinessCardReviewItem; onConfirm?: (fields: BusinessCardOcrFields) => Promise<BusinessCardReviewConfirmationResult>; formalRegistrationApi?: BusinessCardFormalRegistrationApi; partnerSearchApi?: CardPartnerSearchApi; currentUserId?: string; registrationOwners?: BusinessCardRegistrationOwner[]; registrationOwnerState?: BusinessCardRegistrationOwnerState; onRegistered?: () => void; onDismissCard?: () => Promise<void>}) {
   const editableKeys = fieldOrder.filter(key => item.ocrFields[key] !== undefined || item.correctedFields?.[key] !== undefined || key === 'companyName' || key === 'fullName')
   const [fields, setFields] = useState<BusinessCardOcrFields>(() => {
     const initialFields = Object.fromEntries(editableKeys.map(key => [key, item.correctedFields?.[key] ?? item.ocrFields[key] ?? ''])) as BusinessCardOcrFields
@@ -553,6 +561,7 @@ function ReviewConfirmationForm({item, onConfirm, formalRegistrationApi, partner
           owners={registrationOwners}
           ownersState={registrationOwnerState}
           partnerSearchApi={partnerSearchApi}
+          currentUserId={currentUserId}
           onRegistered={onRegistered}
           onDismissCard={onDismissCard}
         />
@@ -561,7 +570,7 @@ function ReviewConfirmationForm({item, onConfirm, formalRegistrationApi, partner
   </>
 }
 
-export function BusinessCardReviewContent({state, onRetry, onClose, onConfirm, formalRegistrationApi, partnerSearchApi, registrationOwners, registrationOwnerState, onRegistered, onDismissCard}: {state: ReviewLoadState; onRetry: () => void; onClose: () => void; onConfirm?: (fields: BusinessCardOcrFields) => Promise<BusinessCardReviewConfirmationResult>; formalRegistrationApi?: BusinessCardFormalRegistrationApi; partnerSearchApi?: CardPartnerSearchApi; registrationOwners?: BusinessCardRegistrationOwner[]; registrationOwnerState?: BusinessCardRegistrationOwnerState; onRegistered?: () => void; onDismissCard?: () => Promise<void>}) {
+export function BusinessCardReviewContent({state, onRetry, onClose, onConfirm, formalRegistrationApi, partnerSearchApi, currentUserId, registrationOwners, registrationOwnerState, onRegistered, onDismissCard}: {state: ReviewLoadState; onRetry: () => void; onClose: () => void; onConfirm?: (fields: BusinessCardOcrFields) => Promise<BusinessCardReviewConfirmationResult>; formalRegistrationApi?: BusinessCardFormalRegistrationApi; partnerSearchApi?: CardPartnerSearchApi; currentUserId?: string; registrationOwners?: BusinessCardRegistrationOwner[]; registrationOwnerState?: BusinessCardRegistrationOwnerState; onRegistered?: () => void; onDismissCard?: () => Promise<void>}) {
   return <section aria-label="名刺の内容">
     <Card variant="transparent" padding={6}>
       <VStack gap={5}>
@@ -615,6 +624,7 @@ export function BusinessCardReviewContent({state, onRetry, onClose, onConfirm, f
                 onConfirm={onConfirm}
                 formalRegistrationApi={formalRegistrationApi}
                 partnerSearchApi={partnerSearchApi}
+                currentUserId={currentUserId}
                 registrationOwners={registrationOwners}
                 registrationOwnerState={registrationOwnerState}
                 onRegistered={onRegistered}
@@ -628,7 +638,7 @@ export function BusinessCardReviewContent({state, onRetry, onClose, onConfirm, f
   </section>
 }
 
-export function DataverseBusinessCardReview({captureId, api = dataverseBusinessCardReviewApi, confirmationApi = dataverseBusinessCardReviewConfirmationApi, formalRegistrationApi, partnerSearchApi = dataverseCardPartnerSearchApi, registrationOwners = [], registrationOwnerState = 'idle', dismissApi = dataverseBusinessCardDismissApi, onRegistered, onDismissed, onClose}: {captureId: string; api?: BusinessCardReviewReadApi; confirmationApi?: BusinessCardReviewConfirmationApi; formalRegistrationApi?: BusinessCardFormalRegistrationApi; partnerSearchApi?: CardPartnerSearchApi; registrationOwners?: BusinessCardRegistrationOwner[]; registrationOwnerState?: BusinessCardRegistrationOwnerState; dismissApi?: BusinessCardReviewDismissApi; onRegistered?: () => void; /** 指定すると、重複で登録をやめたときに名刺を処理待ちから外せる。 */ onDismissed?: () => void; onClose: () => void}) {
+export function DataverseBusinessCardReview({captureId, api = dataverseBusinessCardReviewApi, confirmationApi = dataverseBusinessCardReviewConfirmationApi, formalRegistrationApi, partnerSearchApi = dataverseCardPartnerSearchApi, currentUserId, registrationOwners = [], registrationOwnerState = 'idle', dismissApi = dataverseBusinessCardDismissApi, onRegistered, onDismissed, onClose}: {captureId: string; api?: BusinessCardReviewReadApi; confirmationApi?: BusinessCardReviewConfirmationApi; formalRegistrationApi?: BusinessCardFormalRegistrationApi; partnerSearchApi?: CardPartnerSearchApi; currentUserId?: string; registrationOwners?: BusinessCardRegistrationOwner[]; registrationOwnerState?: BusinessCardRegistrationOwnerState; dismissApi?: BusinessCardReviewDismissApi; onRegistered?: () => void; /** 指定すると、重複で登録をやめたときに名刺を処理待ちから外せる。 */ onDismissed?: () => void; onClose: () => void}) {
   const [retrySequence, setRetrySequence] = useState(0)
   const [state, setState] = useState<ReviewLoadState>({status: 'loading'})
 
@@ -658,5 +668,5 @@ export function DataverseBusinessCardReview({captureId, api = dataverseBusinessC
   const dismissCard = onDismissed
     ? async () => { await dismissApi.dismissFromReview(captureId); onDismissed() }
     : undefined
-  return <BusinessCardReviewContent state={state} onRetry={retry} onClose={onClose} onConfirm={confirmationApi ? confirm : undefined} formalRegistrationApi={formalRegistrationApi} partnerSearchApi={partnerSearchApi} registrationOwners={registrationOwners} registrationOwnerState={registrationOwnerState} onRegistered={onRegistered} onDismissCard={dismissCard}/>
+  return <BusinessCardReviewContent state={state} onRetry={retry} onClose={onClose} onConfirm={confirmationApi ? confirm : undefined} formalRegistrationApi={formalRegistrationApi} partnerSearchApi={partnerSearchApi} currentUserId={currentUserId} registrationOwners={registrationOwners} registrationOwnerState={registrationOwnerState} onRegistered={onRegistered} onDismissCard={dismissCard}/>
 }

@@ -58,15 +58,22 @@ namespace PartnerLedger.Plugins
             IOrganizationService service,
             Guid partnerId,
             Guid userId)
+            => RetrievePrincipalAccess(
+                service, new EntityReference(PartnerStandardCreateContract.EntityName, partnerId), userId);
+
+        internal static AccessRights RetrievePrincipalAccess(
+            IOrganizationService service,
+            EntityReference target,
+            Guid userId)
         {
             if (service == null) throw new ArgumentNullException(nameof(service));
-            if (partnerId == Guid.Empty) throw new ArgumentException("取引先IDが必要です。", nameof(partnerId));
+            if (target == null || target.Id == Guid.Empty) throw new ArgumentException("対象レコードが必要です。", nameof(target));
             if (userId == Guid.Empty) throw new ArgumentException("ユーザーIDが必要です。", nameof(userId));
 
             var response = (RetrievePrincipalAccessResponse)service.Execute(
                 new RetrievePrincipalAccessRequest
                 {
-                    Target = new EntityReference(PartnerStandardCreateContract.EntityName, partnerId),
+                    Target = target,
                     Principal = new EntityReference("systemuser", userId),
                 });
             return response.AccessRights;

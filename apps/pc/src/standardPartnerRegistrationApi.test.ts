@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createStandardPartnerRegistrationApi } from './standardPartnerRegistrationApi'
+import { sdkDataverseErrorMessage } from './dataverseErrorMessage.fixture'
 
 const ownerId = 'a1b2c3d4-0000-4000-8000-000000000001'
 const partnerId = '9e60c161-88af-f111-aaac-e4fb1eff79c7'
@@ -42,6 +43,24 @@ describe('標準pl_partner CreateのPC境界', () => {
 
     await expect(api.registerPartner({name: 'テスト会社', mainOwnerId: ownerId, idempotencyKey: 'standard-2'}))
       .rejects.toMatchObject({code: 'transport-error'})
+  })
+
+  it('完全同名の拒否は再試行を勧めず既存の主担当を案内する', async () => {
+    const api = createStandardPartnerRegistrationApi({
+      create: async () => ({success: false, data: {pl_partnerid: ''}, error: new Error('同じ会社名の取引先がすでに登録されています。')}),
+    })
+
+    await expect(api.registerPartner({name: 'テスト会社', mainOwnerId: ownerId, idempotencyKey: 'exact-name'}))
+      .rejects.toMatchObject({code: 'duplicate-exact-name', message: expect.stringContaining('主担当に編集権限を依頼')})
+  })
+
+  it('実機のSDKの形（エスケープされたJSON本文）でも完全同名の拒否を見分ける', async () => {
+    const api = createStandardPartnerRegistrationApi({
+      create: async () => ({success: false, data: {pl_partnerid: ''}, error: {message: sdkDataverseErrorMessage('同じ会社名の取引先がすでに登録されています。既存の取引先を確認してください。'), status: 400} as unknown as Error}),
+    })
+
+    await expect(api.registerPartner({name: 'テスト会社', mainOwnerId: ownerId, idempotencyKey: 'exact-name-sdk'}))
+      .rejects.toMatchObject({code: 'duplicate-exact-name'})
   })
 
   it('U4重複確認済み登録の照合ID（GUID）だけをpl_duplicatechecklogidとして送信し、不正形式は拒否する', async () => {

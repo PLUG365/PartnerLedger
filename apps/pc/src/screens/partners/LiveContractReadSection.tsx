@@ -12,6 +12,8 @@ import {type ContractTypeReadItem} from '../../contractTypeReadModel'
 import {type ContractApprovalPolicyLoadState} from '../../contractApprovalPolicy'
 import {Info, Loading} from '../shared/components'
 import {formatDirectoryDate} from '../shared/helpers'
+import {useRecordWritePermission} from '../../dataverseRecordAccess'
+import {PermissionNotice} from '../shared/PermissionNotice'
 
 export type ContractTypeReadLoadState =
   | {status: 'idle'}
@@ -23,9 +25,18 @@ function contractStatusVariant(status: string): BadgeVariant {
   return status === '締結済み' ? 'success' : status === '終了' ? 'neutral' : 'warning'
 }
 
-export function LiveContractReadSection({state, contractTypeState, approvalPolicyState, onRegister, onRequestUpdate, onDirectUpdate}: {state: ContractReadLoadState; contractTypeState?: ContractTypeReadLoadState; approvalPolicyState?: ContractApprovalPolicyLoadState; onRegister?: () => void; onRequestUpdate?: (contract: ContractReadItem) => void; onDirectUpdate?: (contract: ContractReadItem) => void}) {
+function ContractChangeAction({contract, currentUserId, label, onChange}: {contract: ContractReadItem; currentUserId?: string; label: string; onChange: (contract: ContractReadItem) => void}) {
+  const {access, retry} = useRecordWritePermission(currentUserId, 'pl_contract', contract.id)
+  if (access === 'write') return <Button label={label} variant="secondary" size="sm" onClick={() => onChange(contract)}/>
+  if (access === 'read-only') return <Text type="supporting" color="secondary">この契約は閲覧専用です。</Text>
+  if (access === 'checking') return <Text type="supporting" role="status">契約の編集権限を確認しています…</Text>
+  return <PermissionNotice message="この契約の編集権限を確認できませんでした。" onRetry={retry}/>
+}
+
+export function LiveContractReadSection({state, contractTypeState, approvalPolicyState, onRegister, onRequestUpdate, onDirectUpdate, currentUserId}: {state: ContractReadLoadState; contractTypeState?: ContractTypeReadLoadState; approvalPolicyState?: ContractApprovalPolicyLoadState; onRegister?: () => void; onRequestUpdate?: (contract: ContractReadItem) => void; onDirectUpdate?: (contract: ContractReadItem) => void; currentUserId?: string}) {
   const contracts = state.status === 'ready' ? state.contracts : []
   const canRegister = Boolean(onRegister && contractTypeState?.status === 'ready' && contractTypeState.contractTypes.length)
+  const onChangeContract = onRequestUpdate ?? onDirectUpdate
   const policyLoading = approvalPolicyState?.status === 'loading' || approvalPolicyState?.status === 'idle'
 
   return <VStack as="section" gap={4} aria-label="契約一覧">
@@ -47,9 +58,8 @@ export function LiveContractReadSection({state, contractTypeState, approvalPolic
               <Heading level={4}>{contract.name}</Heading>
               {contract.contractTypeName && <Text type="supporting">{contract.contractTypeName}</Text>}
             </VStack>
-            {contract.status === '締結済み' && (onRequestUpdate || onDirectUpdate) && <HStack gap={2} wrap="wrap">
-              {onRequestUpdate && <Button label="更新・終了判断を申請" variant="secondary" size="sm" onClick={() => onRequestUpdate(contract)}/>}
-              {onDirectUpdate && <Button label="更新・終了判断を登録" variant="secondary" size="sm" onClick={() => onDirectUpdate(contract)}/>}
+            {contract.status === '締結済み' && onChangeContract && <HStack gap={2} wrap="wrap">
+              <ContractChangeAction contract={contract} currentUserId={currentUserId} label={onRequestUpdate ? "更新・終了判断を申請" : "更新・終了判断を登録"} onChange={onChangeContract}/>
             </HStack>}
           </HStack>
           <dl className="detail-grid">
@@ -64,6 +74,6 @@ export function LiveContractReadSection({state, contractTypeState, approvalPolic
           </dl>
         </VStack>
       </Card>)}
-    </VStack> : <EmptyState title="この取引先の契約はまだありません。" headingLevel={4} isCompact/>)}
+    </VStack> : <EmptyState title="表示できる契約がありません。" headingLevel={4} isCompact/>)}
   </VStack>
 }

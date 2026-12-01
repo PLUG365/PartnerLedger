@@ -1,4 +1,5 @@
 using System;
+using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
 
@@ -40,6 +41,13 @@ namespace PartnerLedger.Plugins
             }
 
             EnsureParentReadableAndActive(initiatingUserService, result.Value.PartnerId);
+            var rights = PartnerShareSettingAuthorizationResolver.RetrievePrincipalAccess(
+                initiatingUserService, result.Value.PartnerId, initiatingUserId);
+            const AccessRights required = AccessRights.ReadAccess | AccessRights.WriteAccess | AccessRights.AppendToAccess;
+            if ((rights & required) != required)
+            {
+                throw new InvalidPluginExecutionException("契約の追加には、この取引先の編集権限が必要です。取引先への関連付け権限も確認してください。");
+            }
             EnsureContractTypeSelectable(initiatingUserService, result.Value.ContractTypeId);
             EnsureRegistrationKeyAvailable(initiatingUserService, result.Value);
             ContractStandardCreateContract.ApplyServerDerivedAttributes(target!, result.Value);

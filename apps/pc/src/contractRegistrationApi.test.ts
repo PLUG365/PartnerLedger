@@ -39,6 +39,14 @@ function createTestApi(records: ContractRegistrationReplayRecord[], createResult
 }
 
 describe('契約標準CreateのPC側保存境界', () => {
+  it('明示の権限拒否は照合後に管理者への案内を出す', async () => {
+    const api = createContractLedgerRegistrationApi(
+      {findByRegistrationKey: async () => ({success: true, data: []})},
+      async () => ({success: false, error: {response: {status: 403}}}),
+    )
+    await expect(api.registerContract(request)).rejects.toMatchObject({code: 'authorization-denied', message: expect.stringContaining('システム管理者')})
+  })
+
   it('同じ要求キー・内容の再送は既存IDへ収束し、Createを呼ばない', async () => {
     const test = createTestApi([existing])
     await expect(test.api.registerContract(request)).resolves.toEqual({contractId, isReplay: true})

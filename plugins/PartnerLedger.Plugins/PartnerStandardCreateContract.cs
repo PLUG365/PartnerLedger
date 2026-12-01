@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Query;
 
 namespace PartnerLedger.Plugins
 {
@@ -277,7 +278,35 @@ namespace PartnerLedger.Plugins
                     result.Value.DuplicateCheckLogId);
             }
 
+            if (systemService != null)
+            {
+                RejectExistingName(systemService, result.Value.Registration.Name);
+            }
             ApplyServerDerivedAttributes(target!, result.Value);
+        }
+
+        private static void RejectExistingName(IOrganizationService service, string name)
+        {
+            var query = new QueryExpression(EntityName)
+            {
+                ColumnSet = new ColumnSet(NameAttribute),
+                PageInfo = new PagingInfo { Count = 250, PageNumber = 1 },
+            };
+            query.Criteria.AddCondition(NameAttribute, ConditionOperator.Equal, name);
+            query.AddOrder("pl_partnerid", OrderType.Ascending);
+            while (true)
+            {
+                var page = service.RetrieveMultiple(query);
+                // Dataverse の照合で候補を絞り、表記の差は保存値で確認する。
+                foreach (var row in page.Entities)
+                {
+                    if (string.Equals(row.GetAttributeValue<string>(NameAttribute), name, StringComparison.Ordinal))
+                        throw new InvalidPluginExecutionException("同じ会社名の取引先がすでに登録されています。既存の取引先を確認してください。");
+                }
+                if (!page.MoreRecords) return;
+                query.PageInfo.PageNumber++;
+                query.PageInfo.PagingCookie = page.PagingCookie;
+            }
         }
 
         public static bool IsAllowedInputAttribute(string attributeName)

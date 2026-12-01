@@ -1,4 +1,5 @@
 using System;
+using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
 using PartnerLedger.Plugins;
 using Xunit;
@@ -10,6 +11,26 @@ namespace PartnerLedger.Plugins.Tests
         private static readonly Guid CallerId = Guid.Parse("11111111-1111-4111-8111-111111111111");
         private static readonly Guid PartnerId = Guid.Parse("22222222-2222-4222-8222-222222222222");
         private static readonly Guid ContactId = Guid.Parse("33333333-3333-4333-8333-333333333333");
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void 閲覧のみでは掲示板に投稿できない(bool contactBoard)
+        {
+            var target = ValidTarget();
+            if (!contactBoard) target.Attributes.Remove(BulletinPostStandardCreateContract.ContactKeyAttribute);
+            var service = ParentAndContactService();
+            service.RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.AppendToAccess;
+            var failure = Assert.Throws<InvalidPluginExecutionException>(() =>
+                BulletinPostStandardCreatePlugin.ValidateAndApply(target, CallerId, DateTime.UtcNow, service));
+
+            Assert.Contains("投稿には対象の編集権限が必要", failure.Message);
+            var access = Assert.IsType<RetrievePrincipalAccessRequest>(Assert.Single(service.ExecutedRequests));
+            Assert.Equal(contactBoard ? ContactId : PartnerId, access.Target.Id);
+            Assert.Equal(contactBoard ? "pl_contact" : "pl_partner", access.Target.LogicalName);
+            Assert.Equal(CallerId, access.Principal.Id);
+            Assert.False(target.Contains(BulletinPostStandardCreateContract.RegisteredAtAttribute));
+        }
 
         [Fact]
         public void Createは投稿本文_要求キー_親だけを入力として受理し派生値を設定する()
@@ -98,7 +119,10 @@ namespace PartnerLedger.Plugins.Tests
 
         private static FakeOrganizationService ParentAndContactService()
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService
+            {
+                RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess,
+            };
             service.Seed(new Entity("pl_partner", PartnerId) { ["statecode"] = new OptionSetValue(0) });
             service.Seed(new Entity("pl_contact", ContactId)
             {

@@ -1,4 +1,5 @@
 using System;
+using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
 using PartnerLedger.Plugins;
 using Xunit;
@@ -9,6 +10,20 @@ namespace PartnerLedger.Plugins.Tests
     {
         private static readonly Guid CallerId = Guid.Parse("11111111-1111-4111-8111-111111111111");
         private static readonly Guid PartnerId = Guid.Parse("22222222-2222-4222-8222-222222222222");
+
+        [Theory]
+        [InlineData(AccessRights.ReadAccess | AccessRights.AppendToAccess)]
+        [InlineData(AccessRights.ReadAccess | AccessRights.WriteAccess)]
+        public void 親取引先の編集または紐づけの権限が足りなければ拒否する(AccessRights rights)
+        {
+            var service = ParentService();
+            service.RetrievedPrincipalAccessRights = rights;
+            var target = ValidTarget();
+            var error = Assert.Throws<InvalidPluginExecutionException>(() =>
+                ContactStandardCreatePlugin.ValidateAndApply(target, CallerId, DateTime.UtcNow, service));
+            Assert.Contains("担当者を追加する権限が不足", error.Message);
+            Assert.False(target.Contains(ContactStandardCreateContract.OwnerAttribute));
+        }
 
         [Fact]
         public void 標準Createの許可列は受理し状態と登録日時をサーバー導出する()
@@ -60,7 +75,7 @@ namespace PartnerLedger.Plugins.Tests
         [Fact]
         public void 担当者の所有者は登録実行者であり親取引先の所有者とは独立()
         {
-            var service = new FakeOrganizationService();
+            var service = ParentService();
             service.Seed(new Entity("pl_partner", PartnerId)
             {
                 ["statecode"] = new OptionSetValue(0),
@@ -217,7 +232,10 @@ namespace PartnerLedger.Plugins.Tests
 
         private static FakeOrganizationService ParentService()
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService
+            {
+                RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess | AccessRights.AppendToAccess,
+            };
             service.Seed(new Entity("pl_partner", PartnerId)
             {
                 ["statecode"] = new OptionSetValue(0),

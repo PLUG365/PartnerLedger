@@ -1,4 +1,5 @@
 import { isDataverseGuid } from './dataverseIds'
+import { withDataverseErrorMessage } from './dataverseErrorMessage'
 
 /** 取引先登録の保存処理が返す結果。成功時は保存した行を data に持つ。 */
 export type PartnerRegistrationOperationResult = { success: boolean; data: Record<string, unknown>; error?: unknown }
@@ -73,13 +74,16 @@ function resolveIdempotencyKey(value?: string): string {
 function errorText(error: unknown): string {
   if (!error || typeof error !== 'object') return typeof error === 'string' ? error : ''
   const candidate = error as {message?: unknown; response?: unknown; cause?: unknown}
-  return [typeof candidate.message === 'string' ? candidate.message : '', errorText(candidate.response), errorText(candidate.cause)].join(' ')
+  return [typeof candidate.message === 'string' ? withDataverseErrorMessage(candidate.message) : '', errorText(candidate.response), errorText(candidate.cause)].join(' ')
 }
 
 function normalizeResponse(result: PartnerRegistrationOperationResult): PartnerRegistrationResult {
   // 登録時の初期共有で、サーバーが主担当を先に検査して拒否した（2026-09-28）。再試行では通らない。
   if (!result.success && errorText(result.error).includes('主担当に選んだユーザーには共有できません')) {
     throw new PartnerRegistrationApiError('選択した主担当を利用できないため、登録できません。', 'main-owner-unavailable')
+  }
+  if (!result.success && errorText(result.error).includes('同じ会社名の取引先がすでに登録されています')) {
+    throw new PartnerRegistrationApiError('同じ会社名の取引先がすでに登録されています。既存の取引先を確認してください。担当者を追加できないときは主担当に編集権限を依頼してください。', 'duplicate-exact-name')
   }
   if (!result.success) throw new PartnerRegistrationApiError('保存結果が未確定の可能性があります。入力を保持したまま同じ操作を再試行してください。', 'transport-error')
 

@@ -13,6 +13,8 @@ import {ContactRegistrationApiError, createContactRegistrationIdempotencyKey, ty
 import {dataverseContactDuplicateCheckApi} from '../../dataversePartnerDuplicateCheckApi'
 import type {ContactDuplicateCandidate, ContactDuplicateCheckApi} from '../../partnerDuplicateCheck'
 import {ContactDuplicateWarningPanel} from './DuplicateWarningPanel'
+import {usePartnerRegistrationAccess} from '../../dataverseRecordAccess'
+import {PermissionNotice} from '../shared/PermissionNotice'
 
 export type ContactRegistrationParentLoadState = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -28,6 +30,7 @@ export function ContactRegistrationForm({
   parents,
   parentsState,
   initialPartnerId,
+  currentUserId,
   onCancel,
   onSaved,
 }: {
@@ -36,6 +39,7 @@ export function ContactRegistrationForm({
   parents: ContactRegistrationParent[]
   parentsState: ContactRegistrationParentLoadState
   initialPartnerId?: string
+  currentUserId?: string
   onCancel: () => void
   onSaved: (contactId: string) => void
 }) {
@@ -45,6 +49,7 @@ export function ContactRegistrationForm({
   const [duplicateWarning, setDuplicateWarning] = useState<ContactDuplicateCandidate[]>()
   // 取引先の画面の「担当者を追加」から開いたときは、その取引先を選んだ状態で始める。
   const [partnerId, setPartnerId] = useState(initialPartnerId ?? '')
+  const {access, message: accessMessage, retry: retryAccess} = usePartnerRegistrationAccess(currentUserId, partnerId, 'contact')
   const [name, setName] = useState('')
   const [statusCode, setStatusCode] = useState('100000000')
   const [departmentRole, setDepartmentRole] = useState('')
@@ -54,6 +59,7 @@ export function ContactRegistrationForm({
   const parentOptions = parents.map(parent => ({value: parent.id, label: parent.name}))
 
   const executeRegister = async () => {
+    if (access !== 'allowed') return
     setStatus('submitting')
     setError(undefined)
     try {
@@ -86,6 +92,7 @@ export function ContactRegistrationForm({
       setStatus('error')
       return
     }
+    if (access !== 'allowed') return
     if (!name.trim()) {
       setError(new ContactRegistrationApiError('氏名を指定してください。', 'required'))
       setStatus('error')
@@ -198,6 +205,7 @@ export function ContactRegistrationForm({
               ? <Banner status="error" role="alert" title={parentMessage} />
               : <Banner status="info" role="status" title={parentMessage} />
           )}
+          {partnerId && <PermissionNotice message={accessMessage} onRetry={access === 'unknown' || access === 'denied' || access === 'missing-link' ? retryAccess : undefined}/>}
           {duplicateWarning && status !== 'success' && (
             <ContactDuplicateWarningPanel
               candidates={duplicateWarning}
@@ -214,7 +222,7 @@ export function ContactRegistrationForm({
                 variant="primary"
                 label={status === 'checking' ? '確認中…' : status === 'submitting' ? '登録中…' : status === 'success' ? '登録済み' : '登録'}
                 isLoading={busy}
-                isDisabled={!busy && (status === 'success' || parentsState !== 'ready' || !parents.length)}
+                isDisabled={!busy && (status === 'success' || parentsState !== 'ready' || !parents.length || Boolean(partnerId && access !== 'allowed'))}
               />
             </HStack>
           )}

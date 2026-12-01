@@ -11,17 +11,22 @@ namespace PartnerLedger.Plugins
     /// </summary>
     public static class PartnerShareSettingProjectionExecutor
     {
+        internal static void EnsureAllowed(PartnerShareSettingProjectionPlan plan)
+        {
+            if (plan.IsAllowed) return;
+            throw new InvalidPluginExecutionException(
+                plan.ContractError == PartnerShareSettingError.CompanyEditRequired
+                    ? PartnerShareSettingContract.CompanyEditRequiredMessage
+                    : "共有設定の投影計画が許可されていません: " + plan.Error);
+        }
+
         public static void Execute(
             IOrganizationService service,
             PartnerShareSettingProjectionPlan plan)
         {
             if (service == null) throw new ArgumentNullException(nameof(service));
             if (plan == null) throw new ArgumentNullException(nameof(plan));
-            if (!plan.IsAllowed)
-            {
-                throw new InvalidPluginExecutionException(
-                    "共有設定の投影計画が許可されていません: " + plan.Error);
-            }
+            EnsureAllowed(plan);
 
             switch (plan.Operation)
             {

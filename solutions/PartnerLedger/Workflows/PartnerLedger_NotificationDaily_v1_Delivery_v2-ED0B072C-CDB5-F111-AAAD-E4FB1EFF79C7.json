@@ -91,8 +91,12 @@
               "entityName": "pl_notifications",
               "$select": "pl_notificationid,pl_name,pl_channelcode,pl_notificationstatuscode,pl_recipientaddress,pl_targettypecode,pl_targetrecordkey,pl_scheduledat,pl_attemptnumber,createdon,_ownerid_value,pl_targetdueat",
               "$filter": "statecode eq 0 and pl_channelcode eq 'email' and pl_notificationstatuscode eq '待機' and pl_recipientaddress ne null",
-              "$top": 100,
               "$orderby": "pl_scheduledat asc"
+            }
+          },
+          "runtimeConfiguration": {
+            "paginationPolicy": {
+              "minimumItemCount": 100000
             }
           }
         },

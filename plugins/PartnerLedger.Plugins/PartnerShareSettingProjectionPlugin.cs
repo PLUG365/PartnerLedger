@@ -138,11 +138,7 @@ namespace PartnerLedger.Plugins
         private static void EnsureCreatePlanCanPersist(
             PartnerShareSettingProjectionPlan plan)
         {
-            if (!plan.IsAllowed)
-            {
-                throw new InvalidPluginExecutionException(
-                    "共有設定の投影計画が許可されていません: " + plan.Error);
-            }
+            PartnerShareSettingProjectionExecutor.EnsureAllowed(plan);
 
             // 標準Createでは既存行を返して終了できないため、リプレイを新規行として保存しない。
             if (plan.IsReplay)

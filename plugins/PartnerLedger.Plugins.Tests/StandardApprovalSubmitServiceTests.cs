@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Microsoft.Xrm.Sdk;
+using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Query;
 using PartnerLedger.Plugins;
 using Xunit;
@@ -17,6 +18,20 @@ namespace PartnerLedger.Plugins.Tests
         private static readonly Guid ApproverTeamId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
         private static readonly Guid PartnerId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
         private static readonly DateTime SubmittedAtUtc = new(2026, 9, 16, 4, 0, 0, DateTimeKind.Utc);
+
+        [Theory]
+        [InlineData(ApprovalRequestStatus.下書き)]
+        [InlineData(ApprovalRequestStatus.差戻し)]
+        public void 編集権限を失った本人は提出と再提出ができない(ApprovalRequestStatus status)
+        {
+            var service = SeedValid(requestStatus: status);
+            service.RetrievedPrincipalAccessRights = AccessRights.ReadAccess;
+            var result = StandardApprovalSubmitService.Submit(
+                service, SubmitTarget(), RequesterId, ApproverTeamId, DateTime.UtcNow);
+
+            Assert.Equal(StandardApprovalSubmitError.TargetWriteRequired, result.ErrorCode);
+            Assert.Empty(FindSubmitLogs(service).Entities);
+        }
 
         [Fact]
         public void 下書きを提出し権威情報と承認リンクをサーバー確定する()
@@ -441,7 +456,7 @@ namespace PartnerLedger.Plugins.Tests
             ApprovalSubmissionVersionStatus submissionVersionStatus = ApprovalSubmissionVersionStatus.下書き,
             Guid? mainOwnerChangeTo = null)
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
             service.Seed(new Entity("pl_partner", PartnerId)
             {
                 ["pl_name"] = "[TEST] Standard approval partner",

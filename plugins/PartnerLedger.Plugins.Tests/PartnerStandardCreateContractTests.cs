@@ -10,6 +10,37 @@ namespace PartnerLedger.Plugins.Tests
         private static readonly Guid RegistrantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
         private static readonly Guid MainOwnerId = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void 同名取引先があれば前後空白を除いた新規登録を拒否する(int existingState)
+        {
+            var service = new FakeOrganizationService();
+            service.Seed(new Entity("pl_partner", Guid.NewGuid())
+            {
+                ["pl_name"] = "株式会社　ＡＢＣ",
+                ["statecode"] = new OptionSetValue(existingState),
+            });
+            var target = ValidTarget();
+            target["pl_name"] = "  株式会社　ＡＢＣ  ";
+
+            var failure = Assert.Throws<InvalidPluginExecutionException>(() =>
+                PartnerStandardCreateContract.ValidateAndApply(target, RegistrantId, DateTime.UtcNow, service));
+            Assert.Contains("同じ会社名の取引先がすでに登録されています", failure.Message);
+            Assert.False(target.Contains("ownerid"));
+        }
+
+        [Fact]
+        public void 表記が異なる名前は完全同名としては拒否しない()
+        {
+            var service = new FakeOrganizationService();
+            service.Seed(new Entity("pl_partner", Guid.NewGuid()) { ["pl_name"] = "株式会社 ABC" });
+            var target = ValidTarget();
+
+            PartnerStandardCreateContract.ValidateAndApply(target, RegistrantId, DateTime.UtcNow, service);
+            Assert.Equal("株式会社　ＡＢＣ", target.GetAttributeValue<string>("pl_name"));
+        }
+
         [Fact]
         public void 標準Createの許可列は受理し権威値をサーバー導出する()
         {

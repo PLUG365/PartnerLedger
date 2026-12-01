@@ -1,4 +1,5 @@
 import { isDataverseGuid } from './dataverseIds'
+import { isDataverseWritePermissionDenied } from './dataverseWritePermissionError'
 
 export type ContactStatusCode = 100000000 | 100000001 | 100000002
 
@@ -49,6 +50,8 @@ export class ContactRegistrationApiError extends Error {
     this.code = code
   }
 }
+
+export const contactRegistrationPermissionMessage = '権限が不足しているため、この取引先に担当者を追加できません。取引先の主担当またはシステム管理者に、担当者の登録に必要な権限を確認してください。'
 
 let idempotencySequence = 0
 
@@ -164,6 +167,9 @@ export function createContactLedgerRegistrationApi(
 
       const afterCreate = await resolveExisting(reader, normalized)
       if (afterCreate) return afterCreate
+      if (!created.success && isDataverseWritePermissionDenied(created.error, 'この取引先に担当者を追加する権限が不足しています。')) {
+        throw new ContactRegistrationApiError(contactRegistrationPermissionMessage, 'authorization-denied')
+      }
       throw new ContactRegistrationApiError('担当者の保存結果が未確定です。入力を保持したまま同じ操作を再試行してください。', 'transport-error')
     },
   }

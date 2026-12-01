@@ -50,7 +50,7 @@ namespace PartnerLedger.Plugins
         CallerUserRequired,
         InitialSetupApproverRequired,
         CompanyAccessRequired,
-        AccessExceedsCaller,
+        CompanyEditRequired,
         SettingRequired,
         SettingIdRequired,
         SettingNotActive,
@@ -119,6 +119,8 @@ namespace PartnerLedger.Plugins
 
     public static class PartnerShareSettingContract
     {
+        internal const string CompanyEditRequiredMessage = "閲覧権限では共有設定を変更できません。共有が必要な場合は、この取引先の主担当に依頼してください。";
+
         public const int RequestKeyMaxLength = 200;
         public static PartnerShareSettingDecision Validate(PartnerShareSettingInput input)
         {
@@ -166,7 +168,7 @@ namespace PartnerLedger.Plugins
             if (!callerValidation.IsAllowed) return callerValidation;
             var validation = Validate(input);
             if (!validation.IsAllowed) return validation;
-            return AuthorizeWrite(phase, caller, input.AccessLevel!.Value);
+            return AuthorizeManagement(phase, caller);
         }
 
         public static PartnerShareSettingDecision AuthorizeUpdate(
@@ -191,10 +193,7 @@ namespace PartnerLedger.Plugins
             {
                 return PartnerShareSettingDecision.Deny(PartnerShareSettingError.ProtectedManagementPath);
             }
-            // 変更できるのは、変更前・変更後とも自分と同じか低い共有だけ（2026-09-28ユーザー決定）。
-            // 閲覧だけの人が、編集の共有を閲覧へ下げることはできない。
-            var higher = current.AccessLevel > desired.AccessLevel!.Value ? current.AccessLevel : desired.AccessLevel.Value;
-            return AuthorizeWrite(phase, caller, higher);
+            return AuthorizeManagement(phase, caller);
         }
 
         public static PartnerShareSettingDecision AuthorizeRevoke(
@@ -216,9 +215,7 @@ namespace PartnerLedger.Plugins
             {
                 return PartnerShareSettingDecision.Deny(PartnerShareSettingError.LastManagementPath);
             }
-            // 取消できるのは、自分と同じか低い共有だけ（2026-09-28ユーザー決定）。
-            // 閲覧だけの人は、編集の共有（主担当など）を外せない。
-            return AuthorizeWrite(phase, caller, target.AccessLevel);
+            return AuthorizeManagement(phase, caller);
         }
 
         public static bool IsSameRequest(PartnerShareSettingRecord existing, PartnerShareSettingInput input)
@@ -242,10 +239,9 @@ namespace PartnerLedger.Plugins
                 : input.TeamId ?? Guid.Empty;
         }
 
-        private static PartnerShareSettingDecision AuthorizeWrite(
+        private static PartnerShareSettingDecision AuthorizeManagement(
             PartnerSharePhase phase,
-            PartnerShareCaller caller,
-            PartnerShareAccessLevel requested)
+            PartnerShareCaller caller)
         {
             if (caller == null) throw new ArgumentNullException(nameof(caller));
             if (phase == PartnerSharePhase.InitialSetup && !caller.IsApprover)
@@ -257,9 +253,9 @@ namespace PartnerLedger.Plugins
             {
                 return PartnerShareSettingDecision.Deny(PartnerShareSettingError.CompanyAccessRequired);
             }
-            if (requested > caller.EffectiveAccess.Value)
+            if (caller.EffectiveAccess.Value != PartnerShareAccessLevel.Write)
             {
-                return PartnerShareSettingDecision.Deny(PartnerShareSettingError.AccessExceedsCaller);
+                return PartnerShareSettingDecision.Deny(PartnerShareSettingError.CompanyEditRequired);
             }
             return PartnerShareSettingDecision.Allow();
         }

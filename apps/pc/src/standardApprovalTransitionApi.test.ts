@@ -9,6 +9,7 @@ import {
   createStandardApprovalWriteApi,
   StandardApprovalWriteError,
 } from './standardApprovalTransitionApi'
+import {sdkDataverseErrorMessage} from './dataverseErrorMessage.fixture'
 
 const partnerId = '11111111-1111-4111-8111-111111111111'
 const contractId = '22222222-2222-4222-8222-222222222222'
@@ -137,6 +138,18 @@ describe('standardApprovalTransitionApi', () => {
       updateSubmissionVersion: vi.fn(),
     })
     await expect(api.createRequest({name: '申請', requestTypeCode: 'partner.phone', partnerId})).rejects.toMatchObject({code: 'invalid-response'})
+  })
+
+  it('実機のSDKの形（エスケープされたJSON本文）でも対象の編集権限不足を見分ける', async () => {
+    const denied = {success: false, data: {}, error: {status: 400, message: sdkDataverseErrorMessage('変更申請には対象の編集権限が必要です。取引先の主担当に確認してください。')}}
+    const api = createStandardApprovalWriteApi({
+      createRequest: vi.fn().mockResolvedValue(denied),
+      createSubmissionVersion: vi.fn().mockResolvedValue(denied),
+      updateRequest: vi.fn(),
+      updateSubmissionVersion: vi.fn(),
+    })
+    await expect(api.createRequest({name: '申請', requestTypeCode: 'partner.phone', partnerId})).rejects.toMatchObject({code: 'target-write-required'})
+    await expect(api.createSubmissionDraft({requestId, name: '提出版', changeSetJson: '{}'})).rejects.toMatchObject({code: 'target-write-required'})
   })
 
   it('標準Updateの拒否と通信失敗をUI成功に変換しない', async () => {

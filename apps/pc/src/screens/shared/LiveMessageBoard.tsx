@@ -14,6 +14,8 @@ import {VStack} from '@astryxdesign/core/VStack'
 import {BulletinBoardApiError, createBulletinPostRequestKey, type BulletinBoardScope, type BulletinPost} from '../../bulletinBoard'
 import {dataverseBulletinBoardApi, type BulletinBoardApi} from '../../dataverseBulletinBoardApi'
 import {Loading} from './components'
+import {PermissionNotice} from './PermissionNotice'
+import type {RecordWriteAccess} from '../../dataverseRecordAccess'
 
 type LiveBulletinBoardLoadState =
   | {status: 'loading'}
@@ -27,7 +29,12 @@ function formatBulletinPostDate(value: string) {
     : new Intl.DateTimeFormat('ja-JP', {dateStyle: 'short', timeStyle: 'short'}).format(date)
 }
 
-export function LiveMessageBoard({scope, api = dataverseBulletinBoardApi}: {scope: BulletinBoardScope; api?: BulletinBoardApi}) {
+export function LiveMessageBoard({scope, writeAccess, retryWriteAccess, api = dataverseBulletinBoardApi}: {
+  scope: BulletinBoardScope
+  writeAccess: RecordWriteAccess | 'checking'
+  retryWriteAccess: () => void
+  api?: BulletinBoardApi
+}) {
   const [state, setState] = useState<LiveBulletinBoardLoadState>({status: 'loading'})
   const [body, setBody] = useState('')
   const [requestKey, setRequestKey] = useState(createBulletinPostRequestKey)
@@ -55,7 +62,7 @@ export function LiveMessageBoard({scope, api = dataverseBulletinBoardApi}: {scop
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (saving || state.status !== 'ready' || !body.trim()) return
+    if (saving || writeAccess !== 'write' || state.status !== 'ready' || !body.trim()) return
     setSaving(true)
     setMessageState(undefined)
     try {
@@ -65,6 +72,7 @@ export function LiveMessageBoard({scope, api = dataverseBulletinBoardApi}: {scop
       setMessageState({kind: 'success', text: '投稿しました。'})
       setRefreshToken(current => current + 1)
     } catch (error) {
+      if (error instanceof BulletinBoardApiError && error.code === 'permission-denied') retryWriteAccess()
       setMessageState({
         kind: 'error',
         text: error instanceof BulletinBoardApiError ? error.message : '投稿できませんでした。入力内容はそのままなので、もう一度お試しください。',
@@ -84,7 +92,7 @@ export function LiveMessageBoard({scope, api = dataverseBulletinBoardApi}: {scop
       <Heading level={3}>{title}</Heading>
       {state.status === 'ready' && <Badge variant="neutral" label={`${posts.length}件`}/>}
     </HStack>
-    <form onSubmit={event => void submit(event)} style={{minWidth: 0}}>
+    {writeAccess === 'write' ? <form onSubmit={event => void submit(event)} style={{minWidth: 0}}>
       <VStack gap={3} style={{minWidth: 0}}>
         <TextArea
           label="新しい投稿"
@@ -107,7 +115,12 @@ export function LiveMessageBoard({scope, api = dataverseBulletinBoardApi}: {scop
           />
         </HStack>
       </VStack>
-    </form>
+    </form> : <PermissionNotice
+      message={writeAccess === 'checking' ? '掲示板に投稿できるか確認しています…'
+        : writeAccess === 'read-only' ? 'この掲示板は閲覧専用です。投稿が必要な場合は取引先の主担当に依頼してください。'
+          : '掲示板に投稿できるか確認できませんでした。'}
+      onRetry={writeAccess === 'unknown' ? retryWriteAccess : undefined}
+    />}
     <Divider/>
     {messageState && (
       <Banner

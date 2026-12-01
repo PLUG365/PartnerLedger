@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
 
@@ -18,6 +19,7 @@ namespace PartnerLedger.Plugins
         public const string RequestPreImageAlias = "StandardApprovalRequestPreImage";
         public const string SubmissionVersionPreImageAlias = "StandardApprovalSubmissionVersionPreImage";
         public const string TrustedInternalWriteSharedVariable = "PartnerLedger.StandardApprovalCrudGuard.TrustedInternalWrite";
+        internal const string TargetWriteRequiredMessage = "変更申請には対象の編集権限が必要です。取引先の主担当に確認してください。";
 
         private static readonly ISet<string> TrustedSubmissionVersionUpdateAttributes = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -204,6 +206,7 @@ namespace PartnerLedger.Plugins
                 EnsureActivePartner(initiatingUserService, partnerReference);
                 var requestTypeCode = target.GetAttributeValue<string>("pl_requesttypecode");
                 var contractReference = target.GetAttributeValue<EntityReference>("pl_contractlookup");
+                EnsureTargetWrite(initiatingUserService, contractReference ?? partnerReference, initiatingUserId);
                 var targetEntityName = contractReference == null
                     ? StandardApprovalCrudContract.PartnerEntityName
                     : StandardApprovalCrudContract.ContractEntityName;
@@ -262,6 +265,10 @@ namespace PartnerLedger.Plugins
                 var result = StandardApprovalCrudContract.ValidateRequestUpdate(target);
                 EnsureValid(result, "申請Update");
                 ValidateRequestUpdateState(target!, preImage, initiatingUserId);
+                if (!target!.Contains("pl_requeststatuscode"))
+                {
+                    EnsureDraftRequestForUser(initiatingUserService, target.ToEntityReference(), initiatingUserId);
+                }
                 return;
             }
 
@@ -505,7 +512,7 @@ namespace PartnerLedger.Plugins
                 request = service.Retrieve(
                     StandardApprovalCrudContract.RequestEntityName,
                     requestReference.Id,
-                    new ColumnSet("pl_requestinguserlookup", "pl_requeststatuscode", "statecode"));
+                    new ColumnSet("pl_requestinguserlookup", "pl_requeststatuscode", "statecode", "pl_partnerlookup", "pl_contractlookup"));
             }
             catch (Exception exception)
             {
@@ -524,6 +531,20 @@ namespace PartnerLedger.Plugins
                 throw new InvalidPluginExecutionException(
                     "提出版を作成できるのは下書きまたは差戻し状態の申請だけです。");
             }
+            EnsureTargetWrite(service, request.GetAttributeValue<EntityReference>("pl_contractlookup")
+                ?? request.GetAttributeValue<EntityReference>("pl_partnerlookup"), initiatingUserId);
+        }
+
+        internal static bool HasTargetWrite(IOrganizationService service, EntityReference target, Guid userId)
+        {
+            const AccessRights required = AccessRights.ReadAccess | AccessRights.WriteAccess;
+            return (PartnerShareSettingAuthorizationResolver.RetrievePrincipalAccess(service, target, userId) & required) == required;
+        }
+
+        private static void EnsureTargetWrite(IOrganizationService service, EntityReference? target, Guid userId)
+        {
+            if (target == null || target.Id == Guid.Empty || !HasTargetWrite(service, target, userId))
+                throw new InvalidPluginExecutionException(TargetWriteRequiredMessage);
         }
 
         private static void EnsureRequestingUser(Entity request, Guid initiatingUserId)

@@ -63,19 +63,21 @@ namespace PartnerLedger.Plugins.Tests
             Assert.Equal(PartnerShareProjectionError.RequestKeyConflict, plan.Error);
         }
 
-        [Fact]
-        public void 登録後の閲覧者はWrite共有を投影できない()
+        [Theory]
+        [InlineData(PartnerShareAccessLevel.Read)]
+        [InlineData(PartnerShareAccessLevel.Write)]
+        public void 登録後の閲覧者は共有を投影できない(PartnerShareAccessLevel level)
         {
             var plan = PartnerShareSettingProjection.PlanCreate(
                 PartnerSharePhase.Ready,
                 Member(PartnerShareAccessLevel.Read),
-                Input(UserId, PartnerShareAccessLevel.Write, "reader-write"),
+                Input(UserId, level, "reader-write"),
                 Array.Empty<PartnerShareSettingRecord>(),
                 Direct(AccessRights.None));
 
             Assert.False(plan.IsAllowed);
             Assert.Equal(PartnerShareProjectionError.ContractDenied, plan.Error);
-            Assert.Equal(PartnerShareSettingError.AccessExceedsCaller, plan.ContractError);
+            Assert.Equal(PartnerShareSettingError.CompanyEditRequired, plan.ContractError);
         }
 
         [Fact]

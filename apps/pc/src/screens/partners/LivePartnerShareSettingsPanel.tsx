@@ -20,6 +20,11 @@ import {AsyncOperationOverlay} from '../../AsyncOperationOverlay'
 import {Loading} from '../shared/components'
 import {type PartnerSharePrincipalLoadState, PartnerPrincipalCombobox} from './PartnerPrincipalCombobox'
 import {PersonName} from '../shared/PersonName'
+import {useRecordWritePermission} from '../../dataverseRecordAccess'
+import {SystemusersService} from '../../generated/services/SystemusersService'
+import {teamMemberFilter} from '../../peopleDirectory'
+import {isDataverseGuid} from '../../dataverseIds'
+import {PermissionNotice} from '../shared/PermissionNotice'
 
 type PartnerShareSettingLoadState =
   | {status: 'loading'}
@@ -41,7 +46,7 @@ function shareSettingErrorMessage(error: unknown) {
   return '共有設定を保存できませんでした。再読み込みしてからもう一度お試しください。'
 }
 
-export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = dataversePartnerShareSettingApi, principalDirectoryApi = dataversePartnerSharePrincipalDirectoryApi}: {partnerId: string; api: PartnerShareSettingReadApi; writeApi?: PartnerShareSettingApi; principalDirectoryApi?: PartnerSharePrincipalDirectoryApi}) {
+export function LivePartnerShareSettingsPanel({partnerId, currentUserId, api, writeApi = dataversePartnerShareSettingApi, principalDirectoryApi = dataversePartnerSharePrincipalDirectoryApi}: {partnerId: string; currentUserId?: string; api: PartnerShareSettingReadApi; writeApi?: PartnerShareSettingApi; principalDirectoryApi?: PartnerSharePrincipalDirectoryApi}) {
   const [state, setState] = useState<PartnerShareSettingLoadState>({status: 'loading'})
   const [principalState, setPrincipalState] = useState<PartnerSharePrincipalLoadState>({status: 'loading'})
   const [refreshToken, setRefreshToken] = useState(0)
@@ -50,6 +55,8 @@ export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = datave
   const [accessLevel, setAccessLevel] = useState<PartnerShareAccessLevel>('Read')
   const [busyKey, setBusyKey] = useState<string | undefined>()
   const [messageState, setMessageState] = useState<{kind: 'success' | 'error'; text: string}>()
+  const {access: companyAccess, canAppendTo, retry: retryAccess} = useRecordWritePermission(currentUserId, 'pl_partner', partnerId)
+  const [membership, setMembership] = useState<{key: string; member: boolean | undefined}>()
 
   useEffect(() => {
     let cancelled = false
@@ -59,7 +66,39 @@ export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = datave
     return () => { cancelled = true }
   }, [api, partnerId, refreshToken])
 
+  // 取消済み行は監査・再照合のためDataverseに残すが、現在の共有先一覧には表示しない。
+  const settings = state.status === 'ready' ? state.settings.filter(setting => setting.status === 'Active') : []
+  const protectedGroups = settings.filter(setting => setting.isProtectedManagementPath && setting.principalKind === 'Team')
+  const approvalGroupId = protectedGroups.length === 1 ? protectedGroups[0].principalId : undefined
+  const membershipKey = approvalGroupId && currentUserId && isDataverseGuid(currentUserId) ? `${currentUserId}/${approvalGroupId}/${refreshToken}` : undefined
   useEffect(() => {
+    if (!membershipKey || !currentUserId || !approvalGroupId || companyAccess === 'write') return
+    let current = true
+    void SystemusersService.getAll({
+      select: ['systemuserid'],
+      filter: `systemuserid eq ${currentUserId} and ${teamMemberFilter(approvalGroupId)}`,
+      top: 1,
+    }).then(result => {
+      if (current) setMembership({key: membershipKey, member: result.success && Array.isArray(result.data) ? result.data.some(user => user.systemuserid.toLowerCase() === currentUserId.toLowerCase()) : undefined})
+    }).catch(() => { if (current) setMembership({key: membershipKey, member: undefined}) })
+    return () => { current = false }
+  }, [membershipKey, currentUserId, approvalGroupId, companyAccess])
+  const member = membershipKey && membership?.key === membershipKey ? membership.member : undefined
+  const canManageSharing = companyAccess === 'write' || member === true
+  const isCheckingSharing = companyAccess === 'checking' || state.status === 'loading'
+    || Boolean(membershipKey && membership?.key !== membershipKey)
+  const isSharingUnknown = companyAccess === 'unknown' || state.status === 'error'
+    || Boolean(membershipKey && member === undefined)
+  const sharingMessage = canManageSharing ? undefined
+    : isCheckingSharing ? '共有を管理できるか確認しています…'
+      : isSharingUnknown ? '共有を管理できるか確認できませんでした。権限を再確認してください。'
+        : '共有設定は閲覧専用です。共有が必要な場合は、この取引先の主担当に依頼してください。'
+  const activeCount = settings.length
+  const canSelectPrincipal = canManageSharing && canAppendTo === true
+  const canCreate = canSelectPrincipal && state.status === 'ready' && principalState.status === 'ready' && Boolean(selectedPrincipal) && !busyKey
+
+  useEffect(() => {
+    if (!canSelectPrincipal) return
     let cancelled = false
     const query = principalQuery.trim()
     const timer = setTimeout(() => {
@@ -71,16 +110,18 @@ export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = datave
       cancelled = true
       clearTimeout(timer)
     }
-  }, [principalDirectoryApi, principalQuery])
+  }, [canSelectPrincipal, principalDirectoryApi, principalQuery])
 
-  // 取消済み行は監査・再照合のためDataverseに残すが、現在の共有先一覧には表示しない。
-  const settings = state.status === 'ready' ? state.settings.filter(setting => setting.status === 'Active') : []
-  const activeCount = settings.length
-  const canCreate = state.status === 'ready' && principalState.status === 'ready' && Boolean(selectedPrincipal) && !busyKey
+  const recheckPermissions = () => { retryAccess(); setRefreshToken(current => current + 1) }
+
+  const showWriteError = (error: unknown) => {
+    setMessageState({kind: 'error', text: shareSettingErrorMessage(error)})
+    if (error instanceof PartnerShareSettingApiError && error.code === 'authorization-denied') recheckPermissions()
+  }
 
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!selectedPrincipal || busyKey) return
+    if (!selectedPrincipal || !canCreate) return
     setBusyKey('create')
     setMessageState(undefined)
     try {
@@ -90,14 +131,14 @@ export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = datave
       setMessageState({kind: 'success', text: '共有設定を保存しました。'})
       setRefreshToken(current => current + 1)
     } catch (error) {
-      setMessageState({kind: 'error', text: shareSettingErrorMessage(error)})
+      showWriteError(error)
     } finally {
       setBusyKey(undefined)
     }
   }
 
   const handleUpdate = async (setting: PartnerShareSettingView, nextAccessLevel: PartnerShareAccessLevel) => {
-    if (setting.status !== 'Active' || setting.isProtectedManagementPath || !setting.isManagedProjection || setting.accessLevel === nextAccessLevel || busyKey) return
+    if (!canManageSharing || setting.status !== 'Active' || setting.isProtectedManagementPath || !setting.isManagedProjection || setting.accessLevel === nextAccessLevel || busyKey) return
     setBusyKey(setting.settingId)
     setMessageState(undefined)
     try {
@@ -105,22 +146,22 @@ export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = datave
       setMessageState({kind: 'success', text: '共有設定のアクセスレベルを更新しました。'})
       setRefreshToken(current => current + 1)
     } catch (error) {
-      setMessageState({kind: 'error', text: shareSettingErrorMessage(error)})
+      showWriteError(error)
     } finally {
       setBusyKey(undefined)
     }
   }
 
   const handleRevoke = async (setting: PartnerShareSettingView) => {
-    if (setting.status !== 'Active' || setting.isProtectedManagementPath || !setting.isManagedProjection || busyKey) return
+    if (!canManageSharing || setting.status !== 'Active' || setting.isProtectedManagementPath || !setting.isManagedProjection || busyKey) return
     setBusyKey(setting.settingId)
     setMessageState(undefined)
     try {
       await writeApi.revoke(setting.settingId)
-      setMessageState({kind: 'success', text: '共有設定を取消しました。'})
+      setMessageState({kind: 'success', text: 'この共有設定を取り消しました。グループなど別の経路からのアクセスは引き続き有効です。'})
       setRefreshToken(current => current + 1)
     } catch (error) {
-      setMessageState({kind: 'error', text: shareSettingErrorMessage(error)})
+      showWriteError(error)
     } finally {
       setBusyKey(undefined)
     }
@@ -143,13 +184,14 @@ export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = datave
       <HStack hAlign="between" vAlign="start" gap={3} wrap="wrap">
         <VStack gap={1} style={{minWidth: 0}}>
           <Heading level={3}>共有設定</Heading>
-          <Text as="p" type="supporting" color="secondary">この取引先を閲覧・編集できる人とグループです。</Text>
+          <Text as="p" type="supporting" color="secondary">この取引先の共有設定です。ロールやグループ経由でもアクセスできる場合があります。</Text>
         </VStack>
         <Badge variant="neutral" label={state.status === 'ready' ? `${activeCount}件` : '読み込み中'}/>
       </HStack>
+      <PermissionNotice message={sharingMessage} onRetry={!isCheckingSharing && isSharingUnknown ? recheckPermissions : undefined}/>
       {state.status === 'loading' && <Loading/>}
       {state.status === 'error' && <Banner status="error" role="alert" title={state.message}/>}
-      {principalState.status === 'error' && <Banner status="error" role="alert" title={principalState.message}/>}
+      {canSelectPrincipal && principalState.status === 'error' && <Banner status="error" role="alert" title={principalState.message}/>}
       {state.status === 'ready' && (
         settings.length ? (
           <VStack gap={2} style={{minWidth: 0}}>
@@ -177,7 +219,7 @@ export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = datave
                         {originLabel && <Badge variant="neutral" label={originLabel}/>}
                       </HStack>
                     </HStack>
-                    <HStack hAlign="between" vAlign="end" gap={3} wrap="wrap">
+                    {canManageSharing && !protectedPath && !unmanagedPath ? <HStack hAlign="between" vAlign="end" gap={3} wrap="wrap">
                       <div style={{minWidth: 140, flex: '1 1 160px'}}>
                         <Selector
                           label="アクセスレベル"
@@ -195,10 +237,10 @@ export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = datave
                         size="sm"
                         type="button"
                         isDisabled={disabled}
-                        label={protectedPath || unmanagedPath ? '変更不可' : active ? '取消' : '取消済み'}
+                        label="取消"
                         onClick={() => void handleRevoke(setting)}
                       />
-                    </HStack>
+                    </HStack> : <Text type="supporting">アクセスレベル：{setting.accessLevel === 'Write' ? '編集' : '閲覧'}</Text>}
                   </VStack>
                 </Card>
               )
@@ -212,40 +254,43 @@ export function LivePartnerShareSettingsPanel({partnerId, api, writeApi = datave
           />
         )
       )}
-      <Divider/>
-      <Card padding={4} style={{minWidth: 0}}>
-        <form onSubmit={event => void handleCreate(event)}>
-          <VStack gap={3} style={{minWidth: 0}}>
-            <Heading level={4}>共有先を追加</Heading>
-            <PartnerPrincipalCombobox
-              state={principalState}
-              selectedPrincipal={selectedPrincipal}
-              query={principalQuery}
-              onQueryChange={handlePrincipalQueryChange}
-              onSelect={handlePrincipalSelect}
-              disabled={Boolean(busyKey)}
-            />
-            <Selector
-              label="アクセスレベル"
-              aria-label="新しい共有設定のアクセスレベル"
-              options={accessLevelOptions}
-              value={accessLevel}
-              isDisabled={!canCreate}
-              presentation="adaptive"
-              onChange={value => setAccessLevel(value as PartnerShareAccessLevel)}
-            />
-            <HStack hAlign="end">
-              <Button
-                variant="primary"
-                type="submit"
-                isDisabled={!canCreate}
-                isLoading={busyKey === 'create'}
-                label={busyKey === 'create' ? '保存中…' : '共有設定を追加'}
+      {canManageSharing && <>
+        <Divider/>
+        <Card padding={4} style={{minWidth: 0}}>
+          <form onSubmit={event => void handleCreate(event)}>
+            <VStack gap={3} style={{minWidth: 0}}>
+              <Heading level={4}>共有先を追加</Heading>
+              {!canSelectPrincipal && <PermissionNotice message="この取引先に新しい共有先を紐づける権限を確認できませんでした。必要な権限はシステム管理者に確認してください。" onRetry={recheckPermissions}/>}
+              <PartnerPrincipalCombobox
+                state={principalState}
+                selectedPrincipal={selectedPrincipal}
+                query={principalQuery}
+                onQueryChange={handlePrincipalQueryChange}
+                onSelect={handlePrincipalSelect}
+                disabled={Boolean(busyKey) || !canSelectPrincipal}
               />
-            </HStack>
-          </VStack>
-        </form>
-      </Card>
+              <Selector
+                label="アクセスレベル"
+                aria-label="新しい共有設定のアクセスレベル"
+                options={accessLevelOptions}
+                value={accessLevel}
+                isDisabled={!canCreate}
+                presentation="adaptive"
+                onChange={value => setAccessLevel(value as PartnerShareAccessLevel)}
+              />
+              <HStack hAlign="end">
+                <Button
+                  variant="primary"
+                  type="submit"
+                  isDisabled={!canCreate}
+                  isLoading={busyKey === 'create'}
+                  label={busyKey === 'create' ? '保存中…' : '共有設定を追加'}
+                />
+              </HStack>
+            </VStack>
+          </form>
+        </Card>
+      </>}
       {messageState && (
         <Banner
           status={messageState.kind === 'error' ? 'error' : 'success'}

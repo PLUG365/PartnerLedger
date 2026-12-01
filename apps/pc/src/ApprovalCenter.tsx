@@ -23,6 +23,8 @@ import { LoadError, Loading } from './screens/shared/components'
 import type { StandardApprovalWriteApi } from './standardApprovalTransitionApi'
 import { RefreshButton, SearchField } from './TableControls'
 import { PersonName } from './screens/shared/PersonName'
+import { PermissionNotice } from './screens/shared/PermissionNotice'
+import { useRecordWritePermission } from './dataverseRecordAccess'
 
 type ApprovalUser = {id: string; name: string}
 
@@ -176,10 +178,16 @@ export function ApprovalRequestCard({item, api, actor, users = [], onChanged, on
   const [cancelOpen, setCancelOpen] = useState(false)
   const [reason, setReason] = useState('')
   const ownRequest = isApprovalRequester(request, actor)
-  const canSubmitDraft = Boolean(api && ownRequest && (request.status === '下書き' || request.status === '差戻し') && draftSubmission)
-  const canResubmit = Boolean(api && ownRequest && request.status === '差戻し' && changeSet)
-  const canEditDraft = Boolean(api && ownRequest && request.status === '下書き' && draftSubmission && changeSet)
-  const canRestart = Boolean(ownRequest && request.partnerId && onRestart && ['取消', '反映失敗', '却下'].includes(request.status))
+  const canWorkOnDraft = Boolean(api && ownRequest && (request.status === '下書き' || request.status === '差戻し'))
+  const canStartOver = Boolean(ownRequest && request.partnerId && onRestart && ['取消', '反映失敗', '却下'].includes(request.status))
+  const actionTargetId = request.contractId ?? request.partnerId
+  const {access: targetAccess, retry: retryTargetAccess} = useRecordWritePermission(
+    actor?.systemUserId, request.contractId ? 'pl_contract' : 'pl_partner', (canWorkOnDraft || canStartOver) ? actionTargetId ?? '' : '',
+  )
+  const canSubmitDraft = Boolean(api && ownRequest && targetAccess === 'write' && (request.status === '下書き' || request.status === '差戻し') && draftSubmission)
+  const canResubmit = Boolean(api && ownRequest && targetAccess === 'write' && request.status === '差戻し' && changeSet)
+  const canEditDraft = Boolean(api && ownRequest && targetAccess === 'write' && request.status === '下書き' && draftSubmission && changeSet)
+  const canRestart = canStartOver && targetAccess === 'write'
   const waitingTime = approvalWaitingTime(item)
   const canReviewSharing = ownRequest && request.status === '反映済み' && request.requestType === 'partner.main-owner' && request.partnerId && onReviewSharing
   const cancellation = api?.cancel ? approvalCancellationAction(request, actor) : undefined
@@ -187,7 +195,7 @@ export function ApprovalRequestCard({item, api, actor, users = [], onChanged, on
   const reasonMissing = Boolean(cancellation?.reasonRequired && !reason.trim())
 
   const submitDraft = async () => {
-    if (!api || busy) return
+    if (!api || !canSubmitDraft || busy) return
     setBusy(true)
     setError('')
     try {
@@ -231,6 +239,11 @@ export function ApprovalRequestCard({item, api, actor, users = [], onChanged, on
           {labels && !cancelOpen && !resubmitting && <Button variant="secondary" size="sm" type="button" label={labels.open} onClick={() => setCancelOpen(true)}/>}
         </HStack>
       </HStack>
+      {(canWorkOnDraft || canStartOver) && targetAccess !== 'write' && <PermissionNotice
+        message={targetAccess === 'checking' ? '申請に必要な編集権限を確認しています…'
+          : targetAccess === 'read-only' ? '変更申請には対象の編集権限が必要です。取引先の主担当に確認してください。'
+            : '申請に必要な編集権限を確認できませんでした。'}
+        onRetry={targetAccess === 'unknown' ? retryTargetAccess : undefined}/>}
       {waitingTime && <HStack gap={3} wrap="wrap" vAlign="center">
         <Text type="supporting" color="secondary">承認待ち {waitingTime.days}日 · 期限の目安 {waitingTime.deadline}</Text>
         {onApprovers && <Button type="button" variant="ghost" label="承認者を確認" className="approval-follow-up" onClick={onApprovers}/>}
@@ -249,7 +262,7 @@ export function ApprovalRequestCard({item, api, actor, users = [], onChanged, on
           </VStack>
         </Card>
       </>}
-      {resubmitting && changeSet && api && <ResubmitForm item={item} changeSet={changeSet} api={api} users={users} onCancel={() => setResubmitting(false)} onDone={message => { setResubmitting(false); onChanged?.(message) }}/>}
+      {resubmitting && targetAccess === 'write' && changeSet && api && <ResubmitForm item={item} changeSet={changeSet} api={api} users={users} onCancel={() => setResubmitting(false)} onDone={message => { setResubmitting(false); onChanged?.(message) }}/>}
       {cancelOpen && labels && <Card variant="muted" padding={4}>
         <VStack gap={3}>
           <TextArea

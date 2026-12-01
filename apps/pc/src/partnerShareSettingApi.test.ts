@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createPartnerShareSettingApi, PartnerShareSettingApiError } from './partnerShareSettingApi'
+import { sdkDataverseErrorMessage } from './dataverseErrorMessage.fixture'
 
 const partnerId = '11111111-1111-4111-8111-111111111111'
 const principalId = '22222222-2222-4222-8222-222222222222'
@@ -88,6 +89,17 @@ describe('共有設定のPC入力境界', () => {
         code: 'principal-not-shareable',
         message: 'この共有先（Microsoftのサポート用アカウントなど）には共有できません。別の人またはグループを選んでください。入力は保持されています。',
       })
+  })
+
+  it('実機のSDKの形（エスケープされたJSON本文）でも閲覧者の共有拒否を見分ける', async () => {
+    const api = createPartnerShareSettingApi({
+      create: async () => ({success: false, data: {}, error: {status: 400, message: sdkDataverseErrorMessage('閲覧権限では共有設定を変更できません。共有が必要な場合は、この取引先の主担当に依頼してください。')}}),
+      update: async () => ({success: true, data: {SettingId: settingId}}),
+      revoke: async () => ({success: true, data: {SettingId: settingId}}),
+    })
+
+    await expect(api.create({partnerId, principalKind: 'Team', principalId, accessLevel: 'Read', requestKey: 'viewer-sdk-1'}))
+      .rejects.toMatchObject({code: 'authorization-denied', message: expect.stringContaining('主担当に依頼')})
   })
 
   it('SDKがHTTP状態を隠してもDataverseの権限拒否文を認識する', async () => {

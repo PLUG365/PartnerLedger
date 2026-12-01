@@ -1,5 +1,6 @@
 import type { ContactDirectoryItem } from './contactDirectory'
 import { isDataverseGuid } from './dataverseIds'
+import { withDataverseErrorMessage } from './dataverseErrorMessage'
 
 export type PartnerDuplicateReason = 'name' | 'phone'
 export type ContactDuplicateReason = 'name' | 'email'
@@ -307,12 +308,14 @@ export function parsePartnerDuplicateCheckJson(rawJson: unknown): PartnerDuplica
 }
 
 function errorText(error: unknown): string {
-  if (error instanceof Error) return error.message
-  if (typeof error === 'string') return error
+  if (error instanceof Error) return withDataverseErrorMessage(error.message)
+  if (typeof error === 'string') return withDataverseErrorMessage(error)
+  const message = error && typeof error === 'object' ? (error as {message?: unknown}).message : undefined
+  const direct = typeof message === 'string' ? withDataverseErrorMessage(message) : ''
   try {
-    return JSON.stringify(error ?? '')
+    return `${direct} ${JSON.stringify(error ?? '')}`.trim()
   } catch {
-    return ''
+    return direct
   }
 }
 

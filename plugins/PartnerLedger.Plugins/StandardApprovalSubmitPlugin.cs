@@ -95,7 +95,9 @@ namespace PartnerLedger.Plugins
             if (!result.Success)
             {
                 throw new InvalidPluginExecutionException(
-                    "標準提出を拒否しました: " + result.ErrorCode);
+                    result.ErrorCode == StandardApprovalSubmitError.TargetWriteRequired
+                        ? StandardApprovalCrudGuardPlugin.TargetWriteRequiredMessage
+                        : "標準提出を拒否しました: " + result.ErrorCode);
             }
         }
 

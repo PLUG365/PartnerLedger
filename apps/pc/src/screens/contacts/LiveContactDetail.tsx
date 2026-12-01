@@ -1,4 +1,5 @@
-import {useRecordWriteAccess} from '../../dataverseRecordAccess'
+import {useRecordWritePermission} from '../../dataverseRecordAccess'
+import {PermissionNotice} from '../shared/PermissionNotice'
 import {useState, type FormEvent} from 'react'
 import {Badge, type BadgeVariant} from '@astryxdesign/core/Badge'
 import {Banner} from '@astryxdesign/core/Banner'
@@ -62,7 +63,7 @@ export function LiveContactDetail({
   onDeleted?: (contactId: string) => void
   onClose: () => void
 }) {
-  const writeAccess = useRecordWriteAccess(currentUserId, 'pl_contact', contact.id)
+  const {access: writeAccess, retry: retryWriteAccess} = useRecordWritePermission(currentUserId, 'pl_contact', contact.id)
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
@@ -109,7 +110,7 @@ export function LiveContactDetail({
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (saving) return
+    if (saving || writeAccess !== 'write') return
     if (!name.trim()) {
       setMessage('氏名を指定してください。')
       return
@@ -201,7 +202,9 @@ export function LiveContactDetail({
           <div className="contact-detail-section">
             <VStack gap={3} hAlign="start">
               <HStack gap={2} wrap="wrap">
-                {writeAccess === 'read-only' ? <Text type="supporting" color="secondary">この担当者情報は閲覧専用です。</Text> : writeAccess !== 'checking' && <Button variant="secondary" label="担当者を編集" isDisabled={deleting} onClick={openEdit}/>}
+                {writeAccess === 'read-only' && <Text type="supporting" color="secondary">この担当者情報は閲覧専用です。</Text>}
+                {writeAccess === 'unknown' && <PermissionNotice message="この担当者の編集権限を確認できませんでした。" onRetry={retryWriteAccess}/>}
+                {writeAccess === 'write' && <Button variant="secondary" label="担当者を編集" isDisabled={deleting} onClick={openEdit}/>}
                 {deletable && !deleteOpen && (
                   <Button
                     type="button"
@@ -255,7 +258,7 @@ export function LiveContactDetail({
             </VStack>
           </div>
         </>}
-        {tab === '掲示板' && <LiveMessageBoard api={bulletinBoardApi} scope={{partnerId: contact.partnerId, contactId: contact.id}}/>}
+        {tab === '掲示板' && <LiveMessageBoard api={bulletinBoardApi} scope={{partnerId: contact.partnerId, contactId: contact.id}} writeAccess={writeAccess} retryWriteAccess={retryWriteAccess}/>}
       </div>
     </>}
   </Card>

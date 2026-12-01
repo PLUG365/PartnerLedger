@@ -31,8 +31,31 @@ class NotificationQueueDateTests(unittest.TestCase):
         text = definition_text()
         self.assertIn(f"formatDateTime(addDays({TOKYO_TODAY},-3),'yyyy-MM-dd')", text)
         self.assertIn("formatDateTime(convertFromUtc(items('ForEach_CardCandidate')?['createdon'],'Tokyo Standard Time'),'yyyy-MM-dd')", text)
-        # 候補の読み出しは、日本時間で3日前に作られた名刺を取りこぼさない幅にする。
-        self.assertIn("createdon lt '@{addDays(utcNow(), -2)}'", text)
+        # 候補の読み出しは、日本時間で3日前の0時〜2日前の0時（UTCへ変換）に作られた名刺だけにする。
+        for days in (-3, -2):
+            self.assertIn(
+                f"convertToUtc(concat(formatDateTime(addDays({TOKYO_TODAY},{days}),'yyyy-MM-dd'),'T00:00:00'),"
+                "'Tokyo Standard Time','yyyy-MM-ddTHH:mm:ssZ')", text)
+        self.assertNotIn("addDays(utcNow(), -2)", text)
+
+    def test_contract_candidates_are_filtered_by_target_day_on_the_server(self):
+        # 2026-12-01：全契約を5000件まで読んでから絞ると、大きな会社で対象が漏れる。
+        # 対象日（UTC 0時保存）の1日幅だけをサーバーで読み出す。
+        text = definition_text()
+        for column, days in (("pl_enddate", 30), ("pl_noticedate", 7), ("pl_decisiondate", 1)):
+            start = f"formatDateTime(addDays({TOKYO_TODAY},{days}),'yyyy-MM-dd')"
+            end = f"formatDateTime(addDays({TOKYO_TODAY},{days + 1}),'yyyy-MM-dd')"
+            self.assertIn(f"{column} ge @{{{start}}}T00:00:00Z and {column} lt @{{{end}}}T00:00:00Z", text)
+
+    def test_candidate_lists_page_through_all_rows(self):
+        for flow in QUEUE_FLOW.parent.glob("PartnerLedger_NotificationDaily_v1_*.json"):
+            actions = json.loads(flow.read_text(encoding="utf-8"))["properties"]["definition"]["actions"]
+            for name, action in actions.items():
+                if not (name.startswith("List_") and "Candidates" in name):
+                    continue
+                with self.subTest(flow=flow.name, action=name):
+                    self.assertNotIn("$top", action["inputs"]["parameters"])
+                    self.assertEqual(100000, action["runtimeConfiguration"]["paginationPolicy"]["minimumItemCount"])
 
     def test_idempotency_keys_use_the_tokyo_date(self):
         text = definition_text()

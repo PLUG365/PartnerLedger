@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import App, { ApprovalPolicySettingsForm, ContactRegistrationForm, HomeView, LiveArchiveView, LiveBusinessCardQueue, LiveContactDetail, LiveContactDirectory, LiveContractReadSection, LiveContractRegistrationForm, LivePartnerDetail, LivePartnerDirectory, LivePartnerShareSettingsPanel, NewRegistrationView, RegistrationForm } from './App'
 import { ApprovalCenterView } from './ApprovalCenter'
 import { partnerLinkFromQuery } from './appLinks'
@@ -15,11 +15,17 @@ import { ContactDuplicateWarningPanel, PartnerDuplicateWarningPanel } from './sc
 import type { ReopenPartnerApis } from './screens/archive/ReopenPartnerPanel'
 import { HelpView } from './screens/help/HelpView'
 
+import * as dataverseRecordAccess from './dataverseRecordAccess'
+
+afterEach(() => vi.restoreAllMocks())
+
 describe('ヘルプ画面', () => {
   it('6つの節と目次を出し、内部の用語を出さない', () => {
     const html = renderToStaticMarkup(<HelpView/>)
     for (const text of ['基本の使い方', '取引先の共有', '承認者と管理者', '承認者・管理者の変え方', '申請の流れ', 'インポート後にやること', 'ヘルプの目次', 'PL システム管理', '反映失敗']) expect(html).toContain(text)
-    expect(html).toContain('閲覧の共有を追加・取消できます。編集の共有は付けられず、既存の編集の共有を変更・取消することもできません。')
+    expect(html).toContain('共有設定を参照できます。追加・変更・取消には対象の取引先の編集権限か承認グループの権限が必要です。')
+    expect(html).toContain('掲示板も、対象の取引先や担当者が閲覧のみの場合は読むだけです。')
+    for (const name of ['PL 利用者', 'PL 承認', 'PL システム管理', 'PL システム保守']) expect(html).toContain(name)
     expect(html).not.toContain('`')
     expectPlainLanguage(html)
   })
@@ -107,12 +113,14 @@ describe('PCの画面（静的描画）', () => {
     expectPlainLanguage(html)
 
     const detail = renderToStaticMarkup(<LiveContactDetail contact={contact} api={{update: async () => ({contactId: contact.id, retired: false})}} onClose={() => {}} />)
-    for (const text of [contact.email, contact.phone, '担当者を編集', '基本情報', '掲示板']) expect(detail).toContain(text)
+    for (const text of [contact.email, contact.phone, 'この担当者の編集権限を確認できませんでした。', '基本情報', '掲示板']) expect(detail).toContain(text)
+    expect(detail).not.toContain('担当者を編集')
     expect(detail).not.toContain(contact.id)
     expectPlainLanguage(detail)
   })
 
   it('契約・期限は期限と操作だけを表示し、承認設定に応じて申請か登録を出す', () => {
+    vi.spyOn(dataverseRecordAccess, 'useRecordWritePermission').mockReturnValueOnce({access: 'write', canAppendTo: true, retry: vi.fn()})
     const readOnly = renderToStaticMarkup(<LiveContractReadSection state={{status: 'ready', contracts: [contract]}} approvalPolicyState={{status: 'ready', policy: {companyName: true, tradingStatus: true, address: false, phone: false, contractUpdate: true, mainOwner: false, settingsVersion: 1}}} contractTypeState={{status: 'ready', contractTypes: [{id: '1', name: '基本取引契約'}]}} onRegister={() => {}} onRequestUpdate={() => {}}/>)
     for (const text of ['契約・期限', contract.name, '契約終了日', '2027-03-31', '解約通知期限', '更新判断期限', '契約を登録', '更新・終了判断を申請']) expect(readOnly).toContain(text)
     expect(readOnly).not.toContain('更新・終了判断を登録')
@@ -125,21 +133,23 @@ describe('PCの画面（静的描画）', () => {
     expect(linked).toContain('javascript:alert(1)</dd>')
 
     const direct = renderToStaticMarkup(<LiveContractReadSection state={{status: 'ready', contracts: [contract]}} approvalPolicyState={{status: 'ready', policy: {companyName: false, tradingStatus: false, address: false, phone: false, contractUpdate: false, mainOwner: false, settingsVersion: 1}}} onDirectUpdate={() => {}}/>)
-    expect(direct).toContain('更新・終了判断を登録')
+    expect(direct).toContain('この契約の編集権限を確認できませんでした。')
+    expect(direct).not.toContain('更新・終了判断を登録')
     expect(direct).not.toContain('更新・終了判断を申請')
 
     const empty = renderToStaticMarkup(<LiveContractReadSection state={{status: 'ready', contracts: []}} approvalPolicyState={{status: 'ready', policy: {companyName: false, tradingStatus: false, address: false, phone: false, contractUpdate: false, mainOwner: false, settingsVersion: 1}}}/>)
-    expect(empty).toContain('この取引先の契約はまだありません。')
+    expect(empty).toContain('表示できる契約がありません。')
 
     const noTypes = renderToStaticMarkup(<LiveContractReadSection state={{status: 'ready', contracts: []}} contractTypeState={{status: 'ready', contractTypes: []}} approvalPolicyState={{status: 'ready', policy: {companyName: false, tradingStatus: false, address: false, phone: false, contractUpdate: false, mainOwner: false, settingsVersion: 1}}}/>)
     expect(noTypes).toContain('契約種類が登録されていないため、契約を登録できません。')
     expect(noTypes).not.toContain('>契約を登録<')
   })
 
-  it('取引先の詳細に担当者タブがあり、この取引先に担当者を追加できる（2026-09-29、ユーザー要望）', () => {
+  it('取引先の担当者タブは権限の確認前に担当者追加を提示しない', () => {
     const html = renderToStaticMarkup(<LivePartnerDetail partner={partner} initialTab="担当者" onAddContact={() => {}} onClose={() => {}} />)
     expect(html).toMatch(/data-tab-value="担当者"[\s\S]*?>担当者</)
-    expect(html).toContain('担当者を追加')
+    expect(html).not.toContain('担当者を追加')
+    expect(html).toContain('登録に必要な権限を確認できませんでした。')
     expectPlainLanguage(html)
   })
 
@@ -151,12 +161,21 @@ describe('PCの画面（静的描画）', () => {
   })
 
   it('掲示板は入力欄を一覧より上に置く（新しい順の一覧の先頭に投稿が入る。2026-09-28、ユーザー要望）', () => {
+    vi.spyOn(dataverseRecordAccess, 'useRecordWritePermission').mockReturnValueOnce({access: 'write', canAppendTo: true, retry: vi.fn()})
     const html = renderToStaticMarkup(<LivePartnerDetail partner={partner} initialTab="掲示板" onClose={() => {}} />)
     const compose = html.indexOf('共有掲示板に投稿')
     const list = html.indexOf('読み込み中')
     expect(compose).toBeGreaterThan(-1)
     expect(list).toBeGreaterThan(-1)
     expect(compose).toBeLessThan(list)
+  })
+
+  it('閲覧者の掲示板は一覧を表示し、投稿欄を出さない', () => {
+    vi.spyOn(dataverseRecordAccess, 'useRecordWritePermission').mockReturnValueOnce({access: 'read-only', canAppendTo: true, retry: vi.fn()})
+    const html = renderToStaticMarkup(<LivePartnerDetail partner={partner} initialTab="掲示板" onClose={() => {}} />)
+    expect(html).toContain('この掲示板は閲覧専用です。')
+    expect(html).toContain('読み込み中')
+    expect(html).not.toContain('共有掲示板に投稿')
   })
 
   it('取引先の詳細は基本情報・契約・掲示板・共有設定のタブを持つ', () => {
@@ -188,10 +207,11 @@ describe('PCの画面（静的描画）', () => {
     expectPlainLanguage(request)
   })
 
-  it('共有設定は人とグループの共有先を管理する欄だけを表示する', () => {
+  it('共有設定は権限確認中に追加フォームを表示しない', () => {
     const html = renderToStaticMarkup(<LivePartnerShareSettingsPanel partnerId={partner.id} api={{list: async () => []}} />)
-    for (const text of ['共有設定', 'この取引先を閲覧・編集できる人とグループです。', '共有先を追加', '共有先を検索・選択']) expect(html).toContain(text)
-    expect(html).toContain('role="combobox"')
+    for (const text of ['共有設定', 'ロールやグループ経由でもアクセスできる場合があります。', '共有を管理できるか確認しています…']) expect(html).toContain(text)
+    expect(html).not.toContain('共有先を検索・選択')
+    expect(html).not.toContain('共有設定を追加')
     expectPlainLanguage(html)
   })
 
@@ -316,6 +336,7 @@ describe('承認申請の画面', () => {
   })
 
   it('下書きは提出ボタン、差戻しは修正して再提出を出し、完了した申請には操作を出さない', () => {
+    vi.spyOn(dataverseRecordAccess, 'useRecordWritePermission').mockReturnValue({access: 'write', canAppendTo: true, retry: vi.fn()})
     const items = [
       approvalItem('反映済み', 'partner.trading-status', statusChange, '2026-09-22T00:00:00.000Z'),
       approvalItem('下書き', 'partner.company-name', nameChange, '2026-09-10T00:00:00.000Z'),
@@ -428,6 +449,7 @@ describe('承認申請の画面', () => {
   })
 
   it('差戻し後に保存した未提出の修正版は、提出するボタンと修正後の内容を出す', () => {
+    vi.spyOn(dataverseRecordAccess, 'useRecordWritePermission').mockReturnValue({access: 'write', canAppendTo: true, retry: vi.fn()})
     const rejected = approvalItem('差戻し', 'partner.company-name', nameChange)
     const me = '11111111-1111-4111-8111-111111111111'
     const draftChange = JSON.stringify({schemaVersion: 1, target: {entity: 'pl_partner', id: partner.id}, changes: [{attribute: 'pl_name', value: '青空ソリューションズ（修正後）'}]})

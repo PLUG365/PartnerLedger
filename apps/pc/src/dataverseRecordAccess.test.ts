@@ -1,10 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
-import { getRecordWriteAccess, recordWriteAccess } from './dataverseRecordAccess'
+import { getRecordWriteAccess, partnerRegistrationAccess, recordWriteAccess } from './dataverseRecordAccess'
 
 const {executeAsync} = vi.hoisted(() => ({executeAsync: vi.fn()}))
 vi.mock('@microsoft/power-apps/data', () => ({getClient: () => ({executeAsync})}))
 
 describe('実効権限の表示', () => {
+  it('閲覧、編集、紐づけを操作ごとに判定する', () => {
+    expect(partnerRegistrationAccess({AccessRights: 'ReadAccess, AppendToAccess'})).toBe('denied')
+    expect(partnerRegistrationAccess({AccessRights: 'ReadAccess, WriteAccess'})).toBe('missing-link')
+    expect(partnerRegistrationAccess({AccessRights: 'ReadAccess, WriteAccess, AppendToAccess'})).toBe('allowed')
+    expect(partnerRegistrationAccess({AccessRights: 'ReadAccess, AppendToAccess'})).toBe('denied')
+    expect(partnerRegistrationAccess(undefined)).toBe('unknown')
+  })
   it('共有・ロールの由来にかかわらず WriteAccess を編集許可として扱う', () => {
     expect(recordWriteAccess({AccessRights: 'ReadAccess, WriteAccess, AppendToAccess'})).toBe('write')
   })

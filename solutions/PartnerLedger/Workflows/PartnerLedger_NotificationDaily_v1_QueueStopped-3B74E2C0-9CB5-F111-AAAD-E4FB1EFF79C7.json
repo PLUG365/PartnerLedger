@@ -72,9 +72,13 @@
             "parameters": {
               "entityName": "pl_contracts",
               "$select": "pl_contractid,pl_name,pl_enddate,pl_noticedate,pl_decisiondate,_pl_partnerlookup_value,_ownerid_value",
-              "$filter": "statecode eq 0 and (pl_enddate ne null or pl_noticedate ne null or pl_decisiondate ne null)",
-              "$top": 5000,
-              "$orderby": "pl_enddate asc"
+              "$filter": "statecode eq 0 and ((pl_enddate ge @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),30),'yyyy-MM-dd')}T00:00:00Z and pl_enddate lt @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),31),'yyyy-MM-dd')}T00:00:00Z) or (pl_noticedate ge @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),7),'yyyy-MM-dd')}T00:00:00Z and pl_noticedate lt @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),8),'yyyy-MM-dd')}T00:00:00Z) or (pl_decisiondate ge @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),1),'yyyy-MM-dd')}T00:00:00Z and pl_decisiondate lt @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),2),'yyyy-MM-dd')}T00:00:00Z))",
+              "$orderby": "pl_contractid asc"
+            }
+          },
+          "runtimeConfiguration": {
+            "paginationPolicy": {
+              "minimumItemCount": 100000
             }
           }
         },
@@ -93,9 +97,13 @@
             "parameters": {
               "entityName": "pl_cardcaptures",
               "$select": "pl_cardcaptureid,pl_name,pl_capturestatuscode,createdon,_ownerid_value",
-              "$filter": "statecode eq 0 and (pl_capturestatuscode eq '確認待ち' or pl_capturestatuscode eq '失敗' or pl_capturestatuscode eq '結果不明') and createdon lt '@{addDays(utcNow(), -2)}'",
-              "$top": 5000,
+              "$filter": "statecode eq 0 and (pl_capturestatuscode eq '確認待ち' or pl_capturestatuscode eq '失敗' or pl_capturestatuscode eq '結果不明') and createdon ge @{convertToUtc(concat(formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),-3),'yyyy-MM-dd'),'T00:00:00'),'Tokyo Standard Time','yyyy-MM-ddTHH:mm:ssZ')} and createdon lt @{convertToUtc(concat(formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),-2),'yyyy-MM-dd'),'T00:00:00'),'Tokyo Standard Time','yyyy-MM-ddTHH:mm:ssZ')}",
               "$orderby": "createdon asc"
+            }
+          },
+          "runtimeConfiguration": {
+            "paginationPolicy": {
+              "minimumItemCount": 100000
             }
           }
         },

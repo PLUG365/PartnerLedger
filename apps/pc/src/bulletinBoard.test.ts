@@ -100,4 +100,13 @@ describe('bulletinBoard', () => {
     })
     await expect(api.create({partnerId, body: '別の内容', requestKey: 'same-key'})).rejects.toMatchObject({code: 'request-key-conflict'})
   })
+
+  it('投稿が権限不足で拒否されたら照合後に相談先を案内する', async () => {
+    const api = createDataverseBulletinBoardApi({
+      list: vi.fn().mockResolvedValue({success: true, data: []}),
+      create: vi.fn().mockResolvedValue({success: false, error: {status: 403}}),
+    })
+    await expect(api.create({partnerId, body: '連絡事項', requestKey: 'no-post-access'}))
+      .rejects.toMatchObject({code: 'permission-denied', message: expect.stringContaining('システム管理者')})
+  })
 })

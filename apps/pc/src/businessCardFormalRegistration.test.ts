@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createBusinessCardFormalRegistrationApi, type BusinessCardFormalRegistrationInvoker } from './businessCardFormalRegistration'
 import type { BusinessCardReviewItem } from './businessCardReview'
+import {ContactRegistrationApiError} from './contactRegistrationApi'
+import {PartnerRegistrationApiError} from './partnerRegistrationApi'
 
 const reviewId = '11111111-1111-4111-8111-111111111111'
 const captureId = '22222222-2222-4222-8222-222222222222'
@@ -54,6 +56,36 @@ function invoker(overrides: Partial<BusinessCardFormalRegistrationInvoker> = {})
 }
 
 describe('確認確定済み名刺の標準Partner／Contact正式登録境界', () => {
+  it('完全同名で新規取引先が拒否されたら担当者を作らず名刺を処理待ちに残す', async () => {
+    const message = '同じ会社名の取引先がすでに登録されています。既存の取引先を確認してください。'
+    const service = invoker({registerPartner: vi.fn().mockRejectedValue(new PartnerRegistrationApiError(message, 'duplicate-exact-name'))})
+
+    await expect(createBusinessCardFormalRegistrationApi(service).register({item: item(), mainOwnerId: ownerId}))
+      .resolves.toMatchObject({success: false, kind: 'operation-failed', message})
+    expect(service.registerContact).not.toHaveBeenCalled()
+    expect(service.updateCaptureStatus).not.toHaveBeenCalled()
+  })
+
+  it('既存会社への追加が権限不足で拒否されたら理由と相談先を返し、名刺を処理待ちに残す', async () => {
+    const service = invoker({registerContact: vi.fn().mockRejectedValue(new ContactRegistrationApiError('内部情報', 'authorization-denied'))})
+    const result = await createBusinessCardFormalRegistrationApi(service).register({item: item(), existingPartnerId: partnerId})
+
+    expect(result).toMatchObject({success: false, kind: 'operation-failed', message: expect.stringMatching(/権限が不足.*主担当.*システム管理者.*処理待ち/)})
+    expect(result).not.toMatchObject({message: expect.stringContaining('内部情報')})
+    expect(service.registerPartner).not.toHaveBeenCalled()
+    expect(service.updateCaptureStatus).not.toHaveBeenCalled()
+  })
+
+  it('担当者追加後の照合に失敗したら権限不足で未登録と断定しない', async () => {
+    const service = invoker({
+      findContactByRegistrationKey: vi.fn().mockResolvedValueOnce({success: true, data: []}).mockResolvedValueOnce({success: false, data: []}),
+      registerContact: vi.fn().mockRejectedValue(new ContactRegistrationApiError('拒否', 'authorization-denied')),
+    })
+    const result = await createBusinessCardFormalRegistrationApi(service).register({item: item(), existingPartnerId: partnerId})
+    expect(result).toMatchObject({success: false, kind: 'result-unknown'})
+    expect(service.updateCaptureStatus).not.toHaveBeenCalled()
+  })
+
   it('確認値から標準登録入力を作り、Partner→Contact→Capture完了の順で1回ずつ実行する', async () => {
     const service = invoker()
     const result = await createBusinessCardFormalRegistrationApi(service).register({item: item(), mainOwnerId: ownerId})

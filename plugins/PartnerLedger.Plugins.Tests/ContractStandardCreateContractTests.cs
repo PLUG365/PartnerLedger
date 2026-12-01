@@ -140,9 +140,25 @@ namespace PartnerLedger.Plugins.Tests
                 [ContractStandardCreateContract.RegistrationKeyAttribute] = "contract-registration-1",
             };
 
+        [Fact]
+        public void 取引先を閲覧できても編集できなければ契約を登録できない()
+        {
+            var service = ParentAndTypeService();
+            service.RetrievedPrincipalAccessRights = Microsoft.Crm.Sdk.Messages.AccessRights.ReadAccess
+                | Microsoft.Crm.Sdk.Messages.AccessRights.AppendToAccess;
+            var error = Assert.Throws<InvalidPluginExecutionException>(() =>
+                ContractStandardCreatePlugin.ValidateAndApply(ValidTarget(), CallerId, service));
+            Assert.Contains("契約の追加には、この取引先の編集権限が必要です。", error.Message);
+        }
+
         private static FakeOrganizationService ParentAndTypeService()
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService
+            {
+                RetrievedPrincipalAccessRights = Microsoft.Crm.Sdk.Messages.AccessRights.ReadAccess
+                    | Microsoft.Crm.Sdk.Messages.AccessRights.WriteAccess
+                    | Microsoft.Crm.Sdk.Messages.AccessRights.AppendToAccess,
+            };
             service.Seed(new Entity("pl_partner", PartnerId)
             {
                 ["statecode"] = new OptionSetValue(0),

@@ -1,4 +1,5 @@
 import { isDataverseGuid } from './dataverseIds'
+import { isDataverseWritePermissionDenied } from './dataverseWritePermissionError'
 
 export type ContractRegistrationRequest = {
   partnerId: string
@@ -186,6 +187,9 @@ export function createContractLedgerRegistrationApi(
 
       const afterCreate = await resolveExisting(reader, normalized)
       if (afterCreate) return afterCreate
+      if (!created.success && isDataverseWritePermissionDenied(created.error, '契約の追加には、この取引先の編集権限が必要です。')) {
+        throw new ContractRegistrationApiError('権限が不足しているため、この取引先に契約を登録できません。システム管理者に、契約の登録に必要な権限を確認してください。', 'authorization-denied')
+      }
       throw new ContractRegistrationApiError('契約の保存結果が未確定です。入力を保持したまま同じ操作を再試行してください。', 'transport-error')
     },
   }

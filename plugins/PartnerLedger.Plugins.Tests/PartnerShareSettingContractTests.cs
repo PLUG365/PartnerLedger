@@ -65,17 +65,18 @@ namespace PartnerLedger.Plugins.Tests
                 PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.InitialSetup, Member(UserA, PartnerShareAccessLevel.Write), input).Error);
         }
 
-        [Fact]
-        public void 登録後は閲覧者が閲覧共有を作成できるが編集共有へ昇格できない()
+        [Theory]
+        [InlineData(PartnerShareAccessLevel.Read)]
+        [InlineData(PartnerShareAccessLevel.Write)]
+        public void 閲覧者は共有を作成できず編集者と承認者は作成できる(PartnerShareAccessLevel level)
         {
             var reader = Member(UserA, PartnerShareAccessLevel.Read);
-
-            Assert.True(PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.Ready, reader, UserInput()).IsAllowed);
-            Assert.Equal(PartnerShareSettingError.AccessExceedsCaller,
-                PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.Ready, reader,
-                    UserInput(access: PartnerShareAccessLevel.Write)).Error);
+            var input = UserInput(access: level);
+            Assert.Equal(PartnerShareSettingError.CompanyEditRequired,
+                PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.Ready, reader, input).Error);
             Assert.True(PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.Ready,
-                Member(UserA, PartnerShareAccessLevel.Write), UserInput(access: PartnerShareAccessLevel.Write)).IsAllowed);
+                Member(UserA, PartnerShareAccessLevel.Write), input).IsAllowed);
+            Assert.True(PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.Ready, Approver(), input).IsAllowed);
         }
 
         [Fact]
@@ -132,7 +133,7 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
-        public void 共有設定の変更は対象会社とprincipalを固定し会社アクセス保持者または承認者に許可する()
+        public void 共有設定の変更は対象会社とprincipalを固定し編集者または承認者に許可する()
         {
             var current = Record(Guid.NewGuid(), UserB, UserA, access: PartnerShareAccessLevel.Read);
             var desired = UserInput(userId: UserB, access: PartnerShareAccessLevel.Write, key: "update-1");
@@ -167,33 +168,32 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
-        public void 登録後の会社アクセス保持者は作成者でなくても通常設定を取消できる()
+        public void 登録後の編集者は作成者でなくても通常設定を取消できる()
         {
             var current = Record(Guid.NewGuid(), UserA, UserB, access: PartnerShareAccessLevel.Read);
 
             Assert.True(PartnerShareSettingContract.AuthorizeRevoke(
                 PartnerSharePhase.Ready,
-                Member(UserB, PartnerShareAccessLevel.Read),
+                Member(UserA, PartnerShareAccessLevel.Write),
                 current,
                 new[] { current }).IsAllowed);
         }
 
-        [Fact]
-        public void 閲覧だけの人は編集の共有を取消も閲覧への変更もできない()
+        [Theory]
+        [InlineData(PartnerShareAccessLevel.Read, PartnerShareAccessLevel.Read)]
+        [InlineData(PartnerShareAccessLevel.Read, PartnerShareAccessLevel.Write)]
+        [InlineData(PartnerShareAccessLevel.Write, PartnerShareAccessLevel.Read)]
+        [InlineData(PartnerShareAccessLevel.Write, PartnerShareAccessLevel.Write)]
+        public void 閲覧者は以前自分で設定した共有も変更や取消ができない(PartnerShareAccessLevel currentLevel, PartnerShareAccessLevel nextLevel)
         {
-            // 2026-09-28ユーザー決定（監査#3）：変更・取消できるのは自分と同じか低い共有だけ。
-            // 例：閲覧だけ共有された人が、主担当の編集の共有を外したり下げたりできない。
-            var current = Record(Guid.NewGuid(), UserB, UserA, access: PartnerShareAccessLevel.Write);
-            var readOnly = Member(UserA, PartnerShareAccessLevel.Read);
+            var current = Record(Guid.NewGuid(), UserB, UserA, access: currentLevel);
+            var reader = Member(UserA, PartnerShareAccessLevel.Read);
 
-            Assert.Equal(PartnerShareSettingError.AccessExceedsCaller,
-                PartnerShareSettingContract.AuthorizeRevoke(PartnerSharePhase.Ready, readOnly, current, new[] { current }).Error);
-            Assert.Equal(PartnerShareSettingError.AccessExceedsCaller,
-                PartnerShareSettingContract.AuthorizeUpdate(
-                    PartnerSharePhase.Ready,
-                    readOnly,
-                    current,
-                    UserInput(userId: UserB, access: PartnerShareAccessLevel.Read, key: "downgrade-1")).Error);
+            Assert.Equal(PartnerShareSettingError.CompanyEditRequired,
+                PartnerShareSettingContract.AuthorizeRevoke(PartnerSharePhase.Ready, reader, current, new[] { current }).Error);
+            Assert.Equal(PartnerShareSettingError.CompanyEditRequired,
+                PartnerShareSettingContract.AuthorizeUpdate(PartnerSharePhase.Ready, reader, current,
+                    UserInput(userId: UserB, access: nextLevel, key: "update-1")).Error);
         }
 
         [Fact]

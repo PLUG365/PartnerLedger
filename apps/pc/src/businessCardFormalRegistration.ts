@@ -1,8 +1,8 @@
 import { isDataverseGuid } from './dataverseIds'
 import type { BusinessCardOcrFields } from './businessCardOcrResult'
 import type { BusinessCardReviewItem } from './businessCardReview'
-import type { ContactLedgerRegistrationApi, ContactRegistrationReplayRecord } from './contactRegistrationApi'
-import type { PartnerLedgerRegistrationApi } from './partnerRegistrationApi'
+import { contactRegistrationPermissionMessage, ContactRegistrationApiError, type ContactLedgerRegistrationApi, type ContactRegistrationReplayRecord } from './contactRegistrationApi'
+import { PartnerRegistrationApiError, type PartnerLedgerRegistrationApi } from './partnerRegistrationApi'
 
 const MAX_PARTNER_ADDRESS_LENGTH = 500
 const MAX_CONTACT_ROLE_LENGTH = 200
@@ -247,6 +247,9 @@ async function resolvePartner(
       throw new BusinessCardFormalRegistrationError('取引先登録の結果を確認できません。', 'result-unknown', error)
     }
     if (afterCreate) return {id: partnerMatches(afterCreate, {key, fields, mainOwnerId}), replay: true}
+    if (error instanceof PartnerRegistrationApiError && error.code === 'duplicate-exact-name') {
+      throw new BusinessCardFormalRegistrationError(error.message, 'operation-failed', error)
+    }
     throw new BusinessCardFormalRegistrationError('取引先を登録できませんでした。入力を保持したまま再試行してください。', 'operation-failed', error)
   }
 }
@@ -281,7 +284,10 @@ async function resolveContact(
       throw new BusinessCardFormalRegistrationError('担当者登録の結果を確認できません。Partnerを保持したまま照合してください。', 'result-unknown', error)
     }
     if (afterCreate) return {id: contactMatches(afterCreate, expected), replay: true}
-    throw new BusinessCardFormalRegistrationError('担当者を登録できませんでした。Partnerを保持したまま再試行してください。', 'operation-failed', error)
+    const message = error instanceof ContactRegistrationApiError && error.code === 'authorization-denied'
+      ? `${contactRegistrationPermissionMessage} 名刺は「処理待ち」に残ります。権限を確認できたら、この名刺から登録を再開できます。`
+      : '担当者を登録できませんでした。同じ名刺から、もう一度お試しください。'
+    throw new BusinessCardFormalRegistrationError(message, 'operation-failed', error)
   }
 }
 

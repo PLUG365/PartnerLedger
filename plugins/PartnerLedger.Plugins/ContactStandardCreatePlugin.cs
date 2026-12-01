@@ -1,4 +1,5 @@
 using System;
+using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
 
@@ -56,6 +57,12 @@ namespace PartnerLedger.Plugins
             }
 
             EnsureParentReadableAndActive(initiatingUserService, result.Value.PartnerId);
+            var rights = PartnerShareSettingAuthorizationResolver.RetrievePrincipalAccess(initiatingUserService, result.Value.PartnerId, initiatingUserId);
+            const AccessRights required = AccessRights.ReadAccess | AccessRights.WriteAccess | AccessRights.AppendToAccess;
+            if ((rights & required) != required)
+            {
+                throw new InvalidPluginExecutionException("この取引先に担当者を追加する権限が不足しています。");
+            }
             EnsureRegistrationKeyAvailable(initiatingUserService, result.Value);
             ContactStandardCreateContract.ApplyServerDerivedAttributes(target!, result.Value, initiatingUserId);
         }

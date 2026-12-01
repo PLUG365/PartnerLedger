@@ -1,5 +1,6 @@
 using System;
 using Microsoft.Xrm.Sdk;
+using Microsoft.Crm.Sdk.Messages;
 using PartnerLedger.Plugins;
 using Xunit;
 
@@ -15,9 +16,24 @@ namespace PartnerLedger.Plugins.Tests
         private static readonly Guid SubmissionVersionId = Guid.NewGuid();
 
         [Fact]
+        public void 閲覧だけでは変更申請の下書きを作成できない()
+        {
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess };
+            service.Seed(Partner(PartnerId, active: true));
+            var target = RequestCreateTarget();
+
+            var error = Assert.Throws<InvalidPluginExecutionException>(() =>
+                StandardApprovalCrudGuardPlugin.ValidateAndApplyCreate(
+                    target, StandardApprovalCrudContract.RequestEntityName, UserId, service));
+
+            Assert.Contains("編集権限が必要", error.Message);
+            Assert.False(target.Contains(ApprovalActiveRequestKey.AttributeName));
+        }
+
+        [Fact]
         public void 申請Createは本人と下書き状態をサーバーで補正する()
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
             service.Seed(Partner(PartnerId, active: true));
             var target = RequestCreateTarget();
 
@@ -39,7 +55,7 @@ namespace PartnerLedger.Plugins.Tests
         [Fact]
         public void 申請Createは同一対象同一種別の承認中申請を拒否する()
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
             service.Seed(Partner(PartnerId, active: true));
             service.Seed(Request(
                 Guid.NewGuid(),
@@ -70,7 +86,7 @@ namespace PartnerLedger.Plugins.Tests
         [InlineData(ApprovalRequestStatus.反映失敗)]
         public void 申請Createは終端状態の同一対象同一種別を再利用できる(ApprovalRequestStatus status)
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
             service.Seed(Partner(PartnerId, active: true));
             service.Seed(Request(
                 Guid.NewGuid(),
@@ -100,7 +116,7 @@ namespace PartnerLedger.Plugins.Tests
         public void 申請Createは別取引先の同一申請種別を許可する()
         {
             var otherPartnerId = Guid.NewGuid();
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
             service.Seed(Partner(PartnerId, active: true));
             service.Seed(Partner(otherPartnerId, active: true));
             service.Seed(Request(
@@ -126,7 +142,7 @@ namespace PartnerLedger.Plugins.Tests
         [Fact]
         public void 申請Createは旧行のキー欠損でも同一対象同一種別を拒否する()
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
             service.Seed(Partner(PartnerId, active: true));
             service.Seed(Request(
                 Guid.NewGuid(),
@@ -149,7 +165,7 @@ namespace PartnerLedger.Plugins.Tests
         [Fact]
         public void 申請Createは異なる申請種別なら同一対象でも許可する()
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
             service.Seed(Partner(PartnerId, active: true));
             service.Seed(Request(
                 Guid.NewGuid(),
@@ -175,7 +191,7 @@ namespace PartnerLedger.Plugins.Tests
         [Fact]
         public void 申請Createは既存申請の状態が不明ならfail_closedで拒否する()
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
             service.Seed(Partner(PartnerId, active: true));
             service.Seed(Request(
                 Guid.NewGuid(),
@@ -201,7 +217,7 @@ namespace PartnerLedger.Plugins.Tests
         [Fact]
         public void 申請Createは非アクティブな取引先を拒否する()
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
             service.Seed(Partner(InactivePartnerId, active: false));
             var target = RequestCreateTarget(InactivePartnerId);
 
@@ -216,7 +232,7 @@ namespace PartnerLedger.Plugins.Tests
         [Fact]
         public void 申請Createの保護列はサーバー補正前に拒否する()
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
             service.Seed(Partner(PartnerId, active: true));
             var target = RequestCreateTarget();
             target["pl_requestinguserlookup"] = new EntityReference("systemuser", OtherUserId);
@@ -234,8 +250,8 @@ namespace PartnerLedger.Plugins.Tests
         [Fact]
         public void 提出版Createは本人の下書き申請へだけ紐づけ下書きにする()
         {
-            var service = new FakeOrganizationService();
-            service.Seed(Request(RequestId, UserId, ApprovalRequestStatus.下書き, active: true));
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
+            service.Seed(Request(RequestId, UserId, ApprovalRequestStatus.下書き, active: true, partnerId: PartnerId));
             var target = SubmissionCreateTarget(RequestId);
 
             StandardApprovalCrudGuardPlugin.ValidateAndApplyCreate(
@@ -255,7 +271,7 @@ namespace PartnerLedger.Plugins.Tests
         [InlineData(ApprovalRequestStatus.却下)]
         public void 提出版Createは下書きまたは差戻し以外の申請を拒否する(ApprovalRequestStatus status)
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
             service.Seed(Request(RequestId, UserId, status, active: true));
 
             Assert.Throws<InvalidPluginExecutionException>(() =>
@@ -269,7 +285,7 @@ namespace PartnerLedger.Plugins.Tests
         [Fact]
         public void 提出版Createは他人の申請への紐付けを拒否する()
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
             service.Seed(Request(RequestId, OtherUserId, ApprovalRequestStatus.下書き, active: true));
 
             Assert.Throws<InvalidPluginExecutionException>(() =>
@@ -283,7 +299,8 @@ namespace PartnerLedger.Plugins.Tests
         [Fact]
         public void 申請Updateは下書き内容の編集を許可する()
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
+            service.Seed(Request(RequestId, UserId, ApprovalRequestStatus.下書き, active: true, partnerId: PartnerId));
             var preImage = Request(RequestId, UserId, ApprovalRequestStatus.下書き, active: true);
             var target = new Entity(StandardApprovalCrudContract.RequestEntityName, RequestId)
             {
@@ -301,7 +318,7 @@ namespace PartnerLedger.Plugins.Tests
         [Fact]
         public void 申請Updateは提出を標準提出Pluginへ渡し取消は理由付きで管理者経路へ渡す()
         {
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
             var preImage = Request(RequestId, UserId, ApprovalRequestStatus.下書き, active: true);
             var submit = new Entity(StandardApprovalCrudContract.RequestEntityName, RequestId)
             {
@@ -364,7 +381,7 @@ namespace PartnerLedger.Plugins.Tests
                     StandardApprovalCrudContract.RequestEntityName,
                     Request(RequestId, UserId, ApprovalRequestStatus.下書き, active: true),
                     UserId,
-                    new FakeOrganizationService()));
+                    new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess }));
         }
 
         [Fact]
@@ -586,21 +603,21 @@ namespace PartnerLedger.Plugins.Tests
                     StandardApprovalCrudContract.RequestEntityName,
                     submittedPreImage,
                     UserId,
-                    new FakeOrganizationService()));
+                    new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess }));
             Assert.Throws<InvalidPluginExecutionException>(() =>
                 StandardApprovalCrudGuardPlugin.ValidateUpdate(
                     submitted,
                     StandardApprovalCrudContract.RequestEntityName,
                     otherPreImage,
                     UserId,
-                    new FakeOrganizationService()));
+                    new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess }));
         }
 
         [Fact]
         public void 提出版Updateは本人の下書きだけを編集できる()
         {
-            var service = new FakeOrganizationService();
-            service.Seed(Request(RequestId, UserId, ApprovalRequestStatus.下書き, active: true));
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
+            service.Seed(Request(RequestId, UserId, ApprovalRequestStatus.下書き, active: true, partnerId: PartnerId));
             var preImage = new Entity(StandardApprovalCrudContract.SubmissionVersionEntityName, SubmissionVersionId)
             {
                 ["pl_requestlookup"] = new EntityReference(StandardApprovalCrudContract.RequestEntityName, RequestId),
@@ -631,7 +648,7 @@ namespace PartnerLedger.Plugins.Tests
                 ["pl_requestlookup"] = new EntityReference(StandardApprovalCrudContract.RequestEntityName, RequestId),
                 ["pl_submissionstatuscode"] = ApprovalSubmissionVersionStatus.提出済み.ToString(),
             };
-            var service = new FakeOrganizationService();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
             service.Seed(Request(RequestId, UserId, ApprovalRequestStatus.提出中, active: true));
 
             Assert.Throws<InvalidPluginExecutionException>(() =>
@@ -658,7 +675,7 @@ namespace PartnerLedger.Plugins.Tests
                     RequestCreateTarget(),
                     "account",
                     UserId,
-                    new FakeOrganizationService()));
+                    new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess }));
         }
 
         private static Entity RequestCreateTarget(Guid? partnerId = null)

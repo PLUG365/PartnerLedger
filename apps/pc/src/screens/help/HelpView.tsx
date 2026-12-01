@@ -93,7 +93,7 @@ function BasicsSection() {
         </VStack>
       </Card>)}
     </div>
-    <Banner status="info" title="同じ会社・同じ人を登録しそうになると、警告が出ます" description="見られない会社と一致したときは、会社名は出さずに、その会社の主担当の名前とメールアドレスだけを出します。共有を頼むときに使ってください。"/>
+    <Banner status="info" title="既存の取引先と会社名が完全に同じ場合は登録できません" description="手入力・名刺登録ともに、同じ会社なら既存の取引先を使ってください。似た会社名や電話番号の一致は警告で確認できます。見られない取引先と一致した場合は、警告に出る主担当に共有を依頼できます。"/>
   </Section>
 }
 
@@ -105,12 +105,14 @@ function SharingSection() {
       <thead><tr><th scope="col">この取引先での立場</th><th scope="col">できること</th></tr></thead>
       <tbody>
         <tr><th scope="row">編集できる人（登録者・主担当など）</th><td>閲覧・編集の共有を追加、変更、取消できます。</td></tr>
-        <tr><th scope="row">閲覧だけの人</th><td>閲覧の共有を追加・取消できます。編集の共有は付けられず、既存の編集の共有を変更・取消することもできません。</td></tr>
+        <tr><th scope="row">閲覧だけの人</th><td>共有設定を参照できます。追加・変更・取消には対象の取引先の編集権限か承認グループの権限が必要です。共有が必要なときは主担当に依頼してください。</td></tr>
         <tr><th scope="row">承認グループのメンバー</th><td>閲覧・編集の共有を追加、変更、取消できます。</td></tr>
       </tbody>
     </table>
     <Text as="p">個人への直接共有でも、グループ経由でも、この取引先で自分が持つ権限で決まります。編集の共有が必要なときは、この取引先を編集できる人か承認グループのメンバーに頼んでください。</Text>
+    <Text as="p">手入力や名刺から既存の取引先に担当者を追加するには、その会社の編集権限と、担当者を登録して会社に紐づける権限が必要です。名刺の読み取り結果は「処理待ち」から確認できます。登録の権限が不足している場合は、主担当かシステム管理者に確認してください。</Text>
     <Text as="p">登録時に、登録者と別の主担当には編集、承認グループには閲覧が自動で付きます。「初期設定」や「外部で設定」と表示された共有は、この画面では変更・取消できません。</Text>
+    <Text as="p">変更申請には対象の取引先や契約の編集権限が必要です。掲示板も、対象の取引先や担当者が閲覧のみの場合は読むだけです。</Text>
     <Text as="p">主担当を変えると、新しい主担当に編集の共有が付きます。前の主担当の共有は残るので、引き継ぎ時に見直してください。契約の閲覧権限は、取引先の共有とは別に決まります。</Text>
   </Section>
 }
@@ -158,6 +160,20 @@ function RolesSection({peopleApi}: {peopleApi?: PeopleApi}) {
   const groups = usePeople<ApprovalGroupSummary[]>(peopleApi?.listApprovalGroups)
   const admins = usePeople<PersonSummary[]>(peopleApi?.listAdministrators)
   return <Section id="roles" number={3} title="承認者と管理者">
+    <Heading level={3}>4つのセキュリティロール</Heading>
+    <div className="table-scroll">
+      <table className="help-table help-table-stack">
+        <caption className="sr-only">セキュリティロールと担当する仕事</caption>
+        <thead><tr><th scope="col">ロール</th><th scope="col">誰が何をするか</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">PL 利用者</th><td data-label="誰が何をするか">日々の台帳業務を担当する人。取引先・担当者・契約・名刺を扱い、編集できる取引先や契約の変更を申請します。</td></tr>
+          <tr><th scope="row">PL 承認</th><td data-label="誰が何をするか">変更内容を判断する人。承認グループ経由で割り当てられ、申請の確認・承認・却下・差戻しや取引先の共有管理を行います。</td></tr>
+          <tr><th scope="row">PL システム管理</th><td data-label="誰が何をするか">PartnerLedgerの運用ルールを管理する人。承認設定と契約種類の管理、提出中の申請の取消、担当者の復元を行います。</td></tr>
+          <tr><th scope="row">PL システム保守</th><td data-label="誰が何をするか">環境の移送や障害対応を担当する人。フローの接続や再処理など、日々の台帳業務を支える保守作業で使います。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <Text type="supporting" color="secondary">ロールは担当する仕事の種類を決めます。「閲覧」「編集」は取引先ごとの共有レベルです。同じ「PL 利用者」でも、取引先によってできる操作が変わります。</Text>
     <div className="help-grid help-grid-2">
       <Card variant="muted" padding={4}>
         <VStack gap={3}>
@@ -262,6 +278,11 @@ function RequestsSection() {
       {title: '承認', detail: '誰か1人が応答すれば決まる'},
       {title: '反映済み', detail: '自動で反映される', tone: 'success'},
     ]}/>
+    <Banner
+      status="info"
+      title="承認の回答期限は、承認依頼ごとに21日間です"
+      description="承認依頼が出てから21日間（土日・祝日を含む）回答がないと、提出中の申請は自動で「取消」になります。下書きや差戻し中はこの期限の対象外で、再提出すると新しい承認依頼の期限が始まります。期限切れ後の回答は反映されないため、必要なら申請し直してください。"
+    />
     <div className="help-branches" aria-label="提出中からの分かれ道">
       <Text weight="semibold">提出中からの分かれ道</Text>
       <ul>
