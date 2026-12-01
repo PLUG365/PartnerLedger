@@ -54,7 +54,8 @@
           "defaultValue": null,
           "type": "String",
           "metadata": {
-            "schemaName": "pl_ApprovalGroupAddress"
+            "schemaName": "pl_ApprovalGroupAddress",
+            "description": "承認依頼を受け取るMicrosoft 365グループのメールアドレス。資格情報などの秘密情報を含めない"
           }
         }
       },
@@ -149,6 +150,9 @@
                   "TimedOut"
                 ]
               },
+              "limit": {
+                "timeout": "P21D"
+              },
               "type": "OpenApiConnectionWebhook",
               "inputs": {
                 "host": {
@@ -170,12 +174,10 @@
                     "差戻し"
                   ]
                 }
-              },
-              "limit": {
-                "timeout": "P21D"
               }
             },
             "Check_approval_group_address": {
+              "actions": {},
               "runAfter": {
                 "Get_request": [
                   "Succeeded"
@@ -184,16 +186,6 @@
                   "Succeeded"
                 ]
               },
-              "type": "If",
-              "expression": {
-                "not": {
-                  "equals": [
-                    "@trim(coalesce(parameters('pl_ApprovalGroupAddress'),''))",
-                    ""
-                  ]
-                }
-              },
-              "actions": {},
               "else": {
                 "actions": {
                   "Fail_missing_approval_group_address": {
@@ -208,7 +200,16 @@
                     }
                   }
                 }
-              }
+              },
+              "expression": {
+                "not": {
+                  "equals": [
+                    "@trim(coalesce(parameters('pl_ApprovalGroupAddress'),''))",
+                    ""
+                  ]
+                }
+              },
+              "type": "If"
             },
             "Get_request_after_response": {
               "runAfter": {
@@ -231,24 +232,17 @@
               }
             },
             "If_request_cancelled": {
-              "runAfter": {
-                "Get_request_after_response": [
-                  "Succeeded"
-                ]
-              },
-              "type": "If",
-              "expression": {
-                "equals": [
-                  "@body('Get_request_after_response')?['pl_requeststatuscode']",
-                  "取消"
-                ]
-              },
               "actions": {
                 "Skip_cancelled_request": {
                   "runAfter": {},
                   "type": "Compose",
                   "inputs": "申請はPartnerLedgerで取り消し済みのため、承認結果を書き込まない。"
                 }
+              },
+              "runAfter": {
+                "Get_request_after_response": [
+                  "Succeeded"
+                ]
               },
               "else": {
                 "actions": {
@@ -333,18 +327,6 @@
                         }
                       },
                       "If_reflection_failed": {
-                        "runAfter": {
-                          "Get_request_after_approval": [
-                            "Succeeded"
-                          ]
-                        },
-                        "type": "If",
-                        "expression": {
-                          "equals": [
-                            "@body('Get_request_after_approval')?['pl_requeststatuscode']",
-                            "反映失敗"
-                          ]
-                        },
                         "actions": {
                           "Get_requester": {
                             "runAfter": {},
@@ -384,9 +366,21 @@
                             }
                           }
                         },
+                        "runAfter": {
+                          "Get_request_after_approval": [
+                            "Succeeded"
+                          ]
+                        },
                         "else": {
                           "actions": {}
-                        }
+                        },
+                        "expression": {
+                          "equals": [
+                            "@body('Get_request_after_approval')?['pl_requeststatuscode']",
+                            "反映失敗"
+                          ]
+                        },
+                        "type": "If"
                       }
                     },
                     "runAfter": {},
@@ -493,7 +487,14 @@
                     "type": "If"
                   }
                 }
-              }
+              },
+              "expression": {
+                "equals": [
+                  "@body('Get_request_after_response')?['pl_requeststatuscode']",
+                  "取消"
+                ]
+              },
+              "type": "If"
             },
             "Get_request_after_timeout": {
               "runAfter": {
@@ -516,18 +517,6 @@
               }
             },
             "If_request_still_submitted": {
-              "runAfter": {
-                "Get_request_after_timeout": [
-                  "Succeeded"
-                ]
-              },
-              "type": "If",
-              "expression": {
-                "equals": [
-                  "@body('Get_request_after_timeout')?['pl_requeststatuscode']",
-                  "提出中"
-                ]
-              },
               "actions": {
                 "Cancel_expired_request": {
                   "runAfter": {},
@@ -560,6 +549,11 @@
                   }
                 }
               },
+              "runAfter": {
+                "Get_request_after_timeout": [
+                  "Succeeded"
+                ]
+              },
               "else": {
                 "actions": {
                   "Skip_expired_not_submitted": {
@@ -579,7 +573,14 @@
                     }
                   }
                 }
-              }
+              },
+              "expression": {
+                "equals": [
+                  "@body('Get_request_after_timeout')?['pl_requeststatuscode']",
+                  "提出中"
+                ]
+              },
+              "type": "If"
             },
             "List_partnerledger_app": {
               "runAfter": {},
@@ -658,40 +659,6 @@
                 }
               }
             },
-            "If_member_list_was_cached": {
-              "runAfter": {
-                "List_approver_members": [
-                  "Succeeded"
-                ]
-              },
-              "type": "If",
-              "expression": {
-                "equals": [
-                  "@toLower(string(coalesce(outputs('List_approver_members')?['headers']?['x-ms-apihub-cached-response'], '')))",
-                  "true"
-                ]
-              },
-              "actions": {
-                "Read_group_members_again": {
-                  "runAfter": {},
-                  "type": "OpenApiConnection",
-                  "inputs": {
-                    "host": {
-                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365groups",
-                      "connectionName": "shared_office365groups",
-                      "operationId": "ListGroupMembers"
-                    },
-                    "parameters": {
-                      "groupId": "@body('Get_approver_team')?['azureactivedirectoryobjectid']",
-                      "$top": 998
-                    }
-                  }
-                }
-              },
-              "else": {
-                "actions": {}
-              }
-            },
             "Filter_approver_members": {
               "runAfter": {
                 "If_member_list_was_cached": [
@@ -719,18 +686,6 @@
               }
             },
             "If_members_found": {
-              "runAfter": {
-                "Select_approver_addresses": [
-                  "Succeeded"
-                ]
-              },
-              "type": "If",
-              "expression": {
-                "greater": [
-                  "@length(body('Select_approver_addresses'))",
-                  0
-                ]
-              },
               "actions": {
                 "Set_individual_assignees": {
                   "runAfter": {},
@@ -741,26 +696,23 @@
                   }
                 }
               },
+              "runAfter": {
+                "Select_approver_addresses": [
+                  "Succeeded"
+                ]
+              },
               "else": {
                 "actions": {}
-              }
+              },
+              "expression": {
+                "greater": [
+                  "@length(body('Select_approver_addresses'))",
+                  0
+                ]
+              },
+              "type": "If"
             },
             "Check_assignee_fallback": {
-              "runAfter": {
-                "If_members_found": [
-                  "Succeeded",
-                  "Failed",
-                  "Skipped",
-                  "TimedOut"
-                ]
-              },
-              "type": "If",
-              "expression": {
-                "equals": [
-                  "@variables('approval_assignees')",
-                  "@trim(coalesce(parameters('pl_ApprovalGroupAddress'),''))"
-                ]
-              },
               "actions": {
                 "Get_operator_for_fallback": {
                   "runAfter": {},
@@ -799,17 +751,26 @@
                   }
                 }
               },
-              "else": {
-                "actions": {}
-              }
-            },
-            "Handle_approval_not_created": {
               "runAfter": {
-                "Start_group_approval": [
-                  "Failed"
+                "If_members_found": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
                 ]
               },
-              "type": "Scope",
+              "else": {
+                "actions": {}
+              },
+              "expression": {
+                "equals": [
+                  "@variables('approval_assignees')",
+                  "@trim(coalesce(parameters('pl_ApprovalGroupAddress'),''))"
+                ]
+              },
+              "type": "If"
+            },
+            "Handle_approval_not_created": {
               "actions": {
                 "Get_request_after_failure": {
                   "runAfter": {},
@@ -828,18 +789,6 @@
                   }
                 },
                 "If_request_submitted_after_failure": {
-                  "runAfter": {
-                    "Get_request_after_failure": [
-                      "Succeeded"
-                    ]
-                  },
-                  "type": "If",
-                  "expression": {
-                    "equals": [
-                      "@body('Get_request_after_failure')?['pl_requeststatuscode']",
-                      "提出中"
-                    ]
-                  },
                   "actions": {
                     "Cancel_request_approval_not_created": {
                       "runAfter": {},
@@ -861,9 +810,21 @@
                       }
                     }
                   },
+                  "runAfter": {
+                    "Get_request_after_failure": [
+                      "Succeeded"
+                    ]
+                  },
                   "else": {
                     "actions": {}
-                  }
+                  },
+                  "expression": {
+                    "equals": [
+                      "@body('Get_request_after_failure')?['pl_requeststatuscode']",
+                      "提出中"
+                    ]
+                  },
+                  "type": "If"
                 },
                 "Get_operator_for_failure": {
                   "runAfter": {
@@ -926,7 +887,47 @@
                     }
                   }
                 }
-              }
+              },
+              "runAfter": {
+                "Start_group_approval": [
+                  "Failed"
+                ]
+              },
+              "type": "Scope"
+            },
+            "If_member_list_was_cached": {
+              "actions": {
+                "Read_group_members_again": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365groups",
+                      "connectionName": "shared_office365groups",
+                      "operationId": "ListGroupMembers"
+                    },
+                    "parameters": {
+                      "groupId": "@body('Get_approver_team')?['azureactivedirectoryobjectid']",
+                      "$top": 998
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "List_approver_members": [
+                  "Succeeded"
+                ]
+              },
+              "else": {
+                "actions": {}
+              },
+              "expression": {
+                "equals": [
+                  "@toLower(string(coalesce(outputs('List_approver_members')?['headers']?['x-ms-apihub-cached-response'], '')))",
+                  "true"
+                ]
+              },
+              "type": "If"
             }
           },
           "runAfter": {
