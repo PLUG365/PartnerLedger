@@ -1132,8 +1132,9 @@ fieldset.registration-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
 .live-contact-directory th:nth-child(6) { width: 120px; }
 .directory-empty-state { position: sticky; inset-inline-start: 0; }
 .live-directory-list thead th { position: sticky; top: 0; z-index: 1; background: var(--color-surface-muted); }
-th.row-open-cell, td.row-open-cell { width: 44px; padding-right: 0; }
-.row-open-button { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: var(--radius-sm); color: var(--color-primary); }
+th.row-open-cell, td.row-open-cell { width: 52px; padding-inline: 4px; text-align: center; }
+td.row-open-cell { padding-block: 0; vertical-align: middle; }
+.row-open-button { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; vertical-align: middle; border-radius: var(--radius-sm); color: var(--color-primary); }
 .row-open-button:hover { background: var(--color-primary-soft); }
 .company-link, .contact-link { cursor: pointer; }
 @media (max-width: 850px) {
