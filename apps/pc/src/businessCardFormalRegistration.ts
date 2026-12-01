@@ -121,7 +121,7 @@ function normalizedFields(item: BusinessCardReviewItem): NormalizedFields {
   const jobTitle = optionalText(field(confirmed, 'jobTitle'), MAX_CONTACT_ROLE_LENGTH, '役職')
   const departmentRole = optionalText([department, jobTitle].filter(Boolean).join(' / '), MAX_CONTACT_ROLE_LENGTH, '部署・役職')
   const businessPhone = optionalText(field(confirmed, 'businessPhone'), 200, '代表電話')
-  const mobilePhone = optionalText(field(confirmed, 'mobilePhone'), 200, '携帯電話')
+  const mobilePhone = optionalText(field(confirmed, 'mobilePhone'), 200, '電話番号')
   return {
     companyName,
     fullName,

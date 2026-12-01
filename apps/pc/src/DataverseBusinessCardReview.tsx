@@ -53,7 +53,7 @@ const fieldLabels: Record<keyof BusinessCardOcrFields, string> = {
   jobTitle: '役職',
   email: 'メール',
   businessPhone: '代表電話',
-  mobilePhone: '携帯電話',
+  mobilePhone: '電話番号',
   fax: 'FAX',
   website: 'Webサイト',
   fullAddress: '住所',
@@ -73,7 +73,7 @@ type RegistrationFieldGroup = {title: string; description: string; keys: (keyof 
 
 const registrationFieldGroups: RegistrationFieldGroup[] = [
   {title: '取引先（会社）に登録', description: '新しい取引先として登録するときに使います。既存の取引先に担当者を追加するときは使いません。', keys: ['companyName', 'fullAddress', 'businessPhone']},
-  {title: '担当者に登録', description: '携帯電話が空のときは、代表電話を担当者の電話として登録します。', keys: ['fullName', 'department', 'jobTitle', 'email', 'mobilePhone']},
+  {title: '担当者に登録', description: '電話番号が空のときは、代表電話を担当者の電話番号として登録します。', keys: ['fullName', 'department', 'jobTitle', 'email', 'mobilePhone']},
 ]
 
 const fieldOrder: (keyof BusinessCardOcrFields)[] = registrationFieldGroups.flatMap(group => group.keys)

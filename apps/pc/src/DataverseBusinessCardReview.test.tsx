@@ -40,7 +40,8 @@ describe('名刺の確認画面', () => {
       },
     }
     const html = renderToStaticMarkup(<BusinessCardReviewContent state={{status: 'ready', item: ocrItem}} onRetry={() => {}} onClose={() => {}} onConfirm={async () => ({success: true, reviewId: item.reviewId})}/>)
-    for (const text of ['取引先（会社）に登録', '担当者に登録', '既存の取引先に担当者を追加するときは使いません', '代表電話を担当者の電話として登録します']) expect(html).toContain(text)
+    for (const text of ['取引先（会社）に登録', '担当者に登録', '既存の取引先に担当者を追加するときは使いません', '代表電話を担当者の電話番号として登録します', '>電話番号<']) expect(html).toContain(text)
+    expect(html).not.toContain('携帯電話')
     // 登録先の無い項目は、結果にも編集欄にも出さない
     for (const text of ['FAX', 'Webサイト', '03-0000-9999', 'https://example.invalid', '>姓<', '>名<', '郵便番号', '都道府県']) expect(html).not.toContain(text)
     // 分かれて読み取った住所は1つにまとめる
