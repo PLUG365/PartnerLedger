@@ -1370,10 +1370,12 @@ textarea::placeholder {
 .help-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 
 .help-table { width: 100%; border-collapse: collapse; }
-.help-table th, .help-table td { padding: 10px 12px; border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: middle; font-size: 14px; }
-.help-table thead th { font-size: 13px; color: var(--color-text-secondary); font-weight: 600; white-space: nowrap; }
-.help-table tbody th { font-weight: 600; min-width: 12em; }
-.help-table td:has(.help-mark) { text-align: center; width: 6.5em; }
+.help-table th, .help-table td { padding: 10px 12px; border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: top; font-size: 14px; }
+.help-table th:first-child, .help-table td:first-child { padding-left: 12px; }
+.help-table thead th { background: var(--color-surface-muted); font-size: 13px; color: var(--color-text-secondary); font-weight: 600; white-space: nowrap; vertical-align: middle; border-top: 1px solid var(--color-border); }
+.help-table tbody th { background: transparent; color: var(--color-text); font-weight: 600; min-width: 12em; }
+.help-table-states tbody th, .help-table-states thead th:first-child { min-width: 0; width: 1%; white-space: nowrap; }
+.help-table td:has(.help-mark) { text-align: center; width: 6.5em; vertical-align: middle; }
 .help-mark { display: inline-flex; color: var(--color-text-secondary); }
 .help-mark-on { color: var(--color-text-accent); }
 
@@ -1387,19 +1389,14 @@ textarea::placeholder {
 .help-branches ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 8px 16px; }
 .help-branches li { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .help-branches li > :first-child { flex: none; }
-/* 狭い画面では、申請の状態の表を1行ずつのまとまりにして、横スクロールで文字が切れないようにする。 */
-@media (max-width: 600px) {
-  .help-table-stack thead { display: none; }
-  .help-table-stack, .help-table-stack tbody, .help-table-stack tr, .help-table-stack th, .help-table-stack td { display: block; width: 100%; }
-  .help-table-stack tr { padding: 12px 0; border-bottom: 1px solid var(--color-border); }
-  .help-table-stack th, .help-table-stack td { border: none; padding: 2px 0; min-width: 0; }
-  .help-table-stack td::before { content: attr(data-label) "："; color: var(--color-text-secondary); font-size: 13px; }
-}
 @media (max-width: 600px) {
   .help-table tbody th { min-width: 0; }
-  .help-table-stack tbody th { min-width: 0; }
   .help-table th, .help-table td { padding: 8px 6px; }
+  .help-table th:first-child, .help-table td:first-child { padding-left: 6px; }
   .help-table thead th { white-space: normal; font-size: 12px; }
+  .help-table-sharing tbody th { width: 38%; }
+  .help-table-roles tbody th { width: 7.5em; }
+  .help-table-states thead th:first-child { white-space: nowrap; }
   .help-table td:has(.help-mark) { width: 3.6em; }
 }
 /* 全体の table は折り返さない設定なので、ヘルプの表だけ折り返す。 */

@@ -100,7 +100,7 @@ function BasicsSection() {
 function SharingSection() {
   return <Section id="sharing" number={2} title="取引先の共有">
     <Text as="p">「取引先リスト」で会社の詳細を開き、「共有設定」を選びます。個人やグループを検索して選び、「閲覧」か「編集」で追加します。</Text>
-    <table className="help-table">
+    <table className="help-table help-table-sharing">
       <caption className="sr-only">取引先の共有を設定できる人</caption>
       <thead><tr><th scope="col">この取引先での立場</th><th scope="col">できること</th></tr></thead>
       <tbody>
@@ -162,14 +162,14 @@ function RolesSection({peopleApi}: {peopleApi?: PeopleApi}) {
   return <Section id="roles" number={3} title="承認者と管理者">
     <Heading level={3}>4つのセキュリティロール</Heading>
     <div className="table-scroll">
-      <table className="help-table help-table-stack">
+      <table className="help-table help-table-roles">
         <caption className="sr-only">セキュリティロールと担当する仕事</caption>
         <thead><tr><th scope="col">ロール</th><th scope="col">誰が何をするか</th></tr></thead>
         <tbody>
-          <tr><th scope="row">PL 利用者</th><td data-label="誰が何をするか">日々の台帳業務を担当する人。取引先・担当者・契約・名刺を扱い、編集できる取引先や契約の変更を申請します。</td></tr>
-          <tr><th scope="row">PL 承認</th><td data-label="誰が何をするか">変更内容を判断する人。承認グループ経由で割り当てられ、申請の確認・承認・却下・差戻しや取引先の共有管理を行います。</td></tr>
-          <tr><th scope="row">PL システム管理</th><td data-label="誰が何をするか">PartnerLedgerの運用ルールを管理する人。承認設定と契約種類の管理、提出中の申請の取消、担当者の復元を行います。</td></tr>
-          <tr><th scope="row">PL システム保守</th><td data-label="誰が何をするか">環境の移送や障害対応を担当する人。フローの接続や再処理など、日々の台帳業務を支える保守作業で使います。</td></tr>
+          <tr><th scope="row">PL 利用者</th><td>日々の台帳業務を担当する人。取引先・担当者・契約・名刺を扱い、編集できる取引先や契約の変更を申請します。</td></tr>
+          <tr><th scope="row">PL 承認</th><td>変更内容を判断する人。承認グループ経由で割り当てられ、申請の確認・承認・却下・差戻しや取引先の共有管理を行います。</td></tr>
+          <tr><th scope="row">PL システム管理</th><td>PartnerLedgerの運用ルールを管理する人。承認設定と契約種類の管理、提出中の申請の取消、担当者の復元を行います。</td></tr>
+          <tr><th scope="row">PL システム保守</th><td>環境の移送や障害対応を担当する人。フローの接続や再処理など、日々の台帳業務を支える保守作業で使います。</td></tr>
         </tbody>
       </table>
     </div>
@@ -201,7 +201,7 @@ function RolesSection({peopleApi}: {peopleApi?: PeopleApi}) {
     </div>
     <Text type="supporting" color="secondary">名前にマウスを乗せる（スマホではタップする）と、メールアドレスと連絡の手段が出ます。</Text>
     <div className="table-scroll">
-      <table className="help-table">
+      <table className="help-table help-table-sharing">
         <caption className="sr-only">役割ごとにできること</caption>
         <thead><tr>
           <th scope="col">できること</th>
@@ -293,14 +293,14 @@ function RequestsSection() {
       </ul>
     </div>
     <div className="table-scroll">
-      <table className="help-table help-table-stack">
+      <table className="help-table help-table-states">
         <caption className="sr-only">申請の状態と、申請者ができること</caption>
         <thead><tr><th scope="col">状態</th><th scope="col">意味</th><th scope="col">申請者ができること</th></tr></thead>
         <tbody>
           {requestStates.map(row => <tr key={row.state}>
             <th scope="row"><Badge variant={row.variant} label={row.state}/></th>
-            <td data-label="意味">{row.meaning}</td>
-            <td data-label="できること">{row.next}</td>
+            <td>{row.meaning}</td>
+            <td>{row.next}</td>
           </tr>)}
         </tbody>
       </table>

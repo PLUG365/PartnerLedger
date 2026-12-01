@@ -27,6 +27,7 @@ describe('ヘルプ画面', () => {
     expect(html).toContain('掲示板も、対象の取引先や担当者が閲覧のみの場合は読むだけです。')
     for (const name of ['PL 利用者', 'PL 承認', 'PL システム管理', 'PL システム保守']) expect(html).toContain(name)
     expect(html).not.toContain('`')
+    expect(html).not.toContain('help-table-stack')
     expectPlainLanguage(html)
   })
 })
