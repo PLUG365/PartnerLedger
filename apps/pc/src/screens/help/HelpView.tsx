@@ -15,10 +15,11 @@ import {PersonName} from '../shared/PersonName'
 // ヘルプ画面（2026-11-29、利用者の依頼）。正本は docs/user-manual.md と docs/import-guide.md。
 // 文章を減らし、流れ図・表・状態の色で見せる。図は外部の画像を使わず、部品と CSS で描く。
 
-type SectionId = 'basics' | 'roles' | 'change' | 'requests' | 'import'
+type SectionId = 'basics' | 'sharing' | 'roles' | 'change' | 'requests' | 'import'
 
 const sections: {id: SectionId; title: string; summary: string}[] = [
   {id: 'basics', title: '基本の使い方', summary: '登録から探す・変える・片付けるまで'},
+  {id: 'sharing', title: '取引先の共有', summary: '誰が共有できるか、閲覧と編集の違い'},
   {id: 'roles', title: '承認者と管理者', summary: '今の担当と、役割ごとにできること'},
   {id: 'change', title: '承認者・管理者の変え方', summary: 'どこで・何をするか'},
   {id: 'requests', title: '申請の流れ', summary: '下書きから反映まで'},
@@ -96,6 +97,24 @@ function BasicsSection() {
   </Section>
 }
 
+function SharingSection() {
+  return <Section id="sharing" number={2} title="取引先の共有">
+    <Text as="p">「取引先リスト」で会社の詳細を開き、「共有設定」を選びます。個人やグループを検索して選び、「閲覧」か「編集」で追加します。</Text>
+    <table className="help-table">
+      <caption className="sr-only">取引先の共有を設定できる人</caption>
+      <thead><tr><th scope="col">この取引先での立場</th><th scope="col">できること</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">編集できる人（登録者・主担当など）</th><td>閲覧・編集の共有を追加、変更、取消できます。</td></tr>
+        <tr><th scope="row">閲覧だけの人</th><td>閲覧の共有を追加・取消できます。編集の共有は付けられず、既存の編集の共有を変更・取消することもできません。</td></tr>
+        <tr><th scope="row">承認グループのメンバー</th><td>閲覧・編集の共有を追加、変更、取消できます。</td></tr>
+      </tbody>
+    </table>
+    <Text as="p">個人への直接共有でも、グループ経由でも、この取引先で自分が持つ権限で決まります。編集の共有が必要なときは、この取引先を編集できる人か承認グループのメンバーに頼んでください。</Text>
+    <Text as="p">登録時に、登録者と別の主担当には編集、承認グループには閲覧が自動で付きます。「初期設定」や「外部で設定」と表示された共有は、この画面では変更・取消できません。</Text>
+    <Text as="p">主担当を変えると、新しい主担当に編集の共有が付きます。前の主担当の共有は残るので、引き継ぎ時に見直してください。契約の閲覧権限は、取引先の共有とは別に決まります。</Text>
+  </Section>
+}
+
 type PeopleState<T> = {status: 'loading'} | {status: 'ready'; value: T} | {status: 'error'}
 
 function usePeople<T>(load: (() => Promise<T>) | undefined): PeopleState<T> {
@@ -138,7 +157,7 @@ function Mark({on, role}: {on: boolean; role: string}) {
 function RolesSection({peopleApi}: {peopleApi?: PeopleApi}) {
   const groups = usePeople<ApprovalGroupSummary[]>(peopleApi?.listApprovalGroups)
   const admins = usePeople<PersonSummary[]>(peopleApi?.listAdministrators)
-  return <Section id="roles" number={2} title="承認者と管理者">
+  return <Section id="roles" number={3} title="承認者と管理者">
     <div className="help-grid help-grid-2">
       <Card variant="muted" padding={4}>
         <VStack gap={3}>
@@ -195,7 +214,7 @@ function Steps({items}: {items: ReactNode[]}) {
 }
 
 function ChangeSection() {
-  return <Section id="change" number={3} title="承認者・管理者の変え方">
+  return <Section id="change" number={4} title="承認者・管理者の変え方">
     <div className="help-grid help-grid-2">
       <Card variant="muted" padding={4}>
         <VStack gap={3}>
@@ -236,7 +255,7 @@ const requestStates: {state: string; variant: 'neutral' | 'info' | 'success' | '
 ]
 
 function RequestsSection() {
-  return <Section id="requests" number={4} title="申請の流れ">
+  return <Section id="requests" number={5} title="申請の流れ">
     <FlowDiagram label="申請の基本の流れ" steps={[
       {title: '変更申請', detail: '取引先や契約の画面から', tone: 'accent'},
       {title: '提出中', detail: '承認者へ依頼が届く（Teams・Outlook）'},
@@ -281,7 +300,7 @@ const importTasks: {task: string; who: string; point: string}[] = [
 ]
 
 function ImportSection() {
-  return <Section id="import" number={5} title="インポート後にやること">
+  return <Section id="import" number={6} title="インポート後にやること">
     <Text type="supporting" color="secondary">ソリューションを新しい環境へ入れたときの、管理者向けのチェックリストです。詳しい手順はインポート手順書にあります。</Text>
     <ol className="help-checklist">
       {importTasks.map((item, index) => <li key={item.task}>
@@ -315,6 +334,7 @@ export function HelpView({peopleApi, initialSection}: {peopleApi?: PeopleApi; in
       </VStack>
     </Card>
     <BasicsSection/>
+    <SharingSection/>
     <RolesSection peopleApi={peopleApi}/>
     <ChangeSection/>
     <RequestsSection/>

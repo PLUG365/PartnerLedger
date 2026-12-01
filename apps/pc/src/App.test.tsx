@@ -16,9 +16,10 @@ import type { ReopenPartnerApis } from './screens/archive/ReopenPartnerPanel'
 import { HelpView } from './screens/help/HelpView'
 
 describe('ヘルプ画面', () => {
-  it('5つの節と目次を出し、内部の用語を出さない', () => {
+  it('6つの節と目次を出し、内部の用語を出さない', () => {
     const html = renderToStaticMarkup(<HelpView/>)
-    for (const text of ['基本の使い方', '承認者と管理者', '承認者・管理者の変え方', '申請の流れ', 'インポート後にやること', 'ヘルプの目次', 'PL システム管理', '反映失敗']) expect(html).toContain(text)
+    for (const text of ['基本の使い方', '取引先の共有', '承認者と管理者', '承認者・管理者の変え方', '申請の流れ', 'インポート後にやること', 'ヘルプの目次', 'PL システム管理', '反映失敗']) expect(html).toContain(text)
+    expect(html).toContain('閲覧の共有を追加・取消できます。編集の共有は付けられず、既存の編集の共有を変更・取消することもできません。')
     expect(html).not.toContain('`')
     expectPlainLanguage(html)
   })
