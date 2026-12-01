@@ -65,26 +65,29 @@ const fieldLabels: Record<keyof BusinessCardOcrFields, string> = {
   addressPostOfficeBox: '私書箱',
 }
 
-const fieldOrder: (keyof BusinessCardOcrFields)[] = [
-  'companyName',
-  'fullName',
-  'department',
-  'jobTitle',
-  'email',
-  'businessPhone',
-  'mobilePhone',
-  'fax',
-  'website',
-  'fullAddress',
-  'addressPostalCode',
-  'addressCountry',
-  'addressState',
-  'addressCity',
-  'addressStreet',
-  'addressPostOfficeBox',
-  'firstName',
-  'lastName',
+/**
+ * 確認画面に出す項目は、正式登録で取引先・担当者へ書き込む項目だけにする（2026-12-01 ミノ決定）。
+ * FAX・Webサイト・姓名の分割などは登録先が無いので、読み取れても表示・編集しない。
+ */
+type RegistrationFieldGroup = {title: string; description: string; keys: (keyof BusinessCardOcrFields)[]}
+
+const registrationFieldGroups: RegistrationFieldGroup[] = [
+  {title: '取引先（会社）に登録', description: '新しい取引先として登録するときに使います。既存の取引先に担当者を追加するときは使いません。', keys: ['companyName', 'fullAddress', 'businessPhone']},
+  {title: '担当者に登録', description: '携帯電話が空のときは、代表電話を担当者の電話として登録します。', keys: ['fullName', 'department', 'jobTitle', 'email', 'mobilePhone']},
 ]
+
+const fieldOrder: (keyof BusinessCardOcrFields)[] = registrationFieldGroups.flatMap(group => group.keys)
+
+/** 住所が分かれて読み取られたときは、登録と同じ順でつなげて1つの住所として見せる。 */
+function registrationFieldValue(fields: BusinessCardOcrFields | undefined, key: keyof BusinessCardOcrFields): string | undefined {
+  if (!fields) return undefined
+  if (key !== 'fullAddress' || fields.fullAddress?.trim()) return fields[key]
+  const parts = [fields.addressCountry, fields.addressState, fields.addressCity, fields.addressStreet, fields.addressPostOfficeBox]
+    .filter((value): value is string => typeof value === 'string' && Boolean(value.trim()))
+  if (!parts.length) return undefined
+  const postal = fields.addressPostalCode?.trim()
+  return `${postal ? `〒${postal} ` : ''}${parts.join('')}`
+}
 
 function fieldInputType(key: keyof BusinessCardOcrFields): TextInputType {
   if (key === 'email') return 'email'
@@ -104,21 +107,63 @@ function formatDate(value?: string): string {
 }
 
 function OcrFields({title, fields}: {title: string; fields: BusinessCardOcrFields}) {
-  const entries = fieldOrder.filter(key => fields[key] !== undefined).map(key => [key, fields[key]!] as const)
   return <VStack as="section" gap={3} aria-label={title}>
     <Heading level={3}>{title}</Heading>
-    {entries.length ? (
-      <dl className="detail-grid" style={{gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))'}}>
-        {entries.map(([key, value]) => (
-          <div key={key} style={{minWidth: 0}}>
-            <dt><Text type="supporting" color="secondary">{fieldLabels[key]}</Text></dt>
-            <dd style={{overflowWrap: 'anywhere'}}><Text>{value}</Text></dd>
-          </div>
-        ))}
-      </dl>
-    ) : (
-      <Text type="supporting" color="secondary" as="p">表示できる項目はありません。</Text>
-    )}
+    {registrationFieldGroups.map(group => (
+      <Card key={group.title} variant="muted" padding={4} style={{minWidth: 0}}>
+        <VStack gap={3}>
+          <Heading level={4}>{group.title}</Heading>
+          <dl className="detail-grid" style={{gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))'}}>
+            {group.keys.map(key => {
+              const value = registrationFieldValue(fields, key)
+              return <div key={key} style={{minWidth: 0}}>
+                <dt><Text type="supporting" color="secondary">{fieldLabels[key]}</Text></dt>
+                <dd style={{overflowWrap: 'anywhere'}}>{value ? <Text>{value}</Text> : <Text type="supporting" color="secondary">読み取れませんでした</Text>}</dd>
+              </div>
+            })}
+          </dl>
+        </VStack>
+      </Card>
+    ))}
+  </VStack>
+}
+
+/** 確認の上で登録しないと決めた名刺を、処理待ちから外す。取り消しにくいので2回押し（3秒で戻る）。 */
+function DismissCardSection({onDismissCard, disabled}: {onDismissCard: () => Promise<void>; disabled: boolean}) {
+  const [armed, setArmed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!armed) return
+    const timer = window.setTimeout(() => setArmed(false), 3000)
+    return () => window.clearTimeout(timer)
+  }, [armed])
+  const press = async () => {
+    if (busy) return
+    if (!armed) { setArmed(true); return }
+    setArmed(false)
+    setBusy(true)
+    setError('')
+    try {
+      await onDismissCard()
+    } catch (caught) {
+      setError(caught instanceof BusinessCardDismissError ? caught.message : '処理待ちから外せませんでした。')
+      setBusy(false)
+    }
+  }
+  return <VStack as="section" gap={2} aria-label="登録しない名刺">
+    <Text type="supporting" color="secondary" as="p">登録しない名刺は、処理待ちから外せます。名刺の画像と読み取り結果は削除されません。</Text>
+    <HStack hAlign="start">
+      <Button
+        type="button"
+        variant={armed ? 'destructive' : 'secondary'}
+        label={busy ? '外しています…' : armed ? 'もう一度押すと外します' : '登録せず処理待ちから外す'}
+        isLoading={busy}
+        isDisabled={disabled || busy}
+        onClick={() => void press()}
+      />
+    </HStack>
+    {error && <Banner status="error" role="alert" title={error}/>}
   </VStack>
 }
 
@@ -485,9 +530,9 @@ function FormalRegistrationForm({
 }
 
 function ReviewConfirmationForm({item, onConfirm, formalRegistrationApi, partnerSearchApi, currentUserId, registrationOwners = [], registrationOwnerState = 'idle', onRegistered, onDismissCard}: {item: BusinessCardReviewItem; onConfirm?: (fields: BusinessCardOcrFields) => Promise<BusinessCardReviewConfirmationResult>; formalRegistrationApi?: BusinessCardFormalRegistrationApi; partnerSearchApi?: CardPartnerSearchApi; currentUserId?: string; registrationOwners?: BusinessCardRegistrationOwner[]; registrationOwnerState?: BusinessCardRegistrationOwnerState; onRegistered?: () => void; onDismissCard?: () => Promise<void>}) {
-  const editableKeys = fieldOrder.filter(key => item.ocrFields[key] !== undefined || item.correctedFields?.[key] !== undefined || key === 'companyName' || key === 'fullName')
+  const [registered, setRegistered] = useState(false)
   const [fields, setFields] = useState<BusinessCardOcrFields>(() => {
-    const initialFields = Object.fromEntries(editableKeys.map(key => [key, item.correctedFields?.[key] ?? item.ocrFields[key] ?? ''])) as BusinessCardOcrFields
+    const initialFields = Object.fromEntries(fieldOrder.map(key => [key, registrationFieldValue(item.correctedFields, key) ?? registrationFieldValue(item.ocrFields, key) ?? ''])) as BusinessCardOcrFields
     const name = initialFields.fullName
     // OCRフローが確認欄へ転記した氏名も、初回に開くときだけ整える。
     if (item.reviewStatus === '確認編集中' && name && name === item.ocrFields.fullName
@@ -521,20 +566,33 @@ function ReviewConfirmationForm({item, onConfirm, formalRegistrationApi, partner
           <Heading level={3}>内容を確認して確定</Heading>
           <Text type="supporting" color="secondary" as="p">読み取り結果を確認し、必要なら修正して確定してください。</Text>
         </VStack>
-        <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16}}>
-          {editableKeys.map((key, index) => (
-            <div key={key} style={{minWidth: 0, gridColumn: index === 0 ? '1 / -1' : undefined}}>
-              <TextInput
-                label={fieldLabels[key]}
-                type={fieldInputType(key)}
-                value={fields[key] ?? ''}
-                isDisabled={saving || confirmed}
-                onChange={value => setFields(current => ({...current, [key]: value}))}
-                width="100%"
-              />
-            </div>
-          ))}
-        </div>
+        {registrationFieldGroups.map(group => (
+          <div key={group.title} role="group" aria-labelledby={`card-field-group-${group.keys[0]}`} style={{minWidth: 0}}>
+            <Card variant="muted" padding={4} style={{minWidth: 0}}>
+              <VStack gap={3}>
+                <VStack gap={1}>
+                  <Heading level={4} id={`card-field-group-${group.keys[0]}`}>{group.title}</Heading>
+                  <Text type="supporting" color="secondary" as="p">{group.description}</Text>
+                </VStack>
+                <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16}}>
+                  {group.keys.map((key, index) => (
+                    <div key={key} style={{minWidth: 0, gridColumn: index === 0 ? '1 / -1' : undefined}}>
+                      <TextInput
+                        label={fieldLabels[key]}
+                        type={fieldInputType(key)}
+                        isRequired={key === 'companyName' || key === 'fullName'}
+                        value={fields[key] ?? ''}
+                        isDisabled={saving || confirmed}
+                        onChange={value => setFields(current => ({...current, [key]: value}))}
+                        width="100%"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </VStack>
+            </Card>
+          </div>
+        ))}
         <HStack hAlign="start">
           <Button
             variant="primary"
@@ -563,9 +621,15 @@ function ReviewConfirmationForm({item, onConfirm, formalRegistrationApi, partner
           ownersState={registrationOwnerState}
           partnerSearchApi={partnerSearchApi}
           currentUserId={currentUserId}
-          onRegistered={onRegistered}
+          onRegistered={() => { setRegistered(true); onRegistered?.() }}
           onDismissCard={onDismissCard}
         />
+      </>
+    )}
+    {onDismissCard && !registered && (
+      <>
+        <Divider/>
+        <DismissCardSection onDismissCard={onDismissCard} disabled={saving}/>
       </>
     )}
   </>

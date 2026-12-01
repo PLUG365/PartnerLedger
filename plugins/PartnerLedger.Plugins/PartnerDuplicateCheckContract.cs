@@ -123,6 +123,7 @@ namespace PartnerLedger.Plugins
                 {
                     PartnerId = item.PartnerId.ToString("D"),
                     PartnerName = item.PartnerName,
+                    MainOwnerId = item.MainOwnerId?.ToString("D"),
                     MainOwnerName = item.MainOwnerName,
                     Reasons = item.Reasons.OrderBy(r => r, StringComparer.Ordinal).ToArray(),
                 })
@@ -514,6 +515,10 @@ namespace PartnerLedger.Plugins
 
             [DataMember(Name = "partnerName")]
             public string PartnerName { get; set; } = string.Empty;
+
+            // 閲覧できる取引先の主担当。名前と同じく画面の人物カード（PersonName）に使う。
+            [DataMember(Name = "mainOwnerId", EmitDefaultValue = false)]
+            public string? MainOwnerId { get; set; }
 
             [DataMember(Name = "mainOwnerName")]
             public string? MainOwnerName { get; set; }

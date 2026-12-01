@@ -14,6 +14,7 @@ import {
   type ContactDuplicateCandidate,
   type PartnerDuplicateCheckResult,
 } from '../../partnerDuplicateCheck'
+import {PersonName} from '../shared/PersonName'
 
 type DuplicateWarningActionProps = {
   busy?: boolean
@@ -92,7 +93,7 @@ export function PartnerDuplicateWarningPanel({
                 <Badge variant="warning" label={formatPartnerDuplicateReasons(match.reasons)}/>
               </HStack>
               {match.mainOwnerName && (
-                <Text as="p" type="supporting" color="secondary">主担当：{match.mainOwnerName}</Text>
+                <Text as="p" type="supporting" color="secondary">主担当：<PersonName userId={match.mainOwnerId} name={match.mainOwnerName}/></Text>
               )}
             </div>
           ))}

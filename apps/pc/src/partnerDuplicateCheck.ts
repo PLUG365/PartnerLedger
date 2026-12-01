@@ -8,6 +8,7 @@ export type ContactDuplicateReason = 'name' | 'email'
 export type VisiblePartnerDuplicate = {
   partnerId: string
   partnerName: string
+  mainOwnerId?: string
   mainOwnerName?: string
   reasons: PartnerDuplicateReason[]
 }
@@ -287,9 +288,11 @@ export function parsePartnerDuplicateCheckJson(rawJson: unknown): PartnerDuplica
     const mainOwnerName = typeof entry.mainOwnerName === 'string' && entry.mainOwnerName.trim()
       ? entry.mainOwnerName.trim()
       : undefined
+    const mainOwnerId = typeof entry.mainOwnerId === 'string' && isDataverseGuid(entry.mainOwnerId) ? entry.mainOwnerId : undefined
     return {
       partnerId,
       partnerName,
+      ...(mainOwnerId ? {mainOwnerId} : {}),
       mainOwnerName,
       reasons: parseReasons(entry.reasons),
     }

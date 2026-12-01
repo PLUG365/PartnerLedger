@@ -193,7 +193,7 @@ const client = {
       const body = dvReq.parameters.body ?? {}
       const targetName = normalizePartnerNameForCheck(typeof body.pl_companyname === 'string' ? body.pl_companyname : '')
       const targetPhone = normalizePhoneDigits(typeof body.pl_phone === 'string' ? body.pl_phone : '')
-      const visibleMatches: Array<{partnerId: string; partnerName: string; mainOwnerName?: string; reasons: string[]}> = []
+      const visibleMatches: Array<{partnerId: string; partnerName: string; mainOwnerId?: string; mainOwnerName?: string; reasons: string[]}> = []
 
       for (const row of tables.pl_partners ?? []) {
         if (row.statecode !== 0 || row.pl_tradingstatuscode === 100000003) continue
@@ -204,6 +204,7 @@ const client = {
           visibleMatches.push({
             partnerId: String(row.pl_partnerid),
             partnerName: String(row.pl_name),
+            mainOwnerId: typeof row._pl_mainownerlookup_value === 'string' ? row._pl_mainownerlookup_value : undefined,
             mainOwnerName: typeof row.pl_mainownerlookupname === 'string' ? row.pl_mainownerlookupname : undefined,
             reasons,
           })

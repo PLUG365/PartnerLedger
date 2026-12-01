@@ -116,6 +116,8 @@ namespace PartnerLedger.Plugins.Tests
             Assert.Equal(1, visible.GetArrayLength());
             Assert.Equal(visibleId.ToString("D"), visible[0].GetProperty("partnerId").GetString());
             Assert.Equal("株式会社 青空商事", visible[0].GetProperty("partnerName").GetString());
+            Assert.Equal(CallerId.ToString("D"), visible[0].GetProperty("mainOwnerId").GetString());
+            Assert.Equal("田中 健一", visible[0].GetProperty("mainOwnerName").GetString());
             var reasons = visible[0].GetProperty("reasons").EnumerateArray().Select(e => e.GetString()).ToArray();
             Assert.Equal(new[] { "name", "phone" }, reasons);
 
@@ -144,6 +146,7 @@ namespace PartnerLedger.Plugins.Tests
             // ホワイトリスト外の機密情報がレスポンス文字列のどこにも含まれないことを明示検証
             Assert.DoesNotContain(hiddenId.ToString("D"), json, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("極秘プロジェクト", json);
+            Assert.DoesNotContain(HiddenOwnerId.ToString("D"), json, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("東京都秘密区非公開", json);
             Assert.DoesNotContain("03-9999-8888", json);
             Assert.DoesNotContain("秘密業種", json);

@@ -30,6 +30,36 @@ describe('名刺の確認画面', () => {
     for (const text of ['>確定する<', '>登録する<', 'pl_ocrresultjson', 'Dataverse', '取込キー', item.captureKey, item.reviewId]) expect(html).not.toContain(text)
   })
 
+  it('読み取り結果と編集欄は、登録に使う同じ8項目を取引先・担当者に分けて出し、登録先の無い項目は出さない', () => {
+    const ocrItem: BusinessCardReviewItem = {
+      ...item,
+      correctedFields: undefined,
+      ocrFields: {
+        companyName: 'デモ商事', fullName: '山田 太郎', email: 'taro@example.invalid', fax: '03-0000-9999', website: 'https://example.invalid',
+        firstName: '太郎', lastName: '山田', addressPostalCode: '100-0001', addressState: '東京都', addressCity: '千代田区', addressStreet: '千代田1-1',
+      },
+    }
+    const html = renderToStaticMarkup(<BusinessCardReviewContent state={{status: 'ready', item: ocrItem}} onRetry={() => {}} onClose={() => {}} onConfirm={async () => ({success: true, reviewId: item.reviewId})}/>)
+    for (const text of ['取引先（会社）に登録', '担当者に登録', '既存の取引先に担当者を追加するときは使いません', '代表電話を担当者の電話として登録します']) expect(html).toContain(text)
+    // 登録先の無い項目は、結果にも編集欄にも出さない
+    for (const text of ['FAX', 'Webサイト', '03-0000-9999', 'https://example.invalid', '>姓<', '>名<', '郵便番号', '都道府県']) expect(html).not.toContain(text)
+    // 分かれて読み取った住所は1つにまとめる
+    expect(html).toContain('〒100-0001 東京都千代田区千代田1-1')
+    // 結果の項目数と編集欄の数をそろえる（8項目）
+    const resultSection = html.slice(html.indexOf('aria-label="読み取り結果"'), html.indexOf('内容を確認して確定'))
+    expect(resultSection.match(/<dt>/g)?.length).toBe(8)
+    expect(html.match(/<input/g)?.length).toBe(8)
+    expect(html).toContain('読み取れませんでした')
+  })
+
+  it('確認画面から、2回押しで登録せずに処理待ちから外す操作を出す', () => {
+    const withDismiss = renderToStaticMarkup(<BusinessCardReviewContent state={{status: 'ready', item}} onRetry={() => {}} onClose={() => {}} onConfirm={async () => ({success: true, reviewId: item.reviewId})} onDismissCard={async () => {}}/>)
+    expect(withDismiss).toContain('登録せず処理待ちから外す')
+    expect(withDismiss).toContain('画像と読み取り結果は削除されません')
+    const withoutDismiss = renderToStaticMarkup(<BusinessCardReviewContent state={{status: 'ready', item}} onRetry={() => {}} onClose={() => {}} onConfirm={async () => ({success: true, reviewId: item.reviewId})}/>)
+    expect(withoutDismiss).not.toContain('登録せず処理待ちから外す')
+  })
+
   it('取得失敗時はエラーと再読み込みだけを表示する', () => {
     const html = renderToStaticMarkup(<BusinessCardReviewContent state={{status: 'error', message: '取得失敗'}} onRetry={() => {}} onClose={() => {}}/>)
     expect(html).toContain('取得失敗')
