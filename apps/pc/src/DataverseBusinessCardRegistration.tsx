@@ -58,6 +58,13 @@ function failureHint(intake: BusinessCardIntakeResult) {
   return 'もう一度お試しください。'
 }
 
+function ocrStartNotice(result: BusinessCardOcrJobCreateResult | undefined): string | undefined {
+  if (!result || result.success) return undefined
+  if (result.reason === 'job-already-queued' || result.reason === 'processing-in-progress' || result.reason === 'state-changed') return undefined
+  if (result.kind === 'operation-failed') return '読み取りの開始時にエラーが発生しました。'
+  return '読み取りの開始状況を確認できませんでした。'
+}
+
 /**
  * 名刺画像の受付。1枚なら1枚用、2枚以上なら一括用の受付を使い、受け付けた名刺ごとに読み取りを始める。
  */
@@ -66,14 +73,14 @@ export function DataverseBusinessCardRegistration({api, bulkApi, onCreateOcrJob,
   const [files, setFiles] = useState<BusinessCardBulkCaptureFile[]>([])
   const [batchKey, setBatchKey] = useState(() => createKey('PL-PC-BATCH'))
   const [intake, setIntake] = useState<BusinessCardIntakeResult>()
-  const [ocrResults, setOcrResults] = useState<Record<string, BusinessCardOcrJobCreateResult | 'starting'>>({})
+  const [ocrNotices, setOcrNotices] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
 
   const reset = (next: BusinessCardBulkCaptureFile[]) => {
     setFiles(next)
     setBatchKey(createKey('PL-PC-BATCH'))
     setIntake(undefined)
-    setOcrResults({})
+    setOcrNotices({})
   }
   const selectFiles = (event: ChangeEvent<HTMLInputElement>) => {
     reset(Array.from(event.currentTarget.files ?? []).map(file => ({file, captureKey: createKey('PL-PC-CAP')})))
@@ -86,16 +93,15 @@ export function DataverseBusinessCardRegistration({api, bulkApi, onCreateOcrJob,
     if (!files.length || submitting || blocksResubmission(intake)) return
     setSubmitting(true)
     setIntake(undefined)
-    setOcrResults({})
+    setOcrNotices({})
     try {
       const next = await submitBusinessCardImages({batchKey, files}, api, bulkApi)
       setIntake(next)
       if (!onCreateOcrJob) return
       for (const row of resultRows(next, files)) {
         if (!row.capture) continue
-        setOcrResults(current => ({...current, [row.captureKey]: 'starting'}))
-        const ocr = await createOcrJobAfterCapture(row.capture, onCreateOcrJob)
-        if (ocr) setOcrResults(current => ({...current, [row.captureKey]: ocr}))
+        const notice = ocrStartNotice(await createOcrJobAfterCapture(row.capture, onCreateOcrJob))
+        if (notice) setOcrNotices(current => ({...current, [row.captureKey]: notice}))
       }
     } finally {
       setSubmitting(false)
@@ -107,12 +113,6 @@ export function DataverseBusinessCardRegistration({api, bulkApi, onCreateOcrJob,
   const accepted = intake?.result.success === true
   const rows = intake ? resultRows(intake, files) : []
   const rejected = rows.filter(row => !row.accepted).length
-  const ocrLabel = (captureKey: string) => {
-    const ocr = ocrResults[captureKey]
-    if (!ocr) return undefined
-    if (ocr === 'starting') return '読み取りを開始しています…'
-    return ocr.success ? '読み取り中' : ocr.message || '読み取りを開始できませんでした。'
-  }
 
   return <section className="bulk-intake-layout card-intake-layout">
     <Card padding={6} elevation="low">
@@ -222,25 +222,22 @@ export function DataverseBusinessCardRegistration({api, bulkApi, onCreateOcrJob,
                 status={rejected ? 'warning' : 'success'}
                 role="status"
                 title={rejected ? `${rows.length - rejected}枚を受け付けました。${rejected}枚は受け付けられませんでした。` : rows.length > 1 ? `${rows.length}枚を受け付けました。` : '受け付けました。'}
-                description={`${rejected ? '受け付けられなかった画像は、選び直してもう一度受け付けてください。' : ''}読み取りが終わると、ホームの処理待ちに表示されます。`}
+                description={`${rejected ? '受け付けられなかった画像は、選び直してもう一度受け付けてください。' : ''}読み取りの状況は、ホームの「処理待ち」で確認できます。`}
               />
+              <HStack hAlign="start">
+                <Button variant="secondary" type="button" label="処理待ちを確認" onClick={onOpenQueue}/>
+              </HStack>
               <Card variant="muted" padding={4}>
                 <VStack as="ol" gap={2} style={{margin: 0, padding: 0, listStyle: 'none'}}>
-                  {rows.map(row => {
-                    const ocrText = ocrLabel(row.captureKey)
-                    return (
-                      <HStack key={row.captureKey} as="li" gap={2} vAlign="center" wrap="wrap" style={{minWidth: 0, overflowWrap: 'anywhere'}}>
-                        <Text weight="semibold">{row.fileName}</Text>
-                        <Badge variant={row.accepted ? 'success' : 'error'} label={row.accepted ? '受付済み' : row.detail}/>
-                        {ocrText && <Text type="supporting" color="secondary">{ocrText}</Text>}
-                      </HStack>
-                    )
-                  })}
+                  {rows.map(row => (
+                    <HStack key={row.captureKey} as="li" gap={2} vAlign="center" wrap="wrap" style={{minWidth: 0, overflowWrap: 'anywhere'}}>
+                      <Text weight="semibold">{row.fileName}</Text>
+                      <Badge variant={row.accepted ? 'success' : 'error'} label={row.accepted ? '受付済み' : row.detail}/>
+                      {ocrNotices[row.captureKey] && <Text type="supporting" color="secondary" role="status">{ocrNotices[row.captureKey]}</Text>}
+                    </HStack>
+                  ))}
                 </VStack>
               </Card>
-              <HStack hAlign="start">
-                <Button variant="secondary" label="処理待ちを確認" onClick={onOpenQueue}/>
-              </HStack>
             </VStack>
           )}
         </VStack>

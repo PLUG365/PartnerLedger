@@ -69,7 +69,7 @@ export function LiveContractRegistrationForm({partner, contractTypes, api = data
     <form onSubmit={event => void save(event)}>
       <VStack gap={4}>
         <TextInput label="契約名" value={contractName} onChange={setContractName} isRequired isDisabled={saving} placeholder="例：基本取引契約（2026年度）" width="100%"/>
-        <Selector label="契約種類" options={contractTypes.map(contractType => ({value: contractType.id, label: contractType.name}))} value={contractTypeId || undefined} onChange={setContractTypeId} presentation="adaptive" placeholder="契約種類を選択" emptyText="契約種類がありません" isRequired isDisabled={saving} width="100%"/>
+        <Selector label="契約種類" options={contractTypes.map(contractType => ({value: contractType.id, label: contractType.name}))} value={contractTypeId || undefined} onChange={setContractTypeId} presentation="adaptive" placeholder="契約種類を選択" hasSearch searchPlaceholder="契約種類名で検索" emptyText="契約種類がありません" isRequired isDisabled={saving} width="100%"/>
         <DateInput label="契約終了日" value={toIsoDate(endDate)} onChange={value => setEndDate(value ?? '')} format="system_date" placeholder="YYYY-MM-DD" hasClear isDisabled={saving} width="100%"/>
         <DateInput label="解約通知期限" value={toIsoDate(noticeDate)} onChange={value => setNoticeDate(value ?? '')} format="system_date" placeholder="YYYY-MM-DD" hasClear isDisabled={saving} width="100%"/>
         <DateInput label="更新判断期限" value={toIsoDate(decisionDate)} onChange={value => setDecisionDate(value ?? '')} format="system_date" placeholder="YYYY-MM-DD" hasClear isDisabled={saving} width="100%"/>

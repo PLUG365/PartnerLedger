@@ -389,7 +389,11 @@ export default function App() {
   const closeLiveContactDetail = () => setLiveContactDetailOpen(false)
   useEffect(() => {
     if (!detailOpen && !liveContactDetailOpen) return
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { closeDetail(); closeLiveContactDetail() } }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+      closeDetail()
+      closeLiveContactDetail()
+    }
     document.addEventListener('keydown', closeOnEscape)
     return () => document.removeEventListener('keydown', closeOnEscape)
   }, [detailOpen, liveContactDetailOpen])

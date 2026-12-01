@@ -106,6 +106,8 @@ function ResubmitForm({item, changeSet, api, users = [], onCancel, onDone}: {ite
                 presentation="adaptive"
                 width="100%"
                 placeholder="新しい主担当を選択"
+                hasSearch
+                searchPlaceholder="氏名で検索"
                 options={users.map(user => ({value: user.id.toLowerCase(), label: user.name}))}
                 value={typeof value === 'string' && value ? value.toLowerCase() : undefined}
                 onChange={next => set(change.attribute, next)}

@@ -134,6 +134,8 @@ export function ContactRegistrationForm({
               value={partnerId || undefined}
               onChange={value => { setPartnerId(value); setDuplicateWarning(undefined) }}
               placeholder="取引先を選択"
+              hasSearch
+              searchPlaceholder="取引先名で検索"
               isRequired
               isLoading={parentsState === 'loading'}
               isDisabled={locked || parentsState !== 'ready'}

@@ -39,7 +39,7 @@ export function LiveContactDirectory({state, query, selectedId, onQueryChange, o
   const searched = filterContactDirectory(state.contacts, query)
   const listed = applyTableView(searched, contactColumns, table.state)
   const filtering = activeFilterCount(table.state)
-  return <Card padding={0} elevation="low" className="table-panel master-list-pane ledger-list-panel live-directory-list" role="region" aria-label="担当者一覧">
+  return <Card padding={0} elevation="low" className="table-panel master-list-pane ledger-list-panel live-directory-list directory-results-list live-contact-directory" role="region" aria-label="担当者一覧">
     <div className="table-tools">
       <div>
         <HStack gap={2} vAlign="center">
@@ -53,7 +53,7 @@ export function LiveContactDirectory({state, query, selectedId, onQueryChange, o
         <RefreshButton onClick={onRefresh}/>
       </div>
     </div>
-    <div className="table-scroll">
+    <div className="table-scroll" tabIndex={0} role="region" aria-label="担当者の検索結果">
       <table>
         <thead>
           <tr>
@@ -72,11 +72,12 @@ export function LiveContactDirectory({state, query, selectedId, onQueryChange, o
           </tr>)}
         </tbody>
       </table>
+      {!listed.length && <EmptyState
+        className="directory-empty-state"
+        isCompact
+        icon={query || filtering ? <Search size={24} strokeWidth={1.8} aria-hidden="true"/> : <Users size={24} strokeWidth={1.8} aria-hidden="true"/>}
+        title={query || filtering ? '該当する担当者がいません。' : '担当者はまだいません。'}
+      />}
     </div>
-    {!listed.length && <EmptyState
-      isCompact
-      icon={query || filtering ? <Search size={24} strokeWidth={1.8} aria-hidden="true"/> : <Users size={24} strokeWidth={1.8} aria-hidden="true"/>}
-      title={query || filtering ? '該当する担当者がいません。' : '担当者はまだいません。'}
-    />}
   </Card>
 }

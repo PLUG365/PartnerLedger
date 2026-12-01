@@ -182,7 +182,7 @@ export function LivePartnerEditForm({partner, target, owners = [], policy, updat
     <form onSubmit={event => { event.preventDefault(); void save(true) }}>
       <VStack gap={4}>
         {target === 'mainOwner' ? (
-          <Selector label={label} options={ownerOptions} value={value || undefined} onChange={setValue} presentation="adaptive" placeholder="新しい主担当を選択" emptyText="変更できる利用者がいません" isRequired isDisabled={locked} width="100%"/>
+          <Selector label={label} options={ownerOptions} value={value || undefined} onChange={setValue} presentation="adaptive" placeholder="新しい主担当を選択" hasSearch searchPlaceholder="氏名で検索" emptyText="変更できる利用者がいません" isRequired isDisabled={locked} width="100%"/>
         ) : target === 'tradingStatus' ? (
           <Selector label={tradingStatusChoices ? '再開後の取引状態' : label} options={statusOptions} value={value || undefined} onChange={setValue} presentation="adaptive" placeholder="取引状態を選択" isRequired isDisabled={locked} width="100%"/>
         ) : target === 'address' ? (

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter, RotateCw, Search, X } from 'lucide-react'
 import { Button } from '@astryxdesign/core/Button'
+import { Popover } from '@astryxdesign/core/Popover'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { filterOptions, type TableColumn, type TableViewState } from './tableView'
 
@@ -33,52 +34,32 @@ export function ColumnHeader<T>({column, rows, state, onSort, onFilter, classNam
 }
 
 function ColumnFilter<T>({column, rows, selected, onChange}: {column: TableColumn<T>; rows: T[]; selected: string[]; onChange: (values: string[]) => void}) {
-  const [position, setPosition] = useState<CSSProperties>()
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
-  const open = Boolean(position)
+  const [open, setOpen] = useState(false)
+  const label = `${column.label}で絞り込み`
   const options = filterOptions(rows, column)
-
-  useEffect(() => {
-    if (!open) return
-    const close = (event: Event) => {
-      const target = event.target as Node | null
-      if (event.type === 'keydown' && (event as KeyboardEvent).key !== 'Escape') return
-      if (event.type === 'mousedown' && (panelRef.current?.contains(target) || buttonRef.current?.contains(target))) return
-      setPosition(undefined)
-    }
-    document.addEventListener('mousedown', close)
-    document.addEventListener('keydown', close)
-    window.addEventListener('resize', close)
-    return () => {
-      document.removeEventListener('mousedown', close)
-      document.removeEventListener('keydown', close)
-      window.removeEventListener('resize', close)
-    }
-  }, [open])
-
-  const toggle = () => {
-    if (open) { setPosition(undefined); return }
-    const rect = buttonRef.current?.getBoundingClientRect()
-    if (!rect) return
-    // 表の中はスクロール領域なので、切れないよう画面基準で位置を決める。
-    setPosition({top: rect.bottom + 6, left: Math.max(8, Math.min(rect.left, window.innerWidth - 268))})
-  }
   const toggleValue = (value: string) => onChange(selected.includes(value) ? selected.filter(item => item !== value) : [...selected, value])
 
-  return <>
-    <button ref={buttonRef} className={'column-filter' + (selected.length ? ' is-active' : '')} type="button" aria-label={`${column.label}で絞り込み${selected.length ? `（${selected.length}件選択中）` : ''}`} aria-expanded={open} aria-haspopup="dialog" title={`${column.label}で絞り込み`} onClick={toggle}><ListFilter className="column-icon" aria-hidden="true" strokeWidth={1.8}/></button>
-    {position && <div ref={panelRef} className="column-filter-panel" style={position} role="dialog" aria-label={`${column.label}で絞り込み`}>
+  return <Popover
+    label={label}
+    isModal={false}
+    hasCloseButton={false}
+    isOpen={open}
+    onOpenChange={setOpen}
+    className="column-filter-popover"
+    width={280}
+    content={open && <div className="column-filter-panel">
       <div className="column-filter-options">
         {options.map(option => <label key={option.value}><input type="checkbox" checked={selected.includes(option.value)} onChange={() => toggleValue(option.value)}/><span>{option.value}</span><small>{option.count}</small></label>)}
         {!options.length && <p className="empty-state">候補がありません。</p>}
       </div>
       <div className="column-filter-actions">
-        <Button label="解除" variant="secondary" size="sm" isDisabled={!selected.length} onClick={() => onChange([])}/>
-        <Button label="閉じる" variant="primary" size="sm" onClick={() => setPosition(undefined)}/>
+        <Button label="解除" variant="secondary" size="sm" type="button" isDisabled={!selected.length} onClick={() => onChange([])}/>
+        <Button label="閉じる" variant="primary" size="sm" type="button" onClick={() => setOpen(false)}/>
       </div>
     </div>}
-  </>
+  >
+    {trigger => <button {...trigger} className={'column-filter' + (selected.length ? ' is-active' : '')} type="button" aria-label={selected.length ? `${label}（${selected.length}件選択中）` : label} title={label}><ListFilter className="column-icon" aria-hidden="true" strokeWidth={1.8}/></button>}
+  </Popover>
 }
 
 /** 絞り込み中であることと、その解除を一覧の見出しに出す。 */

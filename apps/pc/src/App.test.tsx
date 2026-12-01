@@ -413,7 +413,7 @@ describe('承認申請の画面', () => {
     const policy = {companyName: true, tradingStatus: true, address: false, phone: false, contractUpdate: true, mainOwner: true, settingsVersion: 1}
     const html = renderToStaticMarkup(<LivePartnerEditForm partner={{...partner, mainOwnerId: owners[0].id}} target="mainOwner" owners={owners} policy={policy} updateApi={{updatePartner: async () => ({partnerId: partner.id})}} approvalApi={{} as never} onCancel={() => {}}/>)
     expect(html).toContain('主担当の変更を申請')
-    expect(html).toContain('role="combobox"')
+    expect(html).toContain('aria-haspopup="listbox"')
     expect(html).toContain('新しい主担当を選択')
     expect(html).not.toContain('>田中 健一<')
     expectPlainLanguage(html)

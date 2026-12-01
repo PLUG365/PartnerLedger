@@ -39,7 +39,7 @@ export function LivePartnerDirectory({state, query, selectedId, onQueryChange, o
   const searched = filterPartnerDirectory(state.partners, query)
   const listed = applyTableView(searched, partnerColumns, table.state)
   const filtering = activeFilterCount(table.state)
-  return <Card padding={0} elevation="low" className="panel table-panel master-list-pane ledger-list-panel live-directory-list" role="region" aria-label="取引先一覧">
+  return <Card padding={0} elevation="low" className="panel table-panel master-list-pane ledger-list-panel live-directory-list directory-results-list" role="region" aria-label="取引先一覧">
     <div className="table-tools">
       <HStack gap={2} vAlign="center" wrap="wrap">
         <Heading level={2}>取引先</Heading>
@@ -51,7 +51,7 @@ export function LivePartnerDirectory({state, query, selectedId, onQueryChange, o
         <RefreshButton onClick={onRefresh}/>
       </div>
     </div>
-    <div className="table-scroll">
+    <div className="table-scroll" tabIndex={0} role="region" aria-label="取引先の検索結果">
       <table>
         <thead>
           <tr>
@@ -63,13 +63,12 @@ export function LivePartnerDirectory({state, query, selectedId, onQueryChange, o
           {listed.map(partner => <tr key={partner.id} className={selectedId === partner.id ? 'row-selected' : ''}><td className="row-open-cell"><RowOpenButton label={partner.name + 'の詳細を開く'} onClick={() => onShowDetail(partner.id)}/></td><td><button className="company-link" type="button" onClick={() => onShowDetail(partner.id)}><span className="company-symbol">{nameInitial(partner.name)}</span><span><b>{partner.name}</b>{partner.industry && <small>{partner.industry}</small>}</span></button></td><td><Badge variant={tradingStatusBadgeVariant(partner.tradingStatus)} label={partner.tradingStatus}/></td><td><PersonName userId={partner.mainOwnerId} name={partner.mainOwnerName}/></td><td>{partner.registeredBy ?? '—'}<small className="live-directory-date">{formatDirectoryDate(partner.registeredAt)}</small></td></tr>)}
         </tbody>
       </table>
-    </div>
-    {!listed.length && (
-      <EmptyState
+      {!listed.length && <EmptyState
+        className="directory-empty-state"
         isCompact
         icon={query || filtering ? <Search size={24} aria-hidden="true" strokeWidth={1.8}/> : <Building2 size={24} aria-hidden="true" strokeWidth={1.8}/>}
         title={query || filtering ? '該当する取引先がありません。' : '取引先はまだありません。'}
-      />
-    )}
+      />}
+    </div>
   </Card>
 }

@@ -46,6 +46,31 @@ describe('名刺の確認画面', () => {
     expect(html).not.toContain('取引先・担当者として登録')
   })
 
+  it.each([
+    {caseName: 'OCRから直接入力する和文氏名', ocr: '山 田 太 郎', expected: '山田太郎'},
+    {caseName: 'フローが確認値に転記したOCR氏名', ocr: '山 田 太 郎', corrected: '山 田 太 郎', expected: '山田太郎'},
+    {caseName: 'かなと全角の区切りを含む氏名', ocr: '佐 々 木　は な', expected: '佐々木　はな'},
+    {caseName: '英字の氏名', ocr: 'Alex van Example', expected: 'Alex van Example'},
+    {caseName: '漢字と英字の氏名', ocr: '山田 Alex', expected: '山田 Alex'},
+    {caseName: '編集済みの氏名', ocr: '山 田 太 郎', corrected: '山田 太郎', expected: '山田 太郎'},
+    {caseName: 'OCRと同じ値で確定した氏名', ocr: '山田 太郎', corrected: '山田 太郎', confirmed: true, expected: '山田 太郎'},
+  ])('[$caseName] 入力欄に適切な値を入れ、読み取り結果を保持する', ({ocr, corrected, confirmed, expected}) => {
+    const reviewItem: BusinessCardReviewItem = {
+      ...item,
+      reviewStatus: confirmed ? '確認確定' : '確認編集中',
+      ocrFields: {...item.ocrFields, fullName: ocr},
+      correctedFields: corrected === undefined ? undefined : {fullName: corrected},
+    }
+    const html = renderToStaticMarkup(<BusinessCardReviewContent
+      state={{status: 'ready', item: reviewItem}}
+      onRetry={() => {}}
+      onClose={() => {}}
+      onConfirm={async () => ({success: true, reviewId: item.reviewId})}
+    />)
+    expect(html).toContain(`>${ocr}</`)
+    expect(html).toContain(`value="${expected}"`)
+  })
+
   it('確定済みの名刺だけ主担当を選んで取引先・担当者として登録できる', () => {
     const confirmedItem = {...item, reviewStatus: '確認確定' as const, correctedFields: {companyName: 'デモ商事', fullName: '山田 太郎（確認済み）'}}
     const html = renderToStaticMarkup(<BusinessCardReviewContent
@@ -57,7 +82,7 @@ describe('名刺の確認画面', () => {
       registrationOwnerState="ready"
     />)
 
-    for (const text of ['取引先・担当者として登録', '主担当', '主担当を選択', 'role="combobox"', '>登録する<', '>確定済み<']) expect(html).toContain(text)
+    for (const text of ['取引先・担当者として登録', '主担当', '主担当を選択', 'aria-haspopup="listbox"', '>登録する<', '>確定済み<']) expect(html).toContain(text)
     // 確定した値は入力欄に出ているので、同じ内容の一覧は重ねて出さない。
     expect(html).not.toContain('確定した内容')
     expect(html).not.toContain('正式登録')

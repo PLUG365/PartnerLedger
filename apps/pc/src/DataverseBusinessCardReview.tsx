@@ -424,6 +424,8 @@ function FormalRegistrationForm({
                   isRequired
                   presentation="adaptive"
                   placeholder="主担当を選択"
+                  hasSearch
+                  searchPlaceholder="氏名・メールアドレスで検索"
                   options={owners.map(owner => ({
                     value: owner.id,
                     label: owner.email ? `${owner.name}（${owner.email}）` : owner.name,
@@ -475,7 +477,16 @@ function FormalRegistrationForm({
 
 function ReviewConfirmationForm({item, onConfirm, formalRegistrationApi, partnerSearchApi, registrationOwners = [], registrationOwnerState = 'idle', onRegistered, onDismissCard}: {item: BusinessCardReviewItem; onConfirm?: (fields: BusinessCardOcrFields) => Promise<BusinessCardReviewConfirmationResult>; formalRegistrationApi?: BusinessCardFormalRegistrationApi; partnerSearchApi?: CardPartnerSearchApi; registrationOwners?: BusinessCardRegistrationOwner[]; registrationOwnerState?: BusinessCardRegistrationOwnerState; onRegistered?: () => void; onDismissCard?: () => Promise<void>}) {
   const editableKeys = fieldOrder.filter(key => item.ocrFields[key] !== undefined || item.correctedFields?.[key] !== undefined || key === 'companyName' || key === 'fullName')
-  const [fields, setFields] = useState<BusinessCardOcrFields>(() => Object.fromEntries(editableKeys.map(key => [key, item.correctedFields?.[key] ?? item.ocrFields[key] ?? ''])) as BusinessCardOcrFields)
+  const [fields, setFields] = useState<BusinessCardOcrFields>(() => {
+    const initialFields = Object.fromEntries(editableKeys.map(key => [key, item.correctedFields?.[key] ?? item.ocrFields[key] ?? ''])) as BusinessCardOcrFields
+    const name = initialFields.fullName
+    // OCRフローが確認欄へ転記した氏名も、初回に開くときだけ整える。
+    if (item.reviewStatus === '確認編集中' && name && name === item.ocrFields.fullName
+      && /^[\p{Script_Extensions=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana} \u3000]+$/u.test(name)) {
+      initialFields.fullName = name.replace(/ /g, '')
+    }
+    return initialFields
+  })
   const [saving, setSaving] = useState(false)
   const [result, setResult] = useState<BusinessCardReviewConfirmationResult | null>(null)
   const [confirmed, setConfirmed] = useState(item.reviewStatus === '確認確定')

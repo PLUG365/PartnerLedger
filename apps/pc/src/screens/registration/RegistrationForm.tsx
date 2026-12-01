@@ -153,6 +153,8 @@ export function RegistrationForm({
                 value={selectedOwnerId || undefined}
                 onChange={setMainOwnerId}
                 placeholder="主担当を選択"
+                hasSearch
+                searchPlaceholder="氏名で検索"
                 isRequired
                 isLoading={ownersState === 'loading'}
                 isDisabled={locked || ownersState !== 'ready'}
