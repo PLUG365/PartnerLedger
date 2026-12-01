@@ -1,5 +1,5 @@
 import { isDataverseGuid } from './dataverseIds'
-import { withDataverseErrorMessage } from './dataverseErrorMessage'
+import { dataverseErrorSearchText, withDataverseErrorMessage } from './dataverseErrorMessage'
 
 /** 取引先登録の保存処理が返す結果。成功時は保存した行を data に持つ。 */
 export type PartnerRegistrationOperationResult = { success: boolean; data: Record<string, unknown>; error?: unknown }
@@ -72,9 +72,13 @@ function resolveIdempotencyKey(value?: string): string {
 }
 
 function errorText(error: unknown): string {
+  return `${directErrorText(error)} ${dataverseErrorSearchText(error)}`
+}
+
+function directErrorText(error: unknown): string {
   if (!error || typeof error !== 'object') return typeof error === 'string' ? error : ''
   const candidate = error as {message?: unknown; response?: unknown; cause?: unknown}
-  return [typeof candidate.message === 'string' ? withDataverseErrorMessage(candidate.message) : '', errorText(candidate.response), errorText(candidate.cause)].join(' ')
+  return [typeof candidate.message === 'string' ? withDataverseErrorMessage(candidate.message) : '', directErrorText(candidate.response), directErrorText(candidate.cause)].join(' ')
 }
 
 function normalizeResponse(result: PartnerRegistrationOperationResult): PartnerRegistrationResult {

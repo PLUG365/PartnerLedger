@@ -188,6 +188,7 @@ export function RegistrationForm({
           {duplicateWarning && status !== 'success' && (
             <PartnerDuplicateWarningPanel
               result={duplicateWarning}
+              companyName={name}
               busy={status === 'submitting'}
               onDiscard={onCancel}
               onProceed={() => void executeRegister(duplicateWarning.checkLogId || undefined)}

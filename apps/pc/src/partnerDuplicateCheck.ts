@@ -144,6 +144,14 @@ export function hasAnyPartnerDuplicate(result: PartnerDuplicateCheckResult): boo
   return result.visibleMatches.length > 0 || result.hasHiddenMatch
 }
 
+/** サーバー（PartnerStandardCreateContract）と同じく、前後の空白を除いた保存名の完全一致で判定する。 */
+export function hasExactNameMatch(result: PartnerDuplicateCheckResult, companyName: string | undefined): boolean {
+  const name = companyName?.trim()
+  return Boolean(name) && result.visibleMatches.some(match => match.partnerName.trim() === name)
+}
+
+export const exactNameRejectionMessage = '同じ会社名の取引先がすでに登録されているため、新しく登録できません。既存の取引先を確認してください。担当者を追加できないときは主担当に編集権限を依頼してください。'
+
 export function formatPartnerDuplicateReasons(reasons: readonly PartnerDuplicateReason[]): string {
   const labels: string[] = []
   if (reasons.includes('name')) labels.push('会社名が同じ')

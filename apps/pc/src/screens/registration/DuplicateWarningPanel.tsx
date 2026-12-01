@@ -8,7 +8,9 @@ import {Text} from '@astryxdesign/core/Text'
 import {VStack} from '@astryxdesign/core/VStack'
 import {
   formatContactDuplicateReasons,
+  exactNameRejectionMessage,
   formatPartnerDuplicateReasons,
+  hasExactNameMatch,
   type ContactDuplicateCandidate,
   type PartnerDuplicateCheckResult,
 } from '../../partnerDuplicateCheck'
@@ -25,7 +27,7 @@ type DuplicateWarningActionProps = {
   onBack?: () => void
 }
 
-function DuplicateWarningActions({busy = false, discardLabel, proceedLabel, confirmDiscard = false, onDiscard, onProceed, onBack}: DuplicateWarningActionProps & {discardLabel: string; proceedLabel: string}) {
+function DuplicateWarningActions({busy = false, discardLabel, proceedLabel, confirmDiscard = false, onDiscard, onProceed, onBack, canProceed = true}: DuplicateWarningActionProps & {discardLabel: string; proceedLabel: string; canProceed?: boolean}) {
   const [armed, setArmed] = useState(false)
   useEffect(() => {
     if (!armed) return
@@ -46,17 +48,20 @@ function DuplicateWarningActions({busy = false, discardLabel, proceedLabel, conf
       isDisabled={busy}
       onClick={discard}
     />
-    <Button type="button" variant="primary" label={busy ? '処理中…' : proceedLabel} isLoading={busy} isDisabled={busy} onClick={onProceed}/>
+    {canProceed && <Button type="button" variant="primary" label={busy ? '処理中…' : proceedLabel} isLoading={busy} isDisabled={busy} onClick={onProceed}/>}
   </HStack>
 }
 
 export function PartnerDuplicateWarningPanel({
   result,
+  companyName,
   discardLabel = '破棄して戻る',
   proceedLabel = '別の会社なので、このまま登録',
   ...actions
 }: DuplicateWarningActionProps & {
   result: PartnerDuplicateCheckResult
+  /** 入力した会社名。閲覧できる取引先と完全に同じ名前なら、サーバーが拒否するので「このまま登録」を出さない。 */
+  companyName?: string
 }) {
   const [copiedEmail, setCopiedEmail] = useState('')
 
@@ -65,6 +70,7 @@ export function PartnerDuplicateWarningPanel({
   }
 
   const hasVisible = result.visibleMatches.length > 0
+  const exactName = hasExactNameMatch(result, companyName)
   const title = hasVisible && result.hasHiddenMatch
     ? '同じ内容の取引先がすでに登録されている可能性があります。'
     : hasVisible
@@ -72,7 +78,9 @@ export function PartnerDuplicateWarningPanel({
       : 'すでに別の担当者が同じ取引先を登録している可能性があります。'
 
   return <VStack gap={3} width="100%">
-    <Banner status="warning" role="alert" title={title}/>
+    {exactName
+      ? <Banner status="error" role="alert" title={exactNameRejectionMessage}/>
+      : <Banner status="warning" role="alert" title={title}/>}
     {hasVisible && (
       <Card variant="muted" padding={4} style={{minWidth: 0}}>
         <VStack gap={3}>
@@ -133,7 +141,7 @@ export function PartnerDuplicateWarningPanel({
         </VStack>
       </Card>
     )}
-    <DuplicateWarningActions discardLabel={discardLabel} proceedLabel={proceedLabel} {...actions}/>
+    <DuplicateWarningActions discardLabel={discardLabel} proceedLabel={proceedLabel} {...actions} canProceed={!exactName}/>
   </VStack>
 }
 

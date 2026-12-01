@@ -63,6 +63,16 @@ describe('標準pl_partner CreateのPC境界', () => {
       .rejects.toMatchObject({code: 'duplicate-exact-name'})
   })
 
+  it('入れ物の形が違う（ブリッジの生の配列）場合でも完全同名の拒否を見分ける', async () => {
+    const raw = [[sdkDataverseErrorMessage('同じ会社名の取引先がすでに登録されています。'), null, {status: 400}]]
+    const api = createStandardPartnerRegistrationApi({
+      create: async () => ({success: false, data: {pl_partnerid: ''}, error: raw as unknown as Error}),
+    })
+
+    await expect(api.registerPartner({name: 'テスト会社', mainOwnerId: ownerId, idempotencyKey: 'exact-name-raw'}))
+      .rejects.toMatchObject({code: 'duplicate-exact-name'})
+  })
+
   it('U4重複確認済み登録の照合ID（GUID）だけをpl_duplicatechecklogidとして送信し、不正形式は拒否する', async () => {
     const checkLogId = '99999999-9999-4999-8999-999999999999'
     const calls: Record<string, unknown>[] = []

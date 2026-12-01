@@ -459,6 +459,7 @@ function FormalRegistrationForm({
     {partnerDuplicateWarning && !result?.success && (
       <PartnerDuplicateWarningPanel
         result={partnerDuplicateWarning}
+        companyName={companyName}
         {...discardActions(() => setPartnerDuplicateWarning(undefined))}
         proceedLabel="別の会社としてこのまま登録"
         onProceed={() => void executeFormalRegister(partnerDuplicateWarning.checkLogId || undefined)}

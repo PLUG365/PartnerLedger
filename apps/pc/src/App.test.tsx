@@ -644,6 +644,25 @@ describe('登録時の重複チェック警告UI（U1〜U5 / U3）', () => {
     expectPlainLanguage(html)
   })
 
+  it('閲覧できる取引先と会社名が完全に同じときは「このまま登録」を出さず、拒否の理由を示す', () => {
+    const result = {
+      checkLogId: '99999999-9999-4999-8999-999999999999',
+      visibleMatches: [{partnerId: '11111111-1111-4111-8111-111111111111', partnerName: '見本商事株式会社', reasons: ['name' as const], mainOwnerName: '見本 太郎'}],
+      hasHiddenMatch: false,
+      hiddenReasons: [],
+      contactsToRequestAccess: [],
+    }
+    const exact = renderToStaticMarkup(<PartnerDuplicateWarningPanel result={result} companyName=" 見本商事株式会社　" onDiscard={() => {}} onProceed={() => {}}/>)
+    expect(exact).toContain('同じ会社名の取引先がすでに登録されているため、新しく登録できません。')
+    expect(exact).not.toContain('別の会社なので、このまま登録')
+    expect(exact).toContain('破棄して戻る')
+
+    // 表記違い（サーバーは拒否しない）は従来どおり警告と2択
+    const similar = renderToStaticMarkup(<PartnerDuplicateWarningPanel result={result} companyName="見本商事（株）" onDiscard={() => {}} onProceed={() => {}}/>)
+    expect(similar).toContain('別の会社なので、このまま登録')
+    expect(similar).not.toContain('新しく登録できません')
+  })
+
   it('権限外一致で主担当メールが空のときはシステム管理者への案内を表示する', () => {
     const html = renderToStaticMarkup(
       <PartnerDuplicateWarningPanel
