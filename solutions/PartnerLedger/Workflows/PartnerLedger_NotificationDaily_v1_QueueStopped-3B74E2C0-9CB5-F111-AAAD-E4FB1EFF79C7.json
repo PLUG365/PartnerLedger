@@ -43,7 +43,16 @@
           "evaluatedRecurrence": {
             "frequency": "Day",
             "interval": 1,
-            "timeZone": "Tokyo Standard Time"
+            "timeZone": "Tokyo Standard Time",
+            "startTime": "2026-09-22T07:00:00",
+            "schedule": {
+              "hours": [
+                7
+              ],
+              "minutes": [
+                0
+              ]
+            }
           },
           "type": "Recurrence"
         }
@@ -72,7 +81,7 @@
             "parameters": {
               "entityName": "pl_contracts",
               "$select": "pl_contractid,pl_name,pl_enddate,pl_noticedate,pl_decisiondate,_pl_partnerlookup_value,_ownerid_value",
-              "$filter": "statecode eq 0 and ((pl_enddate ge @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),30),'yyyy-MM-dd')}T00:00:00Z and pl_enddate lt @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),31),'yyyy-MM-dd')}T00:00:00Z) or (pl_noticedate ge @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),7),'yyyy-MM-dd')}T00:00:00Z and pl_noticedate lt @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),8),'yyyy-MM-dd')}T00:00:00Z) or (pl_decisiondate ge @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),1),'yyyy-MM-dd')}T00:00:00Z and pl_decisiondate lt @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),2),'yyyy-MM-dd')}T00:00:00Z))",
+              "$filter": "statecode eq 0 and pl_contractstatuscode eq 100000000 and ((pl_enddate ge @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),30),'yyyy-MM-dd')}T00:00:00Z and pl_enddate lt @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),31),'yyyy-MM-dd')}T00:00:00Z) or (pl_noticedate ge @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),7),'yyyy-MM-dd')}T00:00:00Z and pl_noticedate lt @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),8),'yyyy-MM-dd')}T00:00:00Z) or (pl_decisiondate ge @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),1),'yyyy-MM-dd')}T00:00:00Z and pl_decisiondate lt @{formatDateTime(addDays(convertFromUtc(utcNow(),'Tokyo Standard Time'),2),'yyyy-MM-dd')}T00:00:00Z))",
               "$orderby": "pl_contractid asc"
             }
           },

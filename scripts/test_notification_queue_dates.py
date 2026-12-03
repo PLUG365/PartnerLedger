@@ -47,6 +47,12 @@ class NotificationQueueDateTests(unittest.TestCase):
             end = f"formatDateTime(addDays({TOKYO_TODAY},{days + 1}),'yyyy-MM-dd')"
             self.assertIn(f"{column} ge @{{{start}}}T00:00:00Z and {column} lt @{{{end}}}T00:00:00Z", text)
 
+    def test_contract_candidates_exclude_ended_contracts(self):
+        # 2026-12-03 擬似UAT：「終了」にした契約にも期限通知が届いていた。締結済み（100000000）だけを読む。
+        actions = json.loads(QUEUE_FLOW.read_text(encoding="utf-8"))["properties"]["definition"]["actions"]
+        flt = actions["List_Contract_DeadlineCandidates"]["inputs"]["parameters"]["$filter"]
+        self.assertTrue(flt.startswith("statecode eq 0 and pl_contractstatuscode eq 100000000 and ("), flt[:80])
+
     def test_candidate_lists_page_through_all_rows(self):
         for flow in QUEUE_FLOW.parent.glob("PartnerLedger_NotificationDaily_v1_*.json"):
             actions = json.loads(flow.read_text(encoding="utf-8"))["properties"]["definition"]["actions"]
