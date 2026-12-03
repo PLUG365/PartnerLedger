@@ -1,5 +1,6 @@
 import { isDataverseGuid } from './dataverseIds'
 import { isDataverseWritePermissionDenied } from './dataverseWritePermissionError'
+import { contractDateOrderProblem } from './contractChange'
 
 export type ContractRegistrationRequest = {
   partnerId: string
@@ -105,6 +106,8 @@ function normalizeRequest(request: ContractRegistrationRequest) {
   const endDate = normalizeDate(request.endDate, '契約終了日')
   const noticeDate = normalizeDate(request.noticeDate, '解約通知期限')
   const decisionDate = normalizeDate(request.decisionDate, '更新判断期限')
+  const orderProblem = contractDateOrderProblem({endDate, noticeDate, decisionDate})
+  if (orderProblem) throw new ContractRegistrationApiError(orderProblem, 'invalid-date')
   if (request.autoRenew !== undefined && typeof request.autoRenew !== 'boolean') throw new ContractRegistrationApiError('自動更新が不正です。', 'invalid-input')
   const autoRenew = request.autoRenew ?? false
   const link = optionalText(request.link, '契約書リンク', 200)

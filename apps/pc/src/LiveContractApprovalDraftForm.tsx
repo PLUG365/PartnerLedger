@@ -16,6 +16,7 @@ import type { ContractReadItem } from './contractReadModel'
 import { ContractApprovalDraftError, ContractApprovalDraftSaveError, createContractApprovalRequestKey, saveContractApprovalDraft, type ContractApprovalDecision } from './contractApprovalDraft'
 import { StandardApprovalWriteError, type StandardApprovalWriteApi } from './standardApprovalTransitionApi'
 import { listOpenApprovalRequests } from './dataverseApprovalReadApi'
+import { renewalEndDateNotice } from './contractChange'
 
 const decisionOptions: {value: ContractApprovalDecision; label: string}[] = [
   {value: '更新', label: '更新（締結済み）'},
@@ -42,7 +43,7 @@ export function LiveContractApprovalDraftForm({partner, contract, api, onCancel,
   onSaved?: (result: {requestId: string; submissionVersionId: string}) => void
   onOpenApproval?: (requestId?: string) => void
 }) {
-  const [name, setName] = useState(`${contract.name} 更新・終了判断`)
+  const [name, setName] = useState(contract.name)
   const [decision, setDecision] = useState<ContractApprovalDecision>('更新')
   const [endDate, setEndDate] = useState(dateInputValue(contract.endDate))
   const [noticeDate, setNoticeDate] = useState(dateInputValue(contract.noticeDate))
@@ -114,6 +115,7 @@ export function LiveContractApprovalDraftForm({partner, contract, api, onCancel,
     if (savedResult) onSaved?.(savedResult)
   }
 
+  const renewalNotice = renewalEndDateNotice(contract, decision, endDate)
   const locked = status === 'saving' || status === 'saved' || submissionUncertain || existingRequest
   const saved = status === 'saved' && !submitFailed
 
@@ -125,11 +127,12 @@ export function LiveContractApprovalDraftForm({partner, contract, api, onCancel,
     {message && <Banner status={saved ? 'success' : 'error'} role={saved ? 'status' : 'alert'} title={message}/>}
     <form onSubmit={event => { event.preventDefault(); void save(true) }}>
       <VStack gap={4}>
-        <TextInput label="申請名" value={name} onChange={setName} isRequired isDisabled={locked} width="100%"/>
+        <TextInput label="契約名" value={name} onChange={setName} isRequired isDisabled={locked} width="100%"/>
         <Selector label="判断" options={decisionOptions} value={decision} onChange={next => setDecision(next as ContractApprovalDecision)} presentation="adaptive" isRequired isDisabled={locked} width="100%"/>
         <DateInput label="契約終了日" value={toIsoDate(endDate)} onChange={value => setEndDate(value ?? '')} format="system_date" placeholder="YYYY-MM-DD" hasClear isDisabled={locked} width="100%"/>
         <DateInput label="解約通知期限" value={toIsoDate(noticeDate)} onChange={value => setNoticeDate(value ?? '')} format="system_date" placeholder="YYYY-MM-DD" hasClear isDisabled={locked} width="100%"/>
         <DateInput label="更新判断期限" value={toIsoDate(decisionDate)} onChange={value => setDecisionDate(value ?? '')} format="system_date" placeholder="YYYY-MM-DD" hasClear isDisabled={locked} width="100%"/>
+        {renewalNotice && <Banner status="warning" title={renewalNotice}/>}
         <CheckboxInput label="自動更新あり" value={autoRenew} onChange={setAutoRenew} isDisabled={locked}/>
         <TextInput label="契約書リンク" type="url" value={link} onChange={setLink} isDisabled={locked} placeholder="契約書・関連ファイルのリンク" width="100%"/>
         <Text type="supporting" as="p">この変更は承認が必要です。承認されると契約に反映されます。</Text>

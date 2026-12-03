@@ -15,11 +15,13 @@ import {PersonName} from '../shared/PersonName'
 // ヘルプ画面（2026-11-29、利用者の依頼）。正本は docs/user-manual.md と docs/import-guide.md。
 // 文章を減らし、流れ図・表・状態の色で見せる。図は外部の画像を使わず、部品と CSS で描く。
 
-type SectionId = 'basics' | 'sharing' | 'roles' | 'change' | 'requests' | 'import'
+type SectionId = 'basics' | 'sharing' | 'contracts' | 'board' | 'roles' | 'change' | 'requests' | 'import'
 
 const sections: {id: SectionId; title: string; summary: string}[] = [
   {id: 'basics', title: '基本の使い方', summary: '登録から探す・変える・片付けるまで'},
   {id: 'sharing', title: '取引先の共有', summary: '誰が共有できるか、閲覧と編集の違い'},
+  {id: 'contracts', title: '契約と期限', summary: '登録・更新・終了の判断と、3つの期限'},
+  {id: 'board', title: '掲示板と通知メール', summary: '連絡事項の書き込みと、毎朝のお知らせ'},
   {id: 'roles', title: '承認者と管理者', summary: '今の担当と、役割ごとにできること'},
   {id: 'change', title: '承認者・管理者の変え方', summary: 'どこで・何をするか'},
   {id: 'requests', title: '申請の流れ', summary: '下書きから反映まで'},
@@ -33,7 +35,7 @@ const basicMenus: {menu: string; icon: NavIconName; text: string}[] = [
   {menu: '取引先リスト', icon: 'building', text: '取引中の会社と詳細'},
   {menu: '担当者リスト', icon: 'users', text: '在籍・休職中の人と詳細'},
   {menu: 'アーカイブ', icon: 'archive', text: '取引を終えた会社、退職した人。ここから再開・在籍に戻す'},
-  {menu: '設定', icon: 'settings', text: '承認が必要な変更と契約種類（管理者）'},
+  {menu: '設定', icon: 'settings', text: '承認が必要な変更と契約種類。変更できるのは管理者だけ'},
 ]
 
 const sectionAnchor = (id: SectionId) => `help-${id}`
@@ -117,6 +119,72 @@ function SharingSection() {
   </Section>
 }
 
+const contractDeadlines: {field: string; meaning: string; mail: string}[] = [
+  {field: '契約終了日', meaning: '契約が終わる日', mail: '30日前'},
+  {field: '解約通知期限', meaning: '更新しないと相手に伝える締め切り', mail: '7日前'},
+  {field: '更新判断期限', meaning: '社内で更新するか決める締め切り', mail: '前日'},
+]
+
+function ContractsSection() {
+  return <Section id="contracts" number={3} title="契約と期限">
+    <Text as="p">「取引先リスト」で会社の詳細を開き、「契約・期限」を選びます。その会社で自分が見られる契約が並びます。</Text>
+    <FlowDiagram label="契約の流れ" steps={[
+      {title: '契約を登録', detail: '契約名・種類・3つの期限', tone: 'accent'},
+      {title: '期限が近づく', detail: '毎朝の通知メール'},
+      {title: '更新か終了かを決める', detail: '「更新・終了判断」のボタン'},
+      {title: '締結済み／終了', detail: '終了にした契約は変更できない', tone: 'success'},
+    ]}/>
+    <Heading level={3}>登録する</Heading>
+    <Text as="p">「契約を登録」で、契約名・契約種類・3つの期限・自動更新・契約書のリンクを入れます。登録できるのは、その取引先を編集できる人です。契約種類の選択肢と並び順は、管理者が「設定」の「契約種類」で決めます（廃止は2回押しで確定し、「有効に戻す」で戻せます）。契約種類が1つも無いときは登録できないので、管理者に追加を頼んでください。</Text>
+    <div className="table-scroll">
+      <table className="help-table help-table-sharing">
+        <caption className="sr-only">契約の3つの期限と通知メール</caption>
+        <thead><tr><th scope="col">期限</th><th scope="col">意味</th><th scope="col">通知メール</th></tr></thead>
+        <tbody>
+          {contractDeadlines.map(row => <tr key={row.field}><th scope="row">{row.field}</th><td>{row.meaning}</td><td>{row.mail}</td></tr>)}
+        </tbody>
+      </table>
+    </div>
+    <Text type="supporting" color="secondary">期限は空でも登録できます。空の期限には通知メールが届きません。解約通知期限と更新判断期限は、契約終了日より後にはできません。</Text>
+    <Text as="p">締結済みの契約で、過ぎた期限には「〇〇を過ぎています」、30日以内の期限には「〇〇まであと何日」が契約名の下に出ます。</Text>
+    <Heading level={3}>更新・終了を決める、内容を直す</Heading>
+    <Text as="p">「締結済み」の契約には、更新・終了判断のボタンが出ます。「判断」で「更新（締結済み）」か「終了」を選びます。更新するときは、新しい契約終了日と期限も入れ直してください（終了日が今のままだと、画面に注意が出ます）。契約名・期限・リンクの書き間違いも、同じ画面で直せます。</Text>
+    <Text as="p">保存・申請されるのは、今の契約から変えた項目だけです。何も変えていないときは保存・申請できません。承認者には、変えた項目だけが届きます。</Text>
+    <table className="help-table help-table-sharing">
+      <caption className="sr-only">更新・終了判断のボタンの違い</caption>
+      <thead><tr><th scope="col">ボタン</th><th scope="col">動き</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">更新・終了判断を申請</th><td>契約の変更に承認が必要な設定のとき。承認されると契約に反映されます（流れは「申請の流れ」）。</td></tr>
+        <tr><th scope="row">更新・終了判断を登録</th><td>承認が不要な設定のとき。保存するとすぐ契約に反映されます。</td></tr>
+      </tbody>
+    </table>
+    <Text as="p">どちらのボタンになるかは、管理者が「設定」の「承認が必要な変更」で決めます。「終了」にした契約には、ボタンが出ません。</Text>
+    <Banner status="info" title="契約の見え方は、取引先の共有とは別です" description="取引先を編集できても、ほかの人が登録した契約は見えないことがあります。「この契約は閲覧専用です。」と出る契約は、見るだけで変更できません。必要なときは、契約を登録した人か主担当に相談してください。"/>
+  </Section>
+}
+
+function BoardSection() {
+  return <Section id="board" number={4} title="掲示板と通知メール">
+    <Heading level={3}>掲示板</Heading>
+    <Text as="p">取引先と担当者の詳細にある「掲示板」タブで、連絡事項を残せます。1回200文字までです。</Text>
+    <Text as="p">書き込めるのは、その取引先や担当者を編集できる人です。閲覧だけの人は読むことができます。</Text>
+    <Banner status="warning" title="書き込んだ後は、編集も削除もできません" description="送る前に読み直してください。"/>
+    <Heading level={3}>通知メール</Heading>
+    <Text as="p">毎朝、次のことをメールで知らせます。宛先は導入時の設定で決まります。契約の通知は「締結済み」の契約だけで、「終了」にした契約には届きません。</Text>
+    <table className="help-table help-table-sharing">
+      <caption className="sr-only">毎朝の通知メール</caption>
+      <thead><tr><th scope="col">内容</th><th scope="col">いつ</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">契約終了日が近い</th><td>30日前</td></tr>
+        <tr><th scope="row">解約通知期限が近い</th><td>7日前</td></tr>
+        <tr><th scope="row">更新判断期限が近い</th><td>前日</td></tr>
+        <tr><th scope="row">処理されていない名刺がある</th><td>受け付けてから3日後</td></tr>
+      </tbody>
+    </table>
+    <Text type="supporting" color="secondary">メールのリンクから、その取引先の「契約・期限」や名刺の確認画面を直接開けます。承認された申請が反映できなかったときは、申請者にもメールが届きます。</Text>
+  </Section>
+}
+
 type PeopleState<T> = {status: 'loading'} | {status: 'ready'; value: T} | {status: 'error'}
 
 function usePeople<T>(load: (() => Promise<T>) | undefined): PeopleState<T> {
@@ -159,7 +227,7 @@ function Mark({on, role}: {on: boolean; role: string}) {
 function RolesSection({peopleApi}: {peopleApi?: PeopleApi}) {
   const groups = usePeople<ApprovalGroupSummary[]>(peopleApi?.listApprovalGroups)
   const admins = usePeople<PersonSummary[]>(peopleApi?.listAdministrators)
-  return <Section id="roles" number={3} title="承認者と管理者">
+  return <Section id="roles" number={5} title="承認者と管理者">
     <Heading level={3}>3つのセキュリティロール</Heading>
     <div className="table-scroll">
       <table className="help-table help-table-roles">
@@ -229,7 +297,7 @@ function Steps({items}: {items: ReactNode[]}) {
 }
 
 function ChangeSection() {
-  return <Section id="change" number={4} title="承認者・管理者の変え方">
+  return <Section id="change" number={6} title="承認者・管理者の変え方">
     <div className="help-grid help-grid-2">
       <Card variant="muted" padding={4}>
         <VStack gap={3}>
@@ -270,7 +338,7 @@ const requestStates: {state: string; variant: 'neutral' | 'info' | 'success' | '
 ]
 
 function RequestsSection() {
-  return <Section id="requests" number={5} title="申請の流れ">
+  return <Section id="requests" number={7} title="申請の流れ">
     <FlowDiagram label="申請の基本の流れ" steps={[
       {title: '変更申請', detail: '取引先や契約の画面から', tone: 'accent'},
       {title: '提出中', detail: '承認者へ依頼が届く（Teams・Outlook）'},
@@ -320,7 +388,7 @@ const importTasks: {task: string; who: string; point: string}[] = [
 ]
 
 function ImportSection() {
-  return <Section id="import" number={6} title="インポート後にやること">
+  return <Section id="import" number={8} title="インポート後にやること">
     <Text type="supporting" color="secondary">ソリューションを新しい環境へ入れたときの、管理者向けのチェックリストです。詳しい手順はインポート手順書にあります。</Text>
     <ol className="help-checklist">
       {importTasks.map((item, index) => <li key={item.task}>
@@ -355,6 +423,8 @@ export function HelpView({peopleApi, initialSection}: {peopleApi?: PeopleApi; in
     </Card>
     <BasicsSection/>
     <SharingSection/>
+    <ContractsSection/>
+    <BoardSection/>
     <RolesSection peopleApi={peopleApi}/>
     <ChangeSection/>
     <RequestsSection/>

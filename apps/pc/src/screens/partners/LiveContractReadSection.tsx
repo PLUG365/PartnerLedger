@@ -14,6 +14,7 @@ import {Info, Loading} from '../shared/components'
 import {formatDirectoryDate} from '../shared/helpers'
 import {useRecordWritePermission} from '../../dataverseRecordAccess'
 import {PermissionNotice} from '../shared/PermissionNotice'
+import {contractDeadlineAlerts, localDateKey} from '../../contractChange'
 
 export type ContractTypeReadLoadState =
   | {status: 'idle'}
@@ -33,7 +34,8 @@ function ContractChangeAction({contract, currentUserId, label, onChange}: {contr
   return <PermissionNotice message="この契約の編集権限を確認できませんでした。" onRetry={retry}/>
 }
 
-export function LiveContractReadSection({state, contractTypeState, approvalPolicyState, onRegister, onRequestUpdate, onDirectUpdate, currentUserId}: {state: ContractReadLoadState; contractTypeState?: ContractTypeReadLoadState; approvalPolicyState?: ContractApprovalPolicyLoadState; onRegister?: () => void; onRequestUpdate?: (contract: ContractReadItem) => void; onDirectUpdate?: (contract: ContractReadItem) => void; currentUserId?: string}) {
+export function LiveContractReadSection({state, contractTypeState, approvalPolicyState, onRegister, onRequestUpdate, onDirectUpdate, currentUserId, today = new Date()}: {state: ContractReadLoadState; contractTypeState?: ContractTypeReadLoadState; approvalPolicyState?: ContractApprovalPolicyLoadState; onRegister?: () => void; onRequestUpdate?: (contract: ContractReadItem) => void; onDirectUpdate?: (contract: ContractReadItem) => void; currentUserId?: string; today?: Date}) {
+  const todayKey = localDateKey(today)
   const contracts = state.status === 'ready' ? state.contracts : []
   const canRegister = Boolean(onRegister && contractTypeState?.status === 'ready' && contractTypeState.contractTypes.length)
   const onChangeContract = onRequestUpdate ?? onDirectUpdate
@@ -57,6 +59,12 @@ export function LiveContractReadSection({state, contractTypeState, approvalPolic
               <Badge label={contract.status} variant={contractStatusVariant(contract.status)}/>
               <Heading level={4}>{contract.name}</Heading>
               {contract.contractTypeName && <Text type="supporting">{contract.contractTypeName}</Text>}
+              {(() => {
+                const alerts = contractDeadlineAlerts(contract, todayKey)
+                return alerts.length ? <HStack gap={2} wrap="wrap" aria-label="期限のお知らせ">
+                  {alerts.map(alert => <Badge key={alert.label} label={alert.text} variant={alert.tone}/>)}
+                </HStack> : null
+              })()}
             </VStack>
             {contract.status === '締結済み' && onChangeContract && <HStack gap={2} wrap="wrap">
               <ContractChangeAction contract={contract} currentUserId={currentUserId} label={onRequestUpdate ? "更新・終了判断を申請" : "更新・終了判断を登録"} onChange={onChangeContract}/>

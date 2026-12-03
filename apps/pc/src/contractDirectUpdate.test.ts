@@ -58,6 +58,16 @@ describe('contractDirectUpdate', () => {
     expect(result.fields).not.toHaveProperty('pl_ContractTypeLookup@odata.bind')
   })
 
+  it('変えた項目だけを更新し、何も変えていなければ更新しない', () => {
+    const unchanged = {contract, name: '基本契約', decision: '更新' as const, endDate: '2027-03-31', noticeDate: '2027-01-31', decisionDate: '2027-01-15', autoRenew: true, link: 'https://contoso.example/old'}
+    expect(() => buildStandardContractUpdateRecord(unchanged)).toThrow(/変わった項目がありません/)
+    expect(buildStandardContractUpdateRecord({...unchanged, link: 'https://contoso.example/fixed'}).fields).toEqual({pl_link: 'https://contoso.example/fixed'})
+  })
+
+  it('期限が契約終了日より後なら更新しない', () => {
+    expect(() => buildStandardContractUpdateRecord({contract, name: '基本契約', decision: '更新', endDate: '2027-03-31', noticeDate: '2027-01-31', decisionDate: '2027-04-01', autoRenew: true})).toThrow(/更新判断期限は、契約終了日以前/)
+  })
+
   it('fails closed for invalid input and unsuccessful standard update', async () => {
     expect(() => buildStandardContractUpdateRecord({...({contract} as const), name: '', decision: '更新', autoRenew: false})).toThrow(ContractDirectUpdateError)
     expect(() => buildStandardContractUpdateRecord({...({contract} as const), name: '変更', decision: '更新', autoRenew: false, endDate: '2027-02-30'})).toThrow(ContractDirectUpdateError)

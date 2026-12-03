@@ -1,6 +1,7 @@
 import { isDataverseGuid } from './dataverseIds'
 import type { ContractReadItem } from './contractReadModel'
 import type { StandardApprovalWriteApi } from './standardApprovalTransitionApi'
+import { CONTRACT_NO_CHANGE_MESSAGE, contractDateOrderProblem, diffContractChanges } from './contractChange'
 
 export const contractUpdateRequestType = 'contract.update' as const
 
@@ -18,7 +19,7 @@ export type ContractApprovalDraftInput = {
 }
 
 export class ContractApprovalDraftError extends Error {
-  readonly code: 'required' | 'invalid-guid' | 'invalid-date' | 'invalid-input' | 'too-long'
+  readonly code: 'required' | 'invalid-guid' | 'invalid-date' | 'invalid-input' | 'too-long' | 'no-change'
 
   constructor(message: string, code: ContractApprovalDraftError['code']) {
     super(message)
@@ -101,7 +102,8 @@ function statusCode(decision: ContractApprovalDecision): number {
 }
 
 /**
- * Server-side ApprovalChangeSetContract が受理する、契約更新用の固定順序JSONを作る。
+ * Server-side ApprovalChangeSetContract が受理する、契約更新用のJSONを作る。
+ * 今の契約と比べて変わった項目だけを、決まった順で入れる（承認者に変更点だけを見せ、何も変えない申請を出さない）。
  * 契約種類・親・所有者・監査列などはこの入力型に存在せず、変更セットへも出さない。
  */
 export function buildContractApprovalChangeSetJson(input: ContractApprovalDraftInput): string {
@@ -115,30 +117,28 @@ export function buildContractApprovalChangeSetJson(input: ContractApprovalDraftI
     throw new ContractApprovalDraftError('自動更新が不正です。', 'invalid-input')
   }
   const link = optionalText(input.link, '契約書リンク', 200)
+  const orderProblem = contractDateOrderProblem({endDate, noticeDate, decisionDate})
+  if (orderProblem) throw new ContractApprovalDraftError(orderProblem, 'invalid-date')
+  const changes = diffContractChanges(input.contract, {name, statusCode: statusCode(decision), endDate, noticeDate, decisionDate, autoRenew: input.autoRenew, link})
+  if (!changes.length) throw new ContractApprovalDraftError(CONTRACT_NO_CHANGE_MESSAGE, 'no-change')
 
   return JSON.stringify({
     schemaVersion: 1,
     target: {entity: 'pl_contract', id: contractId},
-    changes: [
-      {attribute: 'pl_name', value: name},
-      {attribute: 'pl_contractstatuscode', value: statusCode(decision)},
-      {attribute: 'pl_enddate', value: endDate},
-      {attribute: 'pl_noticedate', value: noticeDate},
-      {attribute: 'pl_decisiondate', value: decisionDate},
-      {attribute: 'pl_autorenew', value: input.autoRenew},
-      {attribute: 'pl_link', value: link},
-    ],
+    changes,
   })
 }
 
 export async function saveContractApprovalDraft(api: Pick<StandardApprovalWriteApi, 'createRequest' | 'createSubmissionDraft'>, input: ContractApprovalDraftInput, options: {idempotencyKey: string; requestId?: string}): Promise<{requestId: string; submissionVersionId: string}> {
   const changeSetJson = buildContractApprovalChangeSetJson(input)
   let requestId = options.requestId
+  // 申請名は「今の契約名 更新・終了判断」で固定する。input.name は承認後の契約名（変更セットの pl_name）であり、申請名と兼用しない。
+  const requestName = `${input.contract.name} 更新・終了判断`
 
   if (!requestId) {
     try {
       const createdRequest = await api.createRequest({
-        name: input.name,
+        name: requestName,
         requestTypeCode: contractUpdateRequestType,
         partnerId: input.contract.partnerId,
         contractId: input.contract.id,
@@ -154,7 +154,7 @@ export async function saveContractApprovalDraft(api: Pick<StandardApprovalWriteA
   try {
     const createdSubmission = await api.createSubmissionDraft({
       requestId,
-      name: `${input.name} 提出版`,
+      name: `${requestName} 提出版`,
       changeSetJson,
     })
     if (!isDataverseGuid(createdSubmission.submissionVersionId)) throw new Error('提出版IDが不正です。')

@@ -20,6 +20,8 @@ export type ContractTypeManagementApi = {
   create: (input: ContractTypeCreateInput) => Promise<{id: string}>
   rename: (id: string, name: string) => Promise<void>
   retire: (id: string) => Promise<void>
+  /** 廃止した種類を有効に戻す。誤って廃止したときの取り消し用。表示順は呼び出し側が末尾を渡す。 */
+  restore: (id: string, displayOrder: number) => Promise<void>
   /** 有効な契約種類を、渡した並びどおり 10, 20, 30… に振り直す。値が変わる行だけ更新する。 */
   reorder: (items: readonly ContractTypeAdminItem[]) => Promise<void>
 }
@@ -201,6 +203,17 @@ export function createContractTypeManagementApi(invoker: ContractTypeManagementI
         throw new ContractTypeManagementError('契約種類の廃止に失敗しました。', 'transport-error')
       }
       requireOperationSuccess(result, '契約種類の廃止')
+    },
+    restore: async (id, displayOrder) => {
+      const contractTypeId = requireGuid(id, '契約種類Id')
+      if (!Number.isInteger(displayOrder) || displayOrder < 0) throw new ContractTypeManagementError('表示順が不正です。')
+      let result
+      try {
+        result = await invoker.update(contractTypeId, {statecode: 0, statuscode: 1, pl_selectable: true, pl_displayorder: displayOrder})
+      } catch {
+        throw new ContractTypeManagementError('契約種類を戻せませんでした。', 'transport-error')
+      }
+      requireOperationSuccess(result, '契約種類を戻す操作')
     },
     reorder: async items => {
       for (const {id, displayOrder} of planContractTypeReorder(items)) {

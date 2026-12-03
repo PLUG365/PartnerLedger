@@ -14,7 +14,7 @@ const contract = {
 }
 
 describe('contract approval draft contract', () => {
-  it('固定順序のcontract.update変更セットを作り、権威列を含めない', () => {
+  it('変わった項目だけを固定順序で入れ、権威列を含めない', () => {
     const json = buildContractApprovalChangeSetJson({
       contract,
       name: '基本取引契約（更新）',
@@ -31,7 +31,6 @@ describe('contract approval draft contract', () => {
       target: {entity: 'pl_contract', id: contract.id},
       changes: [
         {attribute: 'pl_name', value: '基本取引契約（更新）'},
-        {attribute: 'pl_contractstatuscode', value: 100000000},
         {attribute: 'pl_enddate', value: '2028-03-31T00:00:00.000Z'},
         {attribute: 'pl_noticedate', value: null},
         {attribute: 'pl_decisiondate', value: '2028-01-15T00:00:00.000Z'},
@@ -42,6 +41,14 @@ describe('contract approval draft contract', () => {
     expect(json).not.toContain('contractType')
     expect(json).not.toContain('signedDate')
     expect(json).not.toContain('owner')
+  })
+
+  it('今の契約から何も変えていなければ申請を作らない', () => {
+    expect(() => buildContractApprovalChangeSetJson({contract, name: '基本取引契約', decision: '更新', endDate: '2027-03-31', noticeDate: '2027-01-31', decisionDate: '2027-01-15', autoRenew: true, link: contract.link})).toThrow(/変わった項目がありません/)
+  })
+
+  it('期限が契約終了日より後なら申請を作らない', () => {
+    expect(() => buildContractApprovalChangeSetJson({contract, name: '基本取引契約', decision: '更新', endDate: '2028-03-31', noticeDate: '2028-04-30', decisionDate: '2027-01-15', autoRenew: true, link: contract.link})).toThrow(/解約通知期限は、契約終了日以前/)
   })
 
   it('終了判断は許可された終了Choiceへ変換する', () => {
@@ -76,7 +83,17 @@ describe('contract approval draft contract', () => {
     await expect(saveContractApprovalDraft(api, input, {idempotencyKey: 'ContractUpdate-test', requestId})).resolves.toEqual({requestId, submissionVersionId})
     expect(createRequest).toHaveBeenCalledTimes(1)
     expect(createSubmissionDraft).toHaveBeenCalledTimes(2)
-    expect(createSubmissionDraft.mock.calls[0][0]).toMatchObject({requestId, name: '基本取引契約（更新） 提出版'})
+    expect(createRequest.mock.calls[0][0]).toMatchObject({name: '基本取引契約 更新・終了判断'})
+    expect(createSubmissionDraft.mock.calls[0][0]).toMatchObject({requestId, name: '基本取引契約 更新・終了判断 提出版'})
+  })
+
+  it('申請名は今の契約名から作り、変更セットの契約名には入力した契約名だけを入れる', async () => {
+    const createRequest = vi.fn().mockResolvedValue({requestId: '33333333-3333-4333-8333-333333333333'})
+    const createSubmissionDraft = vi.fn().mockResolvedValue({submissionVersionId: '44444444-4444-4444-8444-444444444444'})
+    await saveContractApprovalDraft({createRequest, createSubmissionDraft}, {contract, name: contract.name, decision: '終了', endDate: '2027-03-31', noticeDate: '2027-01-31', decisionDate: '2027-01-15', autoRenew: true, link: contract.link}, {idempotencyKey: 'ContractUpdate-test'})
+    const changes = JSON.parse(createSubmissionDraft.mock.calls[0][0].changeSetJson).changes as {attribute: string; value: unknown}[]
+    expect(changes).toEqual([{attribute: 'pl_contractstatuscode', value: 100000001}])
+    expect(createRequest.mock.calls[0][0].name).toBe('基本取引契約 更新・終了判断')
   })
 
   it('SubmissionVersionの結果不明はrequestId付きの停止エラーにする', async () => {

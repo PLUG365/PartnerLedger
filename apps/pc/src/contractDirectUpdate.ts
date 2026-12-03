@@ -1,5 +1,6 @@
 import { isDataverseGuid } from './dataverseIds'
 import type { ContractReadItem } from './contractReadModel'
+import { CONTRACT_NO_CHANGE_MESSAGE, contractDateOrderProblem, diffContractChanges } from './contractChange'
 
 export type ContractDirectUpdateDecision = '更新' | '終了'
 
@@ -23,7 +24,7 @@ export type ContractDirectUpdateApi = {
 }
 
 export class ContractDirectUpdateError extends Error {
-  readonly code: 'required' | 'invalid-guid' | 'invalid-date' | 'invalid-input' | 'too-long' | 'operation-rejected' | 'transport-error'
+  readonly code: 'required' | 'invalid-guid' | 'invalid-date' | 'invalid-input' | 'too-long' | 'no-change' | 'operation-rejected' | 'transport-error'
 
   constructor(message: string, code: ContractDirectUpdateError['code']) {
     super(message)
@@ -91,18 +92,15 @@ export function buildStandardContractUpdateRecord(input: ContractDirectUpdateInp
     throw new ContractDirectUpdateError('自動更新が不正です。', 'invalid-input')
   }
   const link = optionalText(input.link, '契約書リンク', 200)
+  const orderProblem = contractDateOrderProblem({endDate, noticeDate, decisionDate})
+  if (orderProblem) throw new ContractDirectUpdateError(orderProblem, 'invalid-date')
+  // 変わった項目だけを更新する（何も変えない更新を出さず、ほかの人が直した項目を古い値で上書きしない）。
+  const changes = diffContractChanges(input.contract, {name, statusCode: statusCode(input.decision), endDate, noticeDate, decisionDate, autoRenew: input.autoRenew, link})
+  if (!changes.length) throw new ContractDirectUpdateError(CONTRACT_NO_CHANGE_MESSAGE, 'no-change')
 
   return {
     contractId,
-    fields: {
-      pl_name: name,
-      pl_contractstatuscode: statusCode(input.decision),
-      pl_enddate: endDate,
-      pl_noticedate: noticeDate,
-      pl_decisiondate: decisionDate,
-      pl_autorenew: input.autoRenew,
-      pl_link: link,
-    },
+    fields: Object.fromEntries(changes.map(change => [change.attribute, change.value])),
   }
 }
 

@@ -57,7 +57,6 @@ import {HomeView} from './screens/home/HomeView'
 import {NewRegistrationView} from './screens/registration/NewRegistrationView'
 import {LiveArchiveView} from './screens/archive/LiveArchiveView'
 import type {ReopenPartnerApis} from './screens/archive/ReopenPartnerPanel'
-import {HelpView} from './screens/help/HelpView'
 import {PeopleApiContext} from './screens/shared/peopleContext'
 import {dataversePeopleApi} from './dataversePeopleApi'
 import {LiveSettingsView} from './screens/settings/LiveSettingsView'
@@ -85,6 +84,7 @@ export {LiveSettingsView} from './screens/settings/LiveSettingsView'
 
 type DesktopView = 'home' | 'ledger' | 'approvals' | 'new' | 'company-register' | 'contact-register' | 'card-register' | 'contacts' | 'trash' | 'settings' | 'help'
 
+const HelpView = lazy(async () => ({default: (await import('./screens/help/HelpView')).HelpView}))
 const ApprovalCenterView = lazy(async () => ({default: (await import('./ApprovalCenter')).ApprovalCenterView}))
 
 function initialCaptureIdParam(): string | null {
@@ -452,7 +452,7 @@ export default function App() {
         </>}
         {view === 'trash' && <LiveArchiveView state={archiveState} canRestoreDeleted={approvalActor?.isAdministrator ?? false} restoreApi={dataverseContactDeletionApi} reopenApis={archiveReopenApis} initialReopenId={reopenId} openTradeRequests={openTradeRequests} onOpenApproval={openApproval} onRestored={handleDeletedContactRestored} onPartnerReopened={handlePartnerReopened} onRefresh={reloadArchive}/>}
         {view === 'settings' && <LiveSettingsView approvalPolicyReadApi={dataverseContractApprovalPolicyReadApi} approvalSettingsWriteApi={dataverseApprovalSettingsWriteApi} canEditApprovalPolicy={approvalActor?.isAdministrator ?? false} contractTypeManagementApi={dataverseContractTypeManagementApi}/>}
-        {view === 'help' && <HelpView peopleApi={dataversePeopleApi} initialSection={showApprovalHelp ? 'roles' : undefined}/>}
+        {view === 'help' && <Suspense fallback={<Loading label="ヘルプを読み込んでいます…"/>}><HelpView peopleApi={dataversePeopleApi} initialSection={showApprovalHelp ? 'roles' : undefined}/></Suspense>}
       </main>
     </div>
   </div></PeopleApiContext.Provider></AstryxRoot>

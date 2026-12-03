@@ -24,6 +24,7 @@ import type { StandardApprovalWriteApi } from './standardApprovalTransitionApi'
 import { RefreshButton, SearchField } from './TableControls'
 import { PersonName } from './screens/shared/PersonName'
 import { PermissionNotice } from './screens/shared/PermissionNotice'
+import { contractDateOrderProblem } from './contractChange'
 import { useRecordWritePermission } from './dataverseRecordAccess'
 
 type ApprovalUser = {id: string; name: string}
@@ -67,6 +68,11 @@ function ResubmitForm({item, changeSet, api, users = [], onCancel, onDone}: {ite
     if (changes.some(change => change.attribute === 'pl_name' && !change.value)) {
       setError(`${changeAttributeLabel(changeSet.target.entity, 'pl_name')}を入力してください。`)
       return
+    }
+    if (changeSet.target.entity === 'pl_contract') {
+      const dateOf = (attribute: string) => changes.find(change => change.attribute === attribute)?.value as string | null | undefined
+      const orderProblem = contractDateOrderProblem({endDate: dateOf('pl_enddate'), noticeDate: dateOf('pl_noticedate'), decisionDate: dateOf('pl_decisiondate')})
+      if (orderProblem) { setError(orderProblem); return }
     }
     setSaving(true)
     setError('')

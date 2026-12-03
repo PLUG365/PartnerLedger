@@ -14,6 +14,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import type { PartnerDirectoryItem } from './partnerDirectory'
 import type { ContractReadItem } from './contractReadModel'
 import { ContractDirectUpdateError, type ContractDirectUpdateApi, type ContractDirectUpdateDecision } from './contractDirectUpdate'
+import { renewalEndDateNotice } from './contractChange'
 
 const decisionOptions: {value: ContractDirectUpdateDecision; label: string}[] = [
   {value: '更新', label: '更新（締結済み）'},
@@ -75,6 +76,7 @@ export function LiveContractDirectUpdateForm({partner, contract, api, onCancel, 
     }
   }
 
+  const renewalNotice = renewalEndDateNotice(contract, decision, endDate)
   const locked = status === 'saving' || status === 'saved'
 
   return <VStack as="section" gap={5} aria-label="契約直接更新">
@@ -90,6 +92,7 @@ export function LiveContractDirectUpdateForm({partner, contract, api, onCancel, 
         <DateInput label="契約終了日" value={toIsoDate(endDate)} onChange={value => setEndDate(value ?? '')} format="system_date" placeholder="YYYY-MM-DD" hasClear isDisabled={locked} width="100%"/>
         <DateInput label="解約通知期限" value={toIsoDate(noticeDate)} onChange={value => setNoticeDate(value ?? '')} format="system_date" placeholder="YYYY-MM-DD" hasClear isDisabled={locked} width="100%"/>
         <DateInput label="更新判断期限" value={toIsoDate(decisionDate)} onChange={value => setDecisionDate(value ?? '')} format="system_date" placeholder="YYYY-MM-DD" hasClear isDisabled={locked} width="100%"/>
+        {renewalNotice && <Banner status="warning" title={renewalNotice}/>}
         <CheckboxInput label="自動更新あり" value={autoRenew} onChange={setAutoRenew} isDisabled={locked}/>
         <TextInput label="契約書リンク" type="url" value={link} onChange={setLink} isDisabled={locked} placeholder="契約書・関連ファイルのリンク" width="100%"/>
         <Divider/>

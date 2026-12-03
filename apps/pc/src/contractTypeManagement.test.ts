@@ -54,6 +54,15 @@ describe('契約種類マスタ管理の標準CRUD契約', () => {
     expect(update).toHaveBeenNthCalledWith(2, firstId, {statecode: 1, statuscode: 2, pl_selectable: false})
   })
 
+  it('廃止した種類を戻すと、有効・選択可にして指定の表示順（末尾）に置く', async () => {
+    const update = vi.fn(async () => ({success: true, data: {}}))
+    const api = createContractTypeManagementApi({list: async () => ({success: true, data: []}), create: async () => ({success: true, data: {}}), update})
+    await api.restore(firstId, 40)
+    expect(update).toHaveBeenCalledWith(firstId, {statecode: 0, statuscode: 1, pl_selectable: true, pl_displayorder: 40})
+    const rejected = createContractTypeManagementApi({list: async () => ({success: true, data: []}), create: async () => ({success: true, data: {}}), update: async () => ({success: false, data: {}})})
+    await expect(rejected.restore(firstId, 40)).rejects.toMatchObject({code: 'operation-rejected'})
+  })
+
   it('並べ替えは10刻みに振り直し、値が変わる行だけ表示順を更新する', async () => {
     const thirdId = '33333333-3333-4333-8333-333333333333'
     const item = (id: string, displayOrder?: number) => ({id, name: id, displayOrder, selectable: true, state: 'Active' as const})

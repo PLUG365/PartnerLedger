@@ -151,6 +151,8 @@ export function LivePartnerDetail({partner, initialTab, initialEditTarget, initi
   const closePartnerEdit = () => { setSkipInitialEdit(true); setPartnerEditTarget(null) }
   const [contractApprovalPolicyState, setContractApprovalPolicyState] = useState<ContractApprovalPolicyLoadState>({status: 'idle'})
   const [contractRefreshToken, setContractRefreshToken] = useState(0)
+  // 保存するとフォームが閉じて一覧に戻るため、一覧の上に結果を出す（保存できたか分からない状態を作らない）。
+  const [contractNotice, setContractNotice] = useState('')
 
   useEffect(() => {
     if (tab !== '契約・期限') return
@@ -212,10 +214,12 @@ export function LivePartnerDetail({partner, initialTab, initialEditTarget, initi
   const contractActionAccess = useRecordWritePermission(currentUserId, 'pl_contract', tab === '契約・期限' ? (approvalTarget ?? directTarget)?.id ?? '' : '')
   const cannotOpenLinkedContract = Boolean(initialContractUpdateId && !dismissedContractLink && contractState.status === 'ready' && !linkedContract)
   const handleContractSaved = () => {
+    setContractNotice('契約を登録しました。')
     setContractRegistrationOpen(false)
     setContractRefreshToken(current => current + 1)
   }
   const handleContractDirectUpdated = () => {
+    setContractNotice('契約を更新しました。')
     setContractDirectUpdateTarget(undefined)
     setDismissedContractLink(true)
     setContractRefreshToken(current => current + 1)
@@ -288,13 +292,14 @@ export function LivePartnerDetail({partner, initialTab, initialEditTarget, initi
           : directTarget && contractActionAccess.access === 'write'
             ? <LiveContractDirectUpdateForm partner={partner} contract={directTarget} api={contractDirectUpdateApi} onSaved={handleContractDirectUpdated} onCancel={() => { setContractDirectUpdateTarget(undefined); setDismissedContractLink(true) }}/>
             : <>
+              {contractNotice && <Banner status="success" role="status" title={contractNotice}/>}
               {cannotOpenLinkedContract && <Banner status="info" role="status" title="元の契約を開けませんでした。契約の閲覧権限を確認してください。"/>}
               {availableContractTypes.length > 0 && <PermissionNotice message={contractRegistrationAccess.message} onRetry={contractRegistrationAccess.access === 'checking' ? undefined : contractRegistrationAccess.retry}/>}
               <LiveContractReadSection state={contractState} contractTypeState={contractTypeState} approvalPolicyState={contractApprovalPolicyState}
                 currentUserId={currentUserId}
-                onRegister={availableContractTypes.length && contractRegistrationAccess.access === 'allowed' ? () => setContractRegistrationOpen(true) : undefined}
-                onRequestUpdate={contractPolicy?.contractUpdate ? setContractApprovalTarget : undefined}
-                onDirectUpdate={contractPolicy?.contractUpdate === false ? contract => { setContractDirectUpdateTarget(contract); contractActionAccess.retry() } : undefined}/>
+                onRegister={availableContractTypes.length && contractRegistrationAccess.access === 'allowed' ? () => { setContractNotice(''); setContractRegistrationOpen(true) } : undefined}
+                onRequestUpdate={contractPolicy?.contractUpdate ? contract => { setContractNotice(''); setContractApprovalTarget(contract) } : undefined}
+                onDirectUpdate={contractPolicy?.contractUpdate === false ? contract => { setContractNotice(''); setContractDirectUpdateTarget(contract); contractActionAccess.retry() } : undefined}/>
             </>)}
       {tab === '担当者' && <>
         {onAddContact && <PermissionNotice message={contactRegistrationAccess.message} onRetry={contactRegistrationAccess.access === 'checking' ? undefined : contactRegistrationAccess.retry}/>}

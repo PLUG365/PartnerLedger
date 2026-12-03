@@ -28,6 +28,8 @@ export function LiveContractTypeSettings({api}: {api: ContractTypeManagementApi}
   const [editingId, setEditingId] = useState<string>()
   const [editingName, setEditingName] = useState('')
   const [busy, setBusy] = useState(false)
+  // 廃止は2回押しで確定する（1回目で「もう一度押すと廃止します」に変わる）。
+  const [confirmRetireId, setConfirmRetireId] = useState<string>()
 
   const load = useCallback(async (message?: string) => {
     const messageKind = message ? 'success' as const : undefined
@@ -91,7 +93,15 @@ export function LiveContractTypeSettings({api}: {api: ContractTypeManagementApi}
 
   const retire = async (item: ContractTypeAdminItem) => {
     if (item.state === 'Inactive') return
-    await run(() => api.retire(item.id), '契約種類を廃止しました。既存契約の記録は保持します。')
+    if (confirmRetireId !== item.id) { setConfirmRetireId(item.id); return }
+    setConfirmRetireId(undefined)
+    await run(() => api.retire(item.id), '契約種類を廃止しました。既存契約の記録は保持します。間違えたときは「有効に戻す」で戻せます。')
+  }
+
+  const restore = async (item: ContractTypeAdminItem) => {
+    if (item.state === 'Active') return
+    if (hasName(item.name, item.id)) { setState(current => ({...current, message: '同じ名前の契約種類があるため戻せません。先に名前を変えてください。', messageKind: 'error'})); return }
+    await run(() => api.restore(item.id, nextContractTypeDisplayOrder(state.items)), '契約種類を有効に戻しました。一覧の最後に追加しています。')
   }
 
   const activeCount = activeItems.length
@@ -141,7 +151,7 @@ export function LiveContractTypeSettings({api}: {api: ContractTypeManagementApi}
               </HStack>
             </form>
             <Text type="supporting" color="secondary" as="p">
-              有効 {activeCount}件 ／ 全{state.items.length}件。契約の登録では、この並び順で選択肢に出ます（矢印で並べ替え）。廃止しても、登録済みの契約はそのまま残ります。
+              有効 {activeCount}件 ／ 全{state.items.length}件。契約の登録では、この並び順で選択肢に出ます（矢印で並べ替え）。廃止しても、登録済みの契約はそのまま残ります。廃止した種類は「有効に戻す」で戻せます。
             </Text>
             <Divider/>
             {state.items.length > 0 ? (
@@ -197,7 +207,12 @@ export function LiveContractTypeSettings({api}: {api: ContractTypeManagementApi}
                             </HStack>
                           )}
                           <Button variant="secondary" size="sm" type="button" label="名称変更" onClick={() => {setEditingId(item.id); setEditingName(item.name)}} isDisabled={busy}/>
-                          <Button variant="destructive" size="sm" type="button" label="廃止" onClick={() => void retire(item)} isDisabled={busy || item.state === 'Inactive'}/>
+                          {item.state === 'Active'
+                            ? <>
+                              <Button variant="destructive" size="sm" type="button" label={confirmRetireId === item.id ? 'もう一度押すと廃止します' : '廃止'} onClick={() => void retire(item)} isDisabled={busy}/>
+                              {confirmRetireId === item.id && <Button variant="secondary" size="sm" type="button" label="やめる" onClick={() => setConfirmRetireId(undefined)} isDisabled={busy}/>}
+                            </>
+                            : <Button variant="secondary" size="sm" type="button" label="有効に戻す" onClick={() => void restore(item)} isDisabled={busy}/>}
                         </HStack>
                       </HStack>
                     )}

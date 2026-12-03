@@ -79,6 +79,8 @@ describe('契約標準CreateのPC側保存境界', () => {
     await expect(test.api.registerContract({...request, partnerId: 'bad'})).rejects.toMatchObject({code: 'invalid-guid'})
     await expect(test.api.registerContract({...request, endDate: '2027-02-30'})).rejects.toMatchObject({code: 'invalid-date'})
     await expect(test.api.registerContract({...request, name: ''})).rejects.toMatchObject({code: 'required'})
+    await expect(test.api.registerContract({...request, noticeDate: '2027-04-01'})).rejects.toMatchObject({code: 'invalid-date', message: '解約通知期限は、契約終了日以前の日付にしてください。'})
+    await expect(test.api.registerContract({...request, decisionDate: '2027-04-01'})).rejects.toMatchObject({code: 'invalid-date', message: '更新判断期限は、契約終了日以前の日付にしてください。'})
     await expect(test.api.registerContract({...request, idempotencyKey: undefined})).resolves.toEqual({contractId, isReplay: false})
     expect(test.findByRegistrationKey.mock.calls[0][0]).toMatch(/^CreateContract-/)
   })
