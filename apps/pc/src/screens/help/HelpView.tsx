@@ -115,7 +115,7 @@ function SharingSection() {
     <Text as="p">手入力や名刺から既存の取引先に担当者を追加するには、その会社の編集権限と、担当者を登録して会社に紐づける権限が必要です。名刺の読み取り結果は「処理待ち」から確認できます。登録の権限が不足している場合は、主担当かシステム管理者に確認してください。</Text>
     <Text as="p">登録時に、登録者と別の主担当には編集、承認グループには閲覧が自動で付きます。「初期設定」や「外部で設定」と表示された共有は、この画面では変更・取消できません。</Text>
     <Text as="p">変更申請には対象の取引先や契約の編集権限が必要です。掲示板も、対象の取引先や担当者が閲覧のみの場合は読むだけです。</Text>
-    <Text as="p">主担当を変えると、新しい主担当に編集の共有が付きます。前の主担当の共有は残るので、引き継ぎ時に見直してください。契約の閲覧権限は、取引先の共有とは別に決まります。</Text>
+    <Text as="p">主担当を変えると、新しい主担当に編集の共有が付きます。前の主担当の共有は残るので、引き継ぎ時に見直してください。担当者・契約・掲示板は、取引先の共有に合わせて見られます（閲覧なら見るだけ、編集なら変更もできます）。</Text>
   </Section>
 }
 
@@ -159,7 +159,7 @@ function ContractsSection() {
       </tbody>
     </table>
     <Text as="p">どちらのボタンになるかは、管理者が「設定」の「承認が必要な変更」で決めます。「終了」にした契約には、ボタンが出ません。</Text>
-    <Banner status="info" title="契約の見え方は、取引先の共有とは別です" description="取引先を編集できても、ほかの人が登録した契約は見えないことがあります。「この契約は閲覧専用です。」と出る契約は、見るだけで変更できません。必要なときは、契約を登録した人か主担当に相談してください。"/>
+    <Banner status="info" title="契約は、取引先と同じ人が見られます" description="取引先を見られる人は、その取引先の契約も見られます。取引先を編集できる人は、契約も変更できます。「この契約は閲覧専用です。」と出る契約は、見るだけで変更できません。変更が必要なときは主担当に相談してください。"/>
   </Section>
 }
 
@@ -170,7 +170,7 @@ function BoardSection() {
     <Text as="p">書き込めるのは、その取引先や担当者を編集できる人です。閲覧だけの人は読むことができます。</Text>
     <Banner status="warning" title="書き込んだ後は、編集も削除もできません" description="送る前に読み直してください。"/>
     <Heading level={3}>通知メール</Heading>
-    <Text as="p">毎朝、次のことをメールで知らせます。宛先は導入時の設定で決まります。契約の通知は「締結済み」の契約だけで、「終了」にした契約には届きません。</Text>
+    <Text as="p">毎朝、次のことをメールで知らせます。契約の通知は取引先の主担当に届きます（主担当が無効なら、契約の所有者。ふつうは契約を登録した人）。「締結済み」の契約だけで、「終了」にした契約には届きません。処理されていない名刺の通知は、名刺を受け付けた人に届きます。</Text>
     <table className="help-table help-table-sharing">
       <caption className="sr-only">毎朝の通知メール</caption>
       <thead><tr><th scope="col">内容</th><th scope="col">いつ</th></tr></thead>
@@ -212,7 +212,7 @@ const roleRows: {task: string; user: boolean; approver: boolean; admin: boolean}
   {task: '登録・閲覧・編集', user: true, approver: false, admin: false},
   {task: '変更を申請する、自分の下書きを取り下げる', user: true, approver: false, admin: false},
   {task: '申請を承認・却下する', user: false, approver: true, admin: false},
-  {task: 'すべての申請を見る', user: false, approver: true, admin: false},
+  {task: 'すべての申請を見る', user: false, approver: true, admin: true},
   {task: '承認が必要な変更・契約種類を設定する', user: false, approver: false, admin: true},
   {task: '提出中の申請を理由付きで取り消す', user: false, approver: false, admin: true},
   {task: '削除した担当者を復元する、退職者を在籍に戻す', user: false, approver: false, admin: true},
@@ -259,7 +259,7 @@ function RolesSection({peopleApi}: {peopleApi?: PeopleApi}) {
       <Card variant="muted" padding={4}>
         <VStack gap={3}>
           <HStack gap={2} vAlign="center"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true"/><Heading level={3}>管理者</Heading></HStack>
-          <Text type="supporting" color="secondary">「PL システム管理」 をユーザーへ直接持つ人です。設定の変更や、申請の取消、削除・退職した人を戻す操作ができます。</Text>
+          <Text type="supporting" color="secondary">「PL システム管理」 をユーザーへ直接持つ人です。すべての取引先・担当者・契約・申請を閲覧でき（編集はしません）、設定の変更や、申請の取消、削除・退職した人を戻す操作ができます。</Text>
           {!peopleApi ? null : admins.status === 'loading' ? <Loading label="管理者を読み込んでいます…"/>
             : admins.status === 'error' ? <Text type="supporting" color="secondary" role="status">管理者を読み込めませんでした。</Text>
             : <PeopleList people={admins.value} empty="管理者がいません。環境の管理者に割り当てを頼んでください。"/>}

@@ -10,11 +10,17 @@
     <RolePrivilege name="prvAppendTopl_Settings" level="Global" />
     <RolePrivilege name="prvCreatepl_ContractType" level="Global" />
     <RolePrivilege name="prvCreatepl_Settings" level="Global" />
+    <RolePrivilege name="prvReadpl_BulletinPost" level="Global" />
+    <RolePrivilege name="prvReadpl_Contact" level="Global" />
+    <RolePrivilege name="prvReadpl_Contract" level="Global" />
     <RolePrivilege name="prvReadpl_ContractType" level="Global" />
     <RolePrivilege name="prvReadpl_Notification" level="Global" />
     <RolePrivilege name="prvReadpl_OperationLog" level="Global" />
+    <RolePrivilege name="prvReadpl_Partner" level="Global" />
+    <RolePrivilege name="prvReadpl_PartnerShareSetting" level="Global" />
     <RolePrivilege name="prvReadpl_Request" level="Global" />
     <RolePrivilege name="prvReadpl_Settings" level="Global" />
+    <RolePrivilege name="prvReadpl_SubmissionVersion" level="Global" />
     <RolePrivilege name="prvWritepl_ContractType" level="Global" />
     <RolePrivilege name="prvWritepl_Request" level="Global" />
     <RolePrivilege name="prvWritepl_Settings" level="Global" />

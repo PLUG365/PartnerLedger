@@ -8,7 +8,8 @@ const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../.
 const systemAdminRolePath = resolve(repositoryRoot, 'solutions/PartnerLedger/Roles/PL システム管理.xml')
 
 describe('PL システム管理ロールの承認取消境界', () => {
-  it('申請一覧と限定取消に必要な申請権限だけを含み、提出版の全件Readを与えない', async () => {
+  // 2026-12-04 利用者決定：管理者は中身をすべて閲覧できる（編集はしない）。9/26 の「提出版は読ませない」を上書き。
+  it('申請の全件Read・取消用Writeを持ち、業務データと提出版は読むだけ', async () => {
     const xml = await readFile(systemAdminRolePath, 'utf8')
     const privileges = [...xml.matchAll(/<RolePrivilege name="([^"]+)" level="([^"]+)"\s*\/>/g)]
       .map(([, name, level]) => ({name, level}))
@@ -18,7 +19,11 @@ describe('PL システム管理ロールの承認取消境界', () => {
       {name: 'prvReadpl_Request', level: 'Global'},
       {name: 'prvWritepl_Request', level: 'Global'},
     ])
-    expect(privileges).not.toContainEqual({name: 'prvReadpl_SubmissionVersion', level: 'Global'})
+    for (const table of ['pl_Partner', 'pl_Contact', 'pl_Contract', 'pl_BulletinPost', 'pl_SubmissionVersion', 'pl_PartnerShareSetting']) {
+      expect(privileges).toContainEqual({name: `prvRead${table}`, level: 'Global'})
+      expect(privileges.map(privilege => privilege.name)).not.toContain(`prvWrite${table}`)
+      expect(privileges.map(privilege => privilege.name)).not.toContain(`prvCreate${table}`)
+    }
   })
 })
 

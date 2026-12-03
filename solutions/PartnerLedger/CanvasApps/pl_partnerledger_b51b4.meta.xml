@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <CanvasApp xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <Name>pl_partnerledger_b51b4</Name>
-  <AppVersion>2026-12-03T11:54:41Z</AppVersion>
+  <AppVersion>2026-12-03T22:34:07Z</AppVersion>
   <Status>Ready</Status>
   <CreatedByClientVersion>0.0.0.0</CreatedByClientVersion>
   <MinClientVersion>0.0.0.0</MinClientVersion>
@@ -28,15 +28,15 @@
   <IsCustomizable>1</IsCustomizable>
   <CodeAppPackageUris>
     <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/index.html_ContentType_text/html</CodeAppPackageUri>
-    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/ApprovalCenter-CvnzSxYA.js_ContentType_application/javascript</CodeAppPackageUri>
-    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/HelpView-D5h8Eygb.js_ContentType_application/javascript</CodeAppPackageUri>
+    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/ApprovalCenter-DGiZ0d_j.js_ContentType_application/javascript</CodeAppPackageUri>
+    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/HelpView-DAYjZpk2.js_ContentType_application/javascript</CodeAppPackageUri>
     <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/SwipeActionsLayer-BLCWQg8k.js_ContentType_application/javascript</CodeAppPackageUri>
     <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/astryx-calendar-P2LozIFV.js_ContentType_application/javascript</CodeAppPackageUri>
     <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/astryx-date-input-DmNOixMm.js_ContentType_application/javascript</CodeAppPackageUri>
     <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/astryx-select-DwBq_NCi.js_ContentType_application/javascript</CodeAppPackageUri>
     <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/astryx-sheet-CKrGgPiI.js_ContentType_application/javascript</CodeAppPackageUri>
-    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/index-BSSGkjn9.js_ContentType_application/javascript</CodeAppPackageUri>
     <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/index-DBmBf3RK.css_ContentType_text/css</CodeAppPackageUri>
+    <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/index-WcwU-M5A.js_ContentType_application/javascript</CodeAppPackageUri>
     <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/power-apps-BmqNJ0Jz.js_ContentType_application/javascript</CodeAppPackageUri>
     <CodeAppPackageUri>/CanvasApps/pl_partnerledger_b51b4_CodeAppPackages/assets/react-CbxVwOsn.js_ContentType_application/javascript</CodeAppPackageUri>
   </CodeAppPackageUris>

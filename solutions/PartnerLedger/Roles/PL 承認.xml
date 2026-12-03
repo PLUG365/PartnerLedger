@@ -15,6 +15,7 @@
     <RolePrivilege name="prvReadpl_ApprovalLink" level="Basic" />
     <RolePrivilege name="prvReadpl_BulletinPost" level="Basic" />
     <RolePrivilege name="prvReadpl_Contact" level="Basic" />
+    <RolePrivilege name="prvReadpl_Contract" level="Basic" />
     <RolePrivilege name="prvReadpl_Partner" level="Basic" />
     <RolePrivilege name="prvReadpl_PartnerShareSetting" level="Basic" />
     <RolePrivilege name="prvReadpl_Request" level="Global" />

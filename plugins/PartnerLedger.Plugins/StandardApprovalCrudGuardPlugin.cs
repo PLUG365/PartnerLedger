@@ -267,6 +267,7 @@ namespace PartnerLedger.Plugins
                 ValidateRequestUpdateState(target!, preImage, initiatingUserId);
                 if (!target!.Contains("pl_requeststatuscode"))
                 {
+                    EnsureRequestTargetUnchanged(initiatingUserService, target);
                     EnsureDraftRequestForUser(initiatingUserService, target.ToEntityReference(), initiatingUserId);
                 }
                 return;
@@ -338,6 +339,42 @@ namespace PartnerLedger.Plugins
                 throw new InvalidPluginExecutionException(
                     "申請の内容は下書き状態でだけ編集できます。差戻し後は新しい提出版を作成してください。");
             }
+
+        }
+
+        /// <summary>
+        /// 2026-12-04：申請の対象（取引先・契約）と種類は作成後に変えない。画面は同じ値を送り直すだけ。
+        /// 契約への関連付けを部署全体にしたため、他人の契約へ下書きを付け替える経路をここで閉じる。
+        /// 登録済みの Pre Image には対象の列が無いので、今の値は申請行を読み直して比べる。
+        /// </summary>
+        private static void EnsureRequestTargetUnchanged(IOrganizationService service, Entity target)
+        {
+            if (!target.Attributes.Contains("pl_partnerlookup")
+                && !target.Attributes.Contains("pl_contractlookup")
+                && !target.Attributes.Contains("pl_requesttypecode"))
+                return;
+            var current = service.Retrieve(
+                StandardApprovalCrudContract.RequestEntityName,
+                target.Id,
+                new ColumnSet("pl_partnerlookup", "pl_contractlookup", "pl_requesttypecode"));
+            EnsureUnchanged(target, current, "pl_partnerlookup");
+            EnsureUnchanged(target, current, "pl_contractlookup");
+            if (target.Attributes.Contains("pl_requesttypecode")
+                && !string.Equals(target.GetAttributeValue<string>("pl_requesttypecode"), current.GetAttributeValue<string>("pl_requesttypecode"), StringComparison.Ordinal))
+            {
+                throw new InvalidPluginExecutionException(RequestTargetImmutableMessage);
+            }
+        }
+
+        internal const string RequestTargetImmutableMessage = "申請の対象と種類は変えられません。別の対象を申請するときは、新しく申請を作ってください。";
+
+        private static void EnsureUnchanged(Entity target, Entity preImage, string attributeName)
+        {
+            if (!target.Attributes.Contains(attributeName)) return;
+            var requested = target.GetAttributeValue<EntityReference>(attributeName);
+            var current = preImage.GetAttributeValue<EntityReference>(attributeName);
+            if ((requested?.Id ?? Guid.Empty) != (current?.Id ?? Guid.Empty))
+                throw new InvalidPluginExecutionException(RequestTargetImmutableMessage);
         }
 
         private static void ValidateSubmissionVersionUpdateState(

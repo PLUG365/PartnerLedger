@@ -21,7 +21,7 @@
     <RolePrivilege name="prvAppendTopl_CardCapture" level="Basic" />
     <RolePrivilege name="prvAppendTopl_CardInputVersion" level="Basic" />
     <RolePrivilege name="prvAppendTopl_Contact" level="Basic" />
-    <RolePrivilege name="prvAppendTopl_Contract" level="Basic" />
+    <RolePrivilege name="prvAppendTopl_Contract" level="Local" />
     <RolePrivilege name="prvAppendTopl_ContractType" level="Global" />
     <RolePrivilege name="prvAppendTopl_Partner" level="Local" />
     <RolePrivilege name="prvAppendTopl_Request" level="Basic" />

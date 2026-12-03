@@ -144,9 +144,13 @@ foreach ($privilegeName in @('prvReadpl_Request', 'prvWritepl_Request')) {
         throw "PL システム管理 must hold $privilegeName at Global depth for approval cancellation."
     }
 }
-# 提出版の内容は管理者にも読ませない（承認申請画面は変更内容を表示しない側に倒れる）。
-if ($null -ne (Get-RolePrivilegeLevel 'PL システム管理' 'prvReadpl_SubmissionVersion')) {
-    throw 'PL システム管理 must not read submission versions.'
+# 2026-12-04 利用者決定：管理者は中身をすべて閲覧できる（取消・復元の判断に変更内容が要る）。編集は増やさない。
+# 9/26 の「提出版は管理者に読ませない」をこの決定で上書きした。
+if ((Get-RolePrivilegeLevel 'PL システム管理' 'prvReadpl_SubmissionVersion') -cne 'Global') {
+    throw 'PL システム管理 must read submission versions at Global depth (2026-12-04 decision).'
+}
+if ($null -ne (Get-RolePrivilegeLevel 'PL システム管理' 'prvWritepl_SubmissionVersion')) {
+    throw 'PL システム管理 must not write submission versions.'
 }
 # PluginはSYSTEMのサービスで環境変数を読む（2026-09-27）ので、人向けRoleに環境変数Readは要らない。
 foreach ($roleName in $expectedRoleNames) {

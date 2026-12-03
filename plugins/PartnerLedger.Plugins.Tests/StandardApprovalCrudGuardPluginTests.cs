@@ -316,6 +316,31 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
+        public void 申請Updateは同じ対象と種類の再送だけを許し_付け替えは拒否する()
+        {
+            // 2026-12-04 監査：契約への関連付けを部署全体にしたため、下書きの対象を他人の契約へ付け替えられないようにする。
+            var contractId = Guid.NewGuid();
+            var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };
+            service.Seed(Request(RequestId, UserId, ApprovalRequestStatus.下書き, active: true, requestTypeCode: "contract.update", partnerId: PartnerId, contractId: contractId));
+            // 実環境の Pre Image は申請者・状態・statecode だけ（対象の列は無い）。今の値は申請行から読み直す。
+            var preImage = Request(RequestId, UserId, ApprovalRequestStatus.下書き, active: true);
+            Entity Update(Guid partner, Guid contract, string type) => new Entity(StandardApprovalCrudContract.RequestEntityName, RequestId)
+            {
+                ["pl_name"] = "更新後の申請名",
+                ["pl_requesttypecode"] = type,
+                ["pl_partnerlookup"] = new EntityReference(StandardApprovalCrudContract.PartnerEntityName, partner),
+                ["pl_contractlookup"] = new EntityReference(StandardApprovalCrudContract.ContractEntityName, contract),
+            };
+
+            StandardApprovalCrudGuardPlugin.ValidateUpdate(Update(PartnerId, contractId, "contract.update"), StandardApprovalCrudContract.RequestEntityName, preImage, UserId, service);
+            foreach (var changed in new[] { Update(PartnerId, Guid.NewGuid(), "contract.update"), Update(Guid.NewGuid(), contractId, "contract.update"), Update(PartnerId, contractId, "partner.company-name") })
+            {
+                var error = Assert.Throws<InvalidPluginExecutionException>(() => StandardApprovalCrudGuardPlugin.ValidateUpdate(changed, StandardApprovalCrudContract.RequestEntityName, preImage, UserId, service));
+                Assert.Contains("対象", error.Message);
+            }
+        }
+
+        [Fact]
         public void 申請Updateは提出を標準提出Pluginへ渡し取消は理由付きで管理者経路へ渡す()
         {
             var service = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess };

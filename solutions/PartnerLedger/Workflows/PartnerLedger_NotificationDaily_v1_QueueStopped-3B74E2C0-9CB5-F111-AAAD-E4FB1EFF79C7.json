@@ -187,6 +187,9 @@
             },
             "Contract_Recipient": {
               "runAfter": {
+                "Contract_MainOwnerUser": [
+                  "Succeeded"
+                ],
                 "Contract_OwnerUser": [
                   "Succeeded"
                 ],
@@ -199,8 +202,8 @@
               },
               "type": "Compose",
               "inputs": {
-                "type": "@if(greater(length(body('Contract_OwnerUser')?['value']),0),'user',if(greater(length(body('Contract_OwnerTeam')?['value']),0),'team','unresolved'))",
-                "address": "@toLower(coalesce(first(body('Contract_OwnerUser')?['value'])?['internalemailaddress'],first(body('Contract_OwnerTeam')?['value'])?['emailaddress'],''))"
+                "type": "@if(not(empty(trim(coalesce(first(body('Contract_MainOwnerUser')?['value'])?['internalemailaddress'],'')))),'user',if(not(empty(trim(coalesce(first(body('Contract_OwnerUser')?['value'])?['internalemailaddress'],'')))),'user',if(not(empty(trim(coalesce(first(body('Contract_OwnerTeam')?['value'])?['emailaddress'],'')))),'team','unresolved')))",
+                "address": "@toLower(if(not(empty(trim(coalesce(first(body('Contract_MainOwnerUser')?['value'])?['internalemailaddress'],'')))),trim(coalesce(first(body('Contract_MainOwnerUser')?['value'])?['internalemailaddress'],'')),if(not(empty(trim(coalesce(first(body('Contract_OwnerUser')?['value'])?['internalemailaddress'],'')))),trim(coalesce(first(body('Contract_OwnerUser')?['value'])?['internalemailaddress'],'')),trim(coalesce(first(body('Contract_OwnerTeam')?['value'])?['emailaddress'],'')))))"
               }
             },
             "Contract_End": {
@@ -556,6 +559,44 @@
                 "operationMetadataId": "6f2214ce-de93-4c40-82fa-95716fd350b0"
               },
               "type": "If"
+            },
+            "Contract_Partner": {
+              "runAfter": {},
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "pl_partners",
+                  "$select": "pl_partnerid,_pl_mainownerlookup_value",
+                  "$filter": "pl_partnerid eq @{coalesce(items('ForEach_ContractCandidate')?['_pl_partnerlookup_value'],'00000000-0000-0000-0000-000000000000')}",
+                  "$top": 1
+                }
+              }
+            },
+            "Contract_MainOwnerUser": {
+              "runAfter": {
+                "Contract_Partner": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "systemusers",
+                  "$select": "systemuserid,internalemailaddress,fullname",
+                  "$filter": "systemuserid eq @{coalesce(first(body('Contract_Partner')?['value'])?['_pl_mainownerlookup_value'],'00000000-0000-0000-0000-000000000000')} and isdisabled eq false",
+                  "$top": 1
+                }
+              }
             }
           },
           "runAfter": {
