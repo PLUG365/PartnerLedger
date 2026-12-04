@@ -7,7 +7,7 @@ import {HStack} from '@astryxdesign/core/HStack'
 import {Text} from '@astryxdesign/core/Text'
 import {VStack} from '@astryxdesign/core/VStack'
 import {ArrowRight, Check, Minus, ShieldCheck, UserCheck, Users} from 'lucide-react'
-import type {ApprovalGroupSummary, PeopleApi, PersonSummary} from '../../peopleDirectory'
+import type {PeopleApi, PersonSummary} from '../../peopleDirectory'
 import {Loading} from '../shared/components'
 import {NavIcon, type NavIconName} from '../shared/NavIcon'
 import {PersonName} from '../shared/PersonName'
@@ -107,11 +107,11 @@ function SharingSection() {
       <thead><tr><th scope="col">この取引先での立場</th><th scope="col">できること</th></tr></thead>
       <tbody>
         <tr><th scope="row">編集できる人（登録者・主担当など）</th><td>閲覧・編集の共有を追加、変更、取消できます。</td></tr>
-        <tr><th scope="row">閲覧だけの人</th><td>共有設定を参照できます。追加・変更・取消には対象の取引先の編集権限か承認グループの権限が必要です。共有が必要なときは主担当に依頼してください。</td></tr>
-        <tr><th scope="row">承認グループのメンバー</th><td>閲覧・編集の共有を追加、変更、取消できます。</td></tr>
+        <tr><th scope="row">閲覧だけの人</th><td>共有設定を参照できます。追加・変更・取消には、対象の取引先の編集権限か、承認者（PL 承認）のロールが必要です。共有が必要なときは主担当に依頼してください。</td></tr>
+        <tr><th scope="row">承認者（PL 承認を持つ人）</th><td>どの取引先でも、閲覧・編集の共有を追加、変更、取消できます。ただし、編集できない取引先で、自分自身や自分が入っているチームに共有を付けることはできません。</td></tr>
       </tbody>
     </table>
-    <Text as="p">個人への直接共有でも、グループ経由でも、この取引先で自分が持つ権限で決まります。編集の共有が必要なときは、この取引先を編集できる人か承認グループのメンバーに頼んでください。</Text>
+    <Text as="p">個人への直接共有でも、グループ経由でも、この取引先で自分が持つ権限で決まります。編集の共有が必要なときは、この取引先を編集できる人か承認者に頼んでください。</Text>
     <Text as="p">手入力や名刺から既存の取引先に担当者を追加するには、その会社の編集権限と、担当者を登録して会社に紐づける権限が必要です。名刺の読み取り結果は「処理待ち」から確認できます。登録の権限が不足している場合は、主担当かシステム管理者に確認してください。</Text>
     <Text as="p">登録時に、登録者と別の主担当には編集、承認グループには閲覧が自動で付きます。「初期設定」や「外部で設定」と表示された共有は、この画面では変更・取消できません。</Text>
     <Text as="p">変更申請には対象の取引先や契約の編集権限が必要です。掲示板も、対象の取引先や担当者が閲覧のみの場合は読むだけです。</Text>
@@ -225,7 +225,7 @@ function Mark({on, role}: {on: boolean; role: string}) {
 }
 
 function RolesSection({peopleApi}: {peopleApi?: PeopleApi}) {
-  const groups = usePeople<ApprovalGroupSummary[]>(peopleApi?.listApprovalGroups)
+  const approvers = usePeople<PersonSummary[]>(peopleApi?.listApprovers)
   const admins = usePeople<PersonSummary[]>(peopleApi?.listAdministrators)
   return <Section id="roles" number={5} title="承認者と管理者">
     <Heading level={3}>3つのセキュリティロール</Heading>
@@ -235,7 +235,7 @@ function RolesSection({peopleApi}: {peopleApi?: PeopleApi}) {
         <thead><tr><th scope="col">ロール</th><th scope="col">誰が何をするか</th></tr></thead>
         <tbody>
           <tr><th scope="row">PL 利用者</th><td>日々の台帳業務を担当する人。取引先・担当者・契約・名刺を扱い、編集できる取引先や契約の変更を申請します。</td></tr>
-          <tr><th scope="row">PL 承認</th><td>変更内容を判断する人。承認グループ経由で割り当てられ、申請の確認・承認・却下・差戻しや取引先の共有管理を行います。</td></tr>
+          <tr><th scope="row">PL 承認</th><td>変更内容を判断する人。申請の確認・承認・却下・差戻しや取引先の共有管理を行い、すべての取引先・担当者・契約・投稿を閲覧できます（編集はしません）。</td></tr>
           <tr><th scope="row">PL システム管理</th><td>PartnerLedgerの運用ルールを管理する人。承認設定と契約種類の管理、提出中の申請の取消、担当者の復元を行います。</td></tr>
         </tbody>
       </table>
@@ -245,24 +245,20 @@ function RolesSection({peopleApi}: {peopleApi?: PeopleApi}) {
       <Card variant="muted" padding={4}>
         <VStack gap={3}>
           <HStack gap={2} vAlign="center"><UserCheck size={20} strokeWidth={1.8} aria-hidden="true"/><Heading level={3}>承認者</Heading></HStack>
-          <Text type="supporting" color="secondary">承認グループ（Microsoft 365 グループ）のメンバーです。申請が提出されるたびに、メンバー一人ひとりへ承認依頼が届きます。</Text>
-          {!peopleApi ? null : groups.status === 'loading' ? <Loading label="承認グループを読み込んでいます…"/>
-            : groups.status === 'error' ? <Text type="supporting" color="secondary" role="status">承認グループを読み込めませんでした。</Text>
-            : groups.value.length === 0 ? <Text type="supporting" color="secondary">承認グループが設定されていません。管理者に確かめてください。</Text>
-            : groups.value.map(group => <VStack key={group.teamId} gap={2}>
-              <HStack gap={2} vAlign="center" wrap="wrap"><Badge variant="info" label="承認グループ"/><Text weight="semibold">{group.name}</Text></HStack>
-              <PeopleList people={group.members} empty="まだ誰もこのアプリを開いていません。"/>
-              <Text type="supporting" color="secondary">ここに出るのは、一度でもこのアプリ（環境）を開いた承認者だけです。全員の確認は Microsoft 365 管理センターで行います。</Text>
-            </VStack>)}
+          <Text type="supporting" color="secondary">「PL 承認」 を持つ人です（ユーザーへ直接でも、チーム経由でも同じ）。申請が提出されるたびに、その時点の承認者一人ひとりへ承認依頼が届きます。</Text>
+          {!peopleApi ? null : approvers.status === 'loading' ? <Loading label="承認者を読み込んでいます…"/>
+            : approvers.status === 'error' ? <Text type="supporting" color="secondary" role="status">承認者を読み込めませんでした。</Text>
+            : <PeopleList people={approvers.value} empty="承認者がいません。このままでは申請を提出しても承認依頼が届きません。環境の管理者に割り当てを頼んでください。"/>}
+          <Text type="supporting" color="secondary">チーム（Microsoft 365 グループなど）経由で付けた場合、一度もこのアプリ（環境）を開いていない人には承認依頼が届かず、ここにも出ません。</Text>
         </VStack>
       </Card>
       <Card variant="muted" padding={4}>
         <VStack gap={3}>
           <HStack gap={2} vAlign="center"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true"/><Heading level={3}>管理者</Heading></HStack>
-          <Text type="supporting" color="secondary">「PL システム管理」 をユーザーへ直接持つ人です。すべての取引先・担当者・契約・申請を閲覧でき（編集はしません）、設定の変更や、申請の取消、削除・退職した人を戻す操作ができます。</Text>
+          <Text type="supporting" color="secondary">「PL システム管理」 を持つ人です（ユーザーへ直接でも、チーム経由でも同じ。環境のシステム管理者も同じ操作ができますが、この一覧には出ません）。すべての取引先・担当者・契約・申請を閲覧でき（編集はしません）、設定の変更や、申請の取消、削除・退職した人を戻す操作ができます。</Text>
           {!peopleApi ? null : admins.status === 'loading' ? <Loading label="管理者を読み込んでいます…"/>
             : admins.status === 'error' ? <Text type="supporting" color="secondary" role="status">管理者を読み込めませんでした。</Text>
-            : <PeopleList people={admins.value} empty="管理者がいません。環境の管理者に割り当てを頼んでください。"/>}
+            : <PeopleList people={admins.value} empty="「PL システム管理」を持つ人がいません。環境の管理者に割り当てを頼んでください。"/>}
         </VStack>
       </Card>
     </div>
@@ -302,13 +298,13 @@ function ChangeSection() {
       <Card variant="muted" padding={4}>
         <VStack gap={3}>
           <HStack gap={2} vAlign="center"><UserCheck size={20} strokeWidth={1.8} aria-hidden="true"/><Heading level={3}>承認者を変える</Heading></HStack>
-          <Badge variant="neutral" label="Microsoft 365 管理者が行う"/>
+          <Badge variant="neutral" label="環境の管理者が行う"/>
           <Steps items={[
-            <Text>Microsoft 365 管理センター → チームとグループ を開く</Text>,
-            <Text>承認グループを選び、メンバーを追加・削除する</Text>,
-            <Text>後任にアプリを共有する。後任が個人宛ての試験依頼を受け取り、申請詳細を開けたら、通常の提出を再開する</Text>,
+            <Text>Power Platform 管理センター → 環境 → 設定 → ユーザー + アクセス許可 → ユーザー</Text>,
+            <Text>対象の人を開き、「セキュリティ ロールの管理」で 「PL 承認」 を付ける・外す（承認者をまとめて管理しているチームがあれば、そのチームのメンバーを変えてもよい）</Text>,
+            <Text>後任にアプリを共有し、一度アプリを開いてもらう。この画面の承認者の一覧に後任が出たら、通常の提出を再開する</Text>,
           ]}/>
-          <Banner status="warning" title="交代前の依頼は元の宛先に残ります" description="処理できない依頼は管理者が取り消し、申請者が出し直します。最新のメンバー一覧を確認できずグループ宛てになった依頼は、承認センターで確認できます。"/>
+          <Banner status="warning" title="交代前の依頼は元の宛先に残ります" description="承認依頼の宛先は、提出した時点の承認者で決まります。処理できない依頼は管理者が取り消し、申請者が出し直します。"/>
         </VStack>
       </Card>
       <Card variant="muted" padding={4}>
@@ -320,7 +316,7 @@ function ChangeSection() {
             <Text>対象の人を開き、「セキュリティ ロールの管理」</Text>,
             <Text>「PL システム管理」 にチェックを付ける（外すときは外す）</Text>,
           ]}/>
-          <Banner status="warning" title="必ずユーザーへ直接付けてください" description="グループ（チーム）経由で付けても、管理者と判定されません。少なくとも1人は管理者を残してください。"/>
+          <Banner status="warning" title="少なくとも1人は管理者を残してください" description="チーム経由で付けた場合、一度もこのアプリ（環境）を開いていない人は管理者として表示されません。"/>
         </VStack>
       </Card>
     </div>
@@ -377,10 +373,10 @@ function RequestsSection() {
 }
 
 const importTasks: {task: string; who: string; point: string}[] = [
-  {task: '承認グループと、環境のグループチームを用意する', who: 'Microsoft 365 管理者・環境管理者', point: 'グループの「組織外からのメール」と「メンバーへコピー」をオン'},
+  {task: '承認グループと、環境のグループチームを用意する', who: 'Microsoft 365 管理者・環境管理者', point: 'この版では初期共有と環境変数のために必要。承認依頼の宛先は PL 承認を持つ人'},
   {task: '運用管理者アカウントで4つの接続を作る', who: '環境管理者', point: 'データ・承認・Office 365 Groups・Office 365 Outlook'},
   {task: 'ソリューションをインポートし、接続参照と環境変数を入れる', who: '環境管理者', point: '承認グループのメールアドレスと、チームの ID'},
-  {task: 'ロールを割り当てる', who: '環境管理者', point: '利用者に PL 利用者と Basic User。管理者には PL システム管理を直接'},
+  {task: 'ロールを割り当てる', who: '環境管理者', point: '利用者に PL 利用者と Basic User、承認者に PL 承認、管理者に PL システム管理（直接でもチーム経由でもよい）'},
   {task: '契約種類を登録する', who: '管理者（アプリの設定）', point: '1つも無いと契約を登録できない'},
   {task: 'フロー5つがオンか確かめる', who: '環境管理者', point: '日次通知をまだ送らないなら、通知の2つはオフ'},
   {task: 'アプリを利用者と承認者に共有する', who: '環境管理者', point: '承認者にも共有（依頼のリンクから開くため）'},

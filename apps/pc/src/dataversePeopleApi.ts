@@ -1,6 +1,5 @@
 import './dataverseRuntimeDataSourcesInfo'
 import { SystemusersService } from './generated/services/SystemusersService'
-import { TeamsService } from './generated/services/TeamsService'
 import { pageOptions, retrieveAllPages } from './dataversePaging'
 import { createPeopleApi, PERSON_SELECT } from './peopleDirectory'
 
@@ -11,8 +10,4 @@ export const dataversePeopleApi = createPeopleApi({
     return {success: result.success, data: result.data, error: result.error}
   },
   listUsers: async filter => retrieveAllPages('利用者', skipToken => SystemusersService.getAll(pageOptions({select: PERSON_SELECT, filter, orderBy: ['fullname asc']}, skipToken))),
-  listTeams: async filter => {
-    const result = await TeamsService.getAll({select: ['teamid', 'name'], filter, orderBy: ['name asc'], top: 20})
-    return {success: result.success, data: result.data, error: result.error}
-  },
 })

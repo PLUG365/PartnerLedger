@@ -45,24 +45,12 @@ namespace PartnerLedger.Plugins
         public static bool IsAuthorizedCaller(IOrganizationService systemService, Guid userId)
         {
             if (systemService == null || userId == Guid.Empty) return false;
-            try
-            {
-                var query = new QueryExpression("role")
-                {
-                    ColumnSet = new ColumnSet("name"),
-                };
-                var link = query.AddLink("systemuserroles", "roleid", "roleid");
-                link.LinkCriteria.AddCondition("systemuserid", ConditionOperator.Equal, userId);
-                return systemService.RetrieveMultiple(query)
-                    .Entities
-                    .Select(role => role.GetAttributeValue<string>("name"))
-                    .Any(name => !string.IsNullOrWhiteSpace(name) && AllowedCallerRoles.Contains(name!.Trim()));
-            }
-            catch (Exception)
-            {
-                // Fail-Closed: ロール確認に失敗した場合は照会を許可しない。
-                return false;
-            }
+            // 直接・チーム経由のどちらのロールでも照会できる（2026-12-04 決定）。
+            // Fail-Closed: ロール確認に失敗した場合は照会を許可しない。
+            return PartnerLedgerRoleMembership.HoldsAnyRoleOrFalse(
+                systemService,
+                userId,
+                name => !string.IsNullOrWhiteSpace(name) && AllowedCallerRoles.Contains(name!.Trim()));
         }
 
         public static string Execute(

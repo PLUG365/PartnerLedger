@@ -23,7 +23,7 @@ describe('ヘルプ画面', () => {
   it('6つの節と目次を出し、内部の用語を出さない', () => {
     const html = renderToStaticMarkup(<HelpView/>)
     for (const text of ['基本の使い方', '取引先の共有', '承認者と管理者', '承認者・管理者の変え方', '申請の流れ', 'インポート後にやること', 'ヘルプの目次', 'PL システム管理', '反映失敗']) expect(html).toContain(text)
-    expect(html).toContain('共有設定を参照できます。追加・変更・取消には対象の取引先の編集権限か承認グループの権限が必要です。')
+    expect(html).toContain('共有設定を参照できます。追加・変更・取消には、対象の取引先の編集権限か、承認者（PL 承認）のロールが必要です。')
     expect(html).toContain('掲示板も、対象の取引先や担当者が閲覧のみの場合は読むだけです。')
     for (const name of ['PL 利用者', 'PL 承認', 'PL システム管理']) expect(html).toContain(name)
     expect(html).not.toContain('PL システム保守')

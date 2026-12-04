@@ -101,8 +101,11 @@ namespace PartnerLedger.Plugins.Tests
             Assert.Empty(service.ExecutedRequests);
         }
 
+        // 共有先（UserId）とは別の承認者。承認者が自分へ付ける共有は 2026-12-04 から禁止。
+        private static readonly Guid ApproverUserId = Guid.Parse("33333333-3333-4333-8333-333333333333");
+
         private static PartnerShareCaller Approver()
-            => new PartnerShareCaller {UserId = UserId, IsApprover = true};
+            => new PartnerShareCaller {UserId = ApproverUserId, IsApprover = true};
 
         private static PartnerShareSettingInput Input(
             PartnerShareAccessLevel access,

@@ -27,6 +27,24 @@ describe('PL システム管理ロールの承認取消境界', () => {
   })
 })
 
+describe('PL 承認ロールの閲覧範囲', () => {
+  // 2026-12-04 利用者決定：承認者＝PL 承認を（直接またはチーム経由で）持つ人。承認グループへの保護された共有ではなく、ロールで全件を閲覧する。
+  it('取引先・担当者・契約・投稿・共有設定・申請・提出版を組織全体で読み、業務データは書かない', async () => {
+    const xml = await readFile(resolve(repositoryRoot, 'solutions/PartnerLedger/Roles/PL 承認.xml'), 'utf8')
+    const privileges = [...xml.matchAll(/<RolePrivilege name="([^"]+)" level="([^"]+)"\s*\/>/g)]
+      .map(([, name, level]) => ({name, level}))
+    for (const table of ['pl_Partner', 'pl_Contact', 'pl_Contract', 'pl_BulletinPost', 'pl_PartnerShareSetting', 'pl_Request', 'pl_SubmissionVersion']) {
+      expect(privileges, table).toContainEqual({name: `prvRead${table}`, level: 'Global'})
+    }
+    // 共有の管理のため共有設定は全件書ける（可否はプラグインが判定する）。業務データの書き込みは持たない。
+    expect(privileges).toContainEqual({name: 'prvWritepl_PartnerShareSetting', level: 'Global'})
+    for (const table of ['pl_Partner', 'pl_Contact', 'pl_Contract', 'pl_Request', 'pl_SubmissionVersion']) {
+      expect(privileges.map(privilege => privilege.name)).not.toContain(`prvWrite${table}`)
+    }
+    expect(privileges.map(privilege => privilege.name).filter(name => name.includes('SharePoint'))).toEqual([])
+  })
+})
+
 describe('承認結果の標準Update境界', () => {
   it('通常利用者と承認者のRoleにApprovalLinkのWriteを付与しない', async () => {
     for (const roleName of ['PL 利用者', 'PL 承認']) {

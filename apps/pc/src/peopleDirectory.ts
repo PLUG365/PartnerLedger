@@ -8,27 +8,19 @@ export type PersonSummary = {
   jobTitle?: string
 }
 
-export type ApprovalGroupSummary = {
-  teamId: string
-  name: string
-  /** 一度でも環境を開いた承認者だけ（Dataverse のチームの仕様）。グループの全員ではない。 */
-  members: PersonSummary[]
-}
-
 export type PeopleOperationResult = {success: boolean; data?: unknown; error?: unknown}
 
 export type PeopleInvoker = {
   getUser: (systemUserId: string) => Promise<PeopleOperationResult>
   listUsers: (filter: string) => Promise<PeopleOperationResult>
-  listTeams: (filter: string) => Promise<PeopleOperationResult>
 }
 
 export type PeopleApi = {
   getPerson: (systemUserId: string) => Promise<PersonSummary>
-  /** `PL システム管理` をユーザーへ直接持つ、有効な人。 */
+  /** `PL システム管理` を直接またはチーム経由で持つ、有効な人。 */
   listAdministrators: () => Promise<PersonSummary[]>
-  /** `PL 承認` を持つチーム（承認グループ）と、そのメンバー。 */
-  listApprovalGroups: () => Promise<ApprovalGroupSummary[]>
+  /** `PL 承認` を直接またはチーム経由で持ち、承認依頼を受け取れる人（承認のフローの宛先と同じ条件）。 */
+  listApprovers: () => Promise<PersonSummary[]>
 }
 
 export class PeopleDirectoryError extends Error {
@@ -47,17 +39,26 @@ const odataText = (text: string) => `'${text.replace(/'/g, "''")}'`
 /** 有効な通常の利用者（アプリ用のアカウントや無効の人を除く）。 */
 const activeHumanFilter = 'isdisabled eq false and accessmode eq 0 and applicationid eq null'
 
+/**
+ * ロールを、ユーザーへの直接割り当てか、メンバーであるチームへの割り当てで持つ人（2026-12-04 決定）。
+ * チーム経由は、Dataverse のチームのメンバーとして登録済みの人だけ（Entra のグループのチームは、一度でも環境を開いた人）。
+ */
+export function roleHolderFilter(roleNames: readonly string[]): string {
+  const names = roleNames.map(name => `r/name eq ${odataText(name)}`).join(' or ')
+  return `(systemuserroles_association/any(r:${names}) or teammembership_association/any(t:t/teamroles_association/any(r:${names})))`
+}
+
 export function administratorListFilter(): string {
-  return `${activeHumanFilter} and systemuserroles_association/any(r:r/name eq ${odataText(ADMINISTRATOR_ROLE_NAME)})`
+  return `${activeHumanFilter} and ${roleHolderFilter([ADMINISTRATOR_ROLE_NAME])}`
 }
 
-export function approvalTeamFilter(): string {
-  return `teamroles_association/any(r:r/name eq ${odataText(APPROVER_ROLE_NAME)})`
-}
-
-export function teamMemberFilter(teamId: string): string {
-  if (!isDataverseGuid(teamId)) throw new PeopleDirectoryError('チームの指定が不正です。')
-  return `${activeHumanFilter} and teammembership_association/any(t:t/teamid eq ${teamId})`
+/**
+ * 承認依頼の宛先。承認のフロー（PartnerLedger_ApprovalGroupBridge_v1 の List_approvers）と同じ文字列を使う。
+ * 変えるときはフローも同時に変える（定義の検査 approvalFlowRecipients.test.ts が食い違いを検出する）。
+ * メールアドレスの無い人とゲストには承認依頼を送れないので、一覧にも出さない。
+ */
+export function approverListFilter(): string {
+  return `${activeHumanFilter} and internalemailaddress ne null and not contains(domainname,'#ext#') and ${roleHolderFilter([APPROVER_ROLE_NAME])}`
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -103,20 +104,7 @@ export function createPeopleApi(invoker: PeopleInvoker): PeopleApi {
       return loading
     },
     listAdministrators: async () => parsePeople(requireSuccess(await invoker.listUsers(administratorListFilter()), '管理者の一覧')),
-    listApprovalGroups: async () => {
-      const teams = requireSuccess(await invoker.listTeams(approvalTeamFilter()), '承認グループ')
-      if (!Array.isArray(teams)) throw new PeopleDirectoryError('承認グループの応答が不正です。')
-      const groups: ApprovalGroupSummary[] = []
-      for (const team of teams) {
-        if (!isRecord(team)) continue
-        const teamId = optionalText(team.teamid)
-        const name = optionalText(team.name)
-        if (!teamId || !isDataverseGuid(teamId) || !name) throw new PeopleDirectoryError('承認グループの応答が不正です。')
-        const members = parsePeople(requireSuccess(await invoker.listUsers(teamMemberFilter(teamId)), '承認グループのメンバー'))
-        groups.push({teamId, name, members})
-      }
-      return groups
-    },
+    listApprovers: async () => parsePeople(requireSuccess(await invoker.listUsers(approverListFilter()), '承認者の一覧')),
   }
 }
 

@@ -46,12 +46,13 @@ function sameValue(actual: unknown, expected: unknown): boolean {
 const unescapeLike = (text: string) => text.replace(/\[([[%_])\]/g, '$1')
 
 function compileFilter(filter: string): (row: Row) => boolean {
-  // 利用者のロール確認（管理者かどうか）は、見本では行の __isadmin で判定する。
-  // 承認グループ（PL 承認 を持つチーム）とそのメンバーも、見本では印の列で判定する。
+  // ロールを持つか（直接・チーム経由、peopleDirectory の roleHolderFilter）は、見本では行の印の列で判定する。
+  // PL 承認なら __approvalmember、それ以外（管理者のロール）なら __isadmin。
+  // メールアドレスの有無とゲストの除外（承認者の一覧）は、見本では全員が条件を満たす扱いにする。
   const tokens = tokenize(filter
-    .replace(/systemuserroles_association\/any\([^)]*\)/g, '__isadmin eq true')
-    .replace(/teamroles_association\/any\([^)]*\)/g, '__approverteam eq true')
-    .replace(/teammembership_association\/any\([^)]*\)/g, '__approvalmember eq true'))
+    .replace(/\(systemuserroles_association\/any\(r:([^)]*)\) or teammembership_association\/any\(t:t\/teamroles_association\/any\(r:[^)]*\)\)\)/g,
+      (_match, names: string) => names.includes("'PL 承認'") ? '__approvalmember eq true' : '__isadmin eq true')
+    .replace(/ and internalemailaddress ne null and not contains\(domainname,'#ext#'\)/g, ''))
   let position = 0
   const peek = () => tokens[position]
   const next = () => tokens[position++]

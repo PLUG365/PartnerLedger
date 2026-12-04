@@ -1,9 +1,10 @@
 import { isDataverseGuid } from './dataverseIds'
 import type { ApprovalRequestSummary } from './approvalReadModel'
+import { roleHolderFilter } from './peopleDirectory'
 
 /**
  * サーバーの取消判定（ApprovalCancellationContract.IsAllowedAdministratorRole）と同じロール名。
- * サーバーと同じく、ユーザーへ直接割り当てたロールだけを数える（Team経由は数えない）。
+ * サーバーと同じく、ユーザーへ直接割り当てたロールとチーム経由のロールの両方を数える（2026-12-04 決定）。
  */
 export const approvalAdministratorRoleNames = ['PL システム管理', 'システム管理者', 'System Administrator'] as const
 
@@ -46,8 +47,7 @@ export function selfFilter(objectId: string): string {
 }
 
 export function administratorFilter(systemUserId: string): string {
-  const names = approvalAdministratorRoleNames.map(name => `r/name eq '${name.replace(/'/g, "''")}'`).join(' or ')
-  return `systemuserid eq ${systemUserId} and systemuserroles_association/any(r:${names})`
+  return `systemuserid eq ${systemUserId} and ${roleHolderFilter(approvalAdministratorRoleNames)}`
 }
 
 export type ApprovalActorQueryResult = {

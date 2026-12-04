@@ -51,7 +51,6 @@
           "type": "Object"
         },
         "pl_ApprovalGroupAddress": {
-          "defaultValue": null,
           "type": "String",
           "metadata": {
             "schemaName": "pl_ApprovalGroupAddress",
@@ -137,17 +136,11 @@
                 "Get_submission_version": [
                   "Succeeded"
                 ],
-                "Check_approval_group_address": [
-                  "Succeeded"
-                ],
                 "Compose_app_link": [
                   "Succeeded"
                 ],
-                "Check_assignee_fallback": [
-                  "Succeeded",
-                  "Failed",
-                  "Skipped",
-                  "TimedOut"
+                "If_no_approvers": [
+                  "Succeeded"
                 ]
               },
               "limit": {
@@ -175,41 +168,6 @@
                   ]
                 }
               }
-            },
-            "Check_approval_group_address": {
-              "actions": {},
-              "runAfter": {
-                "Get_request": [
-                  "Succeeded"
-                ],
-                "Get_submission_version": [
-                  "Succeeded"
-                ]
-              },
-              "else": {
-                "actions": {
-                  "Fail_missing_approval_group_address": {
-                    "runAfter": {},
-                    "type": "Terminate",
-                    "inputs": {
-                      "runStatus": "Failed",
-                      "runError": {
-                        "code": "PartnerLedger.ApprovalGroupAddressMissing",
-                        "message": "pl_ApprovalGroupAddress is not configured. Set the environment-specific approval group address, then safely retry this run. No approval was created and the ApprovalLink was not changed."
-                      }
-                    }
-                  }
-                }
-              },
-              "expression": {
-                "not": {
-                  "equals": [
-                    "@trim(coalesce(parameters('pl_ApprovalGroupAddress'),''))",
-                    ""
-                  ]
-                }
-              },
-              "type": "If"
             },
             "Get_request_after_response": {
               "runAfter": {
@@ -620,155 +578,17 @@
               "type": "Compose",
               "inputs": "@if(empty(outputs('Compose_app_uri')), '', concat(first(split(outputs('Compose_app_uri'), '&sourcetime=')), if(contains(outputs('Compose_app_uri'), '?'), '&', '?'), 'requestId=', body('Get_approval_link')?['_pl_requestlookup_value']))"
             },
-            "Get_approver_team": {
-              "runAfter": {
-                "Get_request": [
-                  "Succeeded"
-                ]
-              },
-              "type": "OpenApiConnection",
-              "inputs": {
-                "host": {
-                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
-                  "connectionName": "shared_commondataserviceforapps",
-                  "operationId": "GetItem"
-                },
-                "parameters": {
-                  "entityName": "teams",
-                  "recordId": "@body('Get_request')?['_pl_approverteamlookup_value']",
-                  "$select": "azureactivedirectoryobjectid"
-                }
-              }
-            },
-            "List_approver_members": {
-              "runAfter": {
-                "Get_approver_team": [
-                  "Succeeded"
-                ]
-              },
-              "type": "OpenApiConnection",
-              "inputs": {
-                "host": {
-                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365groups",
-                  "connectionName": "shared_office365groups",
-                  "operationId": "ListGroupMembers"
-                },
-                "parameters": {
-                  "groupId": "@body('Get_approver_team')?['azureactivedirectoryobjectid']",
-                  "$top": 999
-                }
-              }
-            },
-            "Filter_approver_members": {
-              "runAfter": {
-                "If_member_list_was_cached": [
-                  "Succeeded",
-                  "Failed",
-                  "TimedOut"
-                ]
-              },
-              "type": "Query",
-              "inputs": {
-                "from": "@if(equals(toLower(string(coalesce(outputs('List_approver_members')?['headers']?['x-ms-apihub-cached-response'], ''))), 'true'), if(and(equals(actions('Read_group_members_again')?['status'], 'Succeeded'), equals(toLower(string(coalesce(outputs('Read_group_members_again')?['headers']?['x-ms-apihub-cached-response'], ''))), 'false'), empty(body('Read_group_members_again')?['@odata.nextLink']), less(length(coalesce(body('Read_group_members_again')?['value'], json('[]'))), 998)), coalesce(body('Read_group_members_again')?['value'], json('[]')), json('[]')), coalesce(body('List_approver_members')?['value'], json('[]')))",
-                "where": "@and(not(contains(toLower(coalesce(item()?['userPrincipalName'], '')), '#ext#')), not(empty(coalesce(item()?['mail'], item()?['userPrincipalName'], ''))))"
-              }
-            },
             "Select_approver_addresses": {
               "runAfter": {
-                "Filter_approver_members": [
+                "List_approvers": [
                   "Succeeded"
                 ]
               },
               "type": "Select",
               "inputs": {
-                "from": "@body('Filter_approver_members')",
-                "select": "@toLower(coalesce(item()?['mail'], item()?['userPrincipalName']))"
+                "from": "@coalesce(body('List_approvers')?['value'], json('[]'))",
+                "select": "@toLower(trim(coalesce(item()?['internalemailaddress'], '')))"
               }
-            },
-            "If_members_found": {
-              "actions": {
-                "Set_individual_assignees": {
-                  "runAfter": {},
-                  "type": "SetVariable",
-                  "inputs": {
-                    "name": "approval_assignees",
-                    "value": "@join(union(body('Select_approver_addresses'), body('Select_approver_addresses')), ';')"
-                  }
-                }
-              },
-              "runAfter": {
-                "Select_approver_addresses": [
-                  "Succeeded"
-                ]
-              },
-              "else": {
-                "actions": {}
-              },
-              "expression": {
-                "greater": [
-                  "@length(body('Select_approver_addresses'))",
-                  0
-                ]
-              },
-              "type": "If"
-            },
-            "Check_assignee_fallback": {
-              "actions": {
-                "Get_operator_for_fallback": {
-                  "runAfter": {},
-                  "type": "OpenApiConnection",
-                  "inputs": {
-                    "host": {
-                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
-                      "connectionName": "shared_commondataserviceforapps",
-                      "operationId": "ListRecords"
-                    },
-                    "parameters": {
-                      "entityName": "systemusers",
-                      "fetchXml": "<fetch top='1'><entity name='systemuser'><attribute name='internalemailaddress'/><filter><condition attribute='systemuserid' operator='eq-userid'/></filter></entity></fetch>"
-                    }
-                  }
-                },
-                "Notify_operator_group_fallback": {
-                  "runAfter": {
-                    "Get_operator_for_fallback": [
-                      "Succeeded"
-                    ]
-                  },
-                  "type": "OpenApiConnection",
-                  "inputs": {
-                    "host": {
-                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
-                      "connectionName": "shared_office365",
-                      "operationId": "SendEmailV2"
-                    },
-                    "parameters": {
-                      "emailMessage/To": "@{first(body('Get_operator_for_fallback')?['value'])?['internalemailaddress']}",
-                      "emailMessage/Subject": "@concat('[PartnerLedger] 承認依頼をグループあてに送りました：', coalesce(body('Get_request')?['pl_name'], ''))",
-                      "emailMessage/Body": "@concat('<p>承認者一人ひとりへ送れなかったため、承認依頼を承認グループのアドレスへ送りました。このメールの中では承認できず、Teamsの通知も出ません。</p>', '<p>申請：', replace(replace(replace(coalesce(body('Get_request')?['pl_name'], ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '<br>承認者チームの読み取り：', coalesce(actions('Get_approver_team')?['status'], ''), '<br>メンバーの読み取り：', coalesce(actions('List_approver_members')?['status'], ''), '</p>', '<p>Office 365 Groupsの接続と、承認者グループにゲスト以外のメンバーがいるかを確認してください。</p>')",
-                      "emailMessage/Importance": "Normal"
-                    }
-                  }
-                }
-              },
-              "runAfter": {
-                "If_members_found": [
-                  "Succeeded",
-                  "Failed",
-                  "Skipped",
-                  "TimedOut"
-                ]
-              },
-              "else": {
-                "actions": {}
-              },
-              "expression": {
-                "equals": [
-                  "@variables('approval_assignees')",
-                  "@trim(coalesce(parameters('pl_ApprovalGroupAddress'),''))"
-                ]
-              },
-              "type": "If"
             },
             "Handle_approval_not_created": {
               "actions": {
@@ -864,7 +684,7 @@
                     "parameters": {
                       "emailMessage/To": "@{first(body('Get_operator_for_failure')?['value'])?['internalemailaddress']}",
                       "emailMessage/Subject": "@concat('[PartnerLedger] 承認依頼を作れませんでした：', coalesce(body('Get_request')?['pl_name'], ''))",
-                      "emailMessage/Body": "@concat('<p>承認依頼を作れなかったため、申請を自動で取り消しました（申請者は出し直せます）。</p>', '<p>申請：', replace(replace(replace(coalesce(body('Get_request')?['pl_name'], ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '<br>取消の処理：', coalesce(actions('If_request_submitted_after_failure')?['status'], ''), '<br>宛先：', replace(replace(replace(coalesce(variables('approval_assignees'), ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '<br>エラー：', replace(replace(replace(coalesce(string(actions('Start_group_approval')?['error']?['message']), ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '</p>', '<p>承認者グループのメンバーと、承認の接続を確認してください。</p>')",
+                      "emailMessage/Body": "@concat('<p>承認依頼を作れませんでした。', if(equals(actions('Cancel_request_approval_not_created')?['status'], 'Succeeded'), '申請を自動で取り消しました（申請者は出し直せます）。', '申請は取り消していません（取り消す必要がない状態か、取消に失敗しました）。'), '</p>', '<p>申請：', replace(replace(replace(coalesce(body('Get_request')?['pl_name'], ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '<br>取消の処理：', coalesce(actions('If_request_submitted_after_failure')?['status'], ''), '<br>宛先：', replace(replace(replace(coalesce(variables('approval_assignees'), ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '<br>エラー：', replace(replace(replace(coalesce(string(actions('Start_group_approval')?['error']?['message']), ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '</p>', '<p>承認の接続（Approvals）と、宛先の人が承認を受け取れるかを確認してください。</p>')",
                       "emailMessage/Importance": "High"
                     }
                   }
@@ -895,39 +715,179 @@
               },
               "type": "Scope"
             },
-            "If_member_list_was_cached": {
+            "List_approvers": {
+              "runAfter": {},
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "systemusers",
+                  "$select": "systemuserid,internalemailaddress",
+                  "$filter": "isdisabled eq false and accessmode eq 0 and applicationid eq null and internalemailaddress ne null and not contains(domainname,'#ext#') and (systemuserroles_association/any(r:r/name eq 'PL 承認') or teammembership_association/any(t:t/teamroles_association/any(r:r/name eq 'PL 承認')))"
+                }
+              }
+            },
+            "Set_approval_assignees": {
+              "runAfter": {
+                "Filter_approver_addresses": [
+                  "Succeeded"
+                ]
+              },
+              "type": "SetVariable",
+              "inputs": {
+                "name": "approval_assignees",
+                "value": "@join(union(body('Filter_approver_addresses'), body('Filter_approver_addresses')), ';')"
+              }
+            },
+            "Filter_approver_addresses": {
+              "runAfter": {
+                "Select_approver_addresses": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Query",
+              "inputs": {
+                "from": "@body('Select_approver_addresses')",
+                "where": "@not(empty(item()))"
+              }
+            },
+            "If_no_approvers": {
+              "type": "If",
+              "runAfter": {
+                "Set_approval_assignees": [
+                  "Succeeded"
+                ]
+              },
+              "expression": {
+                "equals": [
+                  "@length(body('Filter_approver_addresses'))",
+                  0
+                ]
+              },
               "actions": {
-                "Read_group_members_again": {
+                "Get_request_no_approvers": {
                   "runAfter": {},
                   "type": "OpenApiConnection",
                   "inputs": {
                     "host": {
-                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365groups",
-                      "connectionName": "shared_office365groups",
-                      "operationId": "ListGroupMembers"
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "GetItem"
                     },
                     "parameters": {
-                      "groupId": "@body('Get_approver_team')?['azureactivedirectoryobjectid']",
-                      "$top": 998
+                      "entityName": "pl_requests",
+                      "recordId": "@body('Get_approval_link')?['_pl_requestlookup_value']",
+                      "$select": "pl_requestid,pl_name,pl_requeststatuscode"
+                    }
+                  }
+                },
+                "If_request_submitted_no_approvers": {
+                  "runAfter": {
+                    "Get_request_no_approvers": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "If",
+                  "expression": {
+                    "equals": [
+                      "@body('Get_request_no_approvers')?['pl_requeststatuscode']",
+                      "提出中"
+                    ]
+                  },
+                  "actions": {
+                    "Cancel_request_no_approvers": {
+                      "runAfter": {},
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "UpdateOnlyRecord"
+                        },
+                        "parameters": {
+                          "entityName": "pl_requests",
+                          "recordId": "@body('Get_approval_link')?['_pl_requestlookup_value']",
+                          "item": {
+                            "pl_requeststatuscode": "取消",
+                            "pl_cancellationreason": "承認者（PL 承認を持つ人）がいないため承認依頼を作れず、自動で取り消しました。管理者に承認者の割り当てを確かめてもらってから、もう一度申請してください。"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  }
+                },
+                "Get_operator_no_approvers": {
+                  "runAfter": {
+                    "If_request_submitted_no_approvers": [
+                      "Succeeded",
+                      "Failed",
+                      "Skipped",
+                      "TimedOut"
+                    ]
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords"
+                    },
+                    "parameters": {
+                      "entityName": "systemusers",
+                      "fetchXml": "<fetch top='1'><entity name='systemuser'><attribute name='internalemailaddress'/><filter><condition attribute='systemuserid' operator='eq-userid'/></filter></entity></fetch>"
+                    }
+                  }
+                },
+                "Notify_operator_no_approvers": {
+                  "runAfter": {
+                    "Get_operator_no_approvers": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                      "connectionName": "shared_office365",
+                      "operationId": "SendEmailV2"
+                    },
+                    "parameters": {
+                      "emailMessage/To": "@{first(body('Get_operator_no_approvers')?['value'])?['internalemailaddress']}",
+                      "emailMessage/Subject": "@concat('[PartnerLedger] 承認者がいないため承認依頼を作れませんでした：', coalesce(body('Get_request_no_approvers')?['pl_name'], ''))",
+                      "emailMessage/Body": "@concat('<p>「PL 承認」のロールを持つ有効な利用者（メールアドレスあり・ゲスト以外）が0人だったため、承認依頼を作りませんでした。</p>', '<p>申請：', replace(replace(replace(coalesce(body('Get_request_no_approvers')?['pl_name'], ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '<br>申請の取消：', if(equals(actions('Cancel_request_no_approvers')?['status'], 'Succeeded'), '取り消しました（申請者は出し直せます）', concat('取り消していません（', coalesce(actions('If_request_submitted_no_approvers')?['status'], ''), ' / ', coalesce(actions('Cancel_request_no_approvers')?['status'], 'スキップ'), '）')), '</p>', '<p>承認者にする人に「PL 承認」を付けてください（チーム経由の場合は、その人に一度アプリを開いてもらいます）。</p>')",
+                      "emailMessage/Importance": "High"
+                    }
+                  }
+                },
+                "End_no_approvers": {
+                  "runAfter": {
+                    "Notify_operator_no_approvers": [
+                      "Succeeded",
+                      "Failed",
+                      "Skipped",
+                      "TimedOut"
+                    ]
+                  },
+                  "type": "Terminate",
+                  "inputs": {
+                    "runStatus": "Failed",
+                    "runError": {
+                      "code": "PartnerLedger.NoApprovers",
+                      "message": "No active PL approver with an email address was found; no approval was created."
                     }
                   }
                 }
               },
-              "runAfter": {
-                "List_approver_members": [
-                  "Succeeded"
-                ]
-              },
               "else": {
                 "actions": {}
-              },
-              "expression": {
-                "equals": [
-                  "@toLower(string(coalesce(outputs('List_approver_members')?['headers']?['x-ms-apihub-cached-response'], '')))",
-                  "true"
-                ]
-              },
-              "type": "If"
+              }
             }
           },
           "runAfter": {
@@ -991,7 +951,7 @@
               {
                 "name": "approval_assignees",
                 "type": "string",
-                "value": "@{trim(coalesce(parameters('pl_ApprovalGroupAddress'),''))}"
+                "value": ""
               }
             ]
           }

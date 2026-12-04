@@ -44,9 +44,9 @@ class ContractVisibilityConfigTests(unittest.TestCase):
         # 契約の変更申請は契約へ関連付ける。編集できるかはプラグインが確認し、ここは部署全体にする。
         self.assertEqual("Local", privileges("PL 利用者").get("prvAppendTopl_Contract"))
 
-    def test_approvers_can_read_contracts_shared_with_the_group(self):
-        # 承認グループ（PL 承認だけを持つ人も）が、グループに共有された契約を読めるようにする。
-        self.assertEqual("Basic", privileges("PL 承認").get("prvReadpl_Contract"))
+    def test_approvers_can_read_all_contracts_through_the_role(self):
+        # 2026-12-04 決定：承認者＝PL 承認を（直接またはチーム経由で）持つ人。保護された共有ではなくロールで全件を読む。
+        self.assertEqual("Global", privileges("PL 承認").get("prvReadpl_Contract"))
         self.assertNotIn("prvWritepl_Contract", privileges("PL 承認"))
 
     def test_administrators_can_read_everything_but_not_edit_more(self):

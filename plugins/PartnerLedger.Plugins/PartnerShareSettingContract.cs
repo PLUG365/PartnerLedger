@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace PartnerLedger.Plugins
 {
@@ -57,6 +58,7 @@ namespace PartnerLedger.Plugins
         ImmutableTarget,
         ProtectedManagementPath,
         LastManagementPath,
+        ApproverSelfGrant,
     }
 
     public sealed class PartnerShareSettingInput
@@ -97,6 +99,8 @@ namespace PartnerLedger.Plugins
         public Guid UserId { get; set; }
         public bool IsApprover { get; set; }
         public PartnerShareAccessLevel? EffectiveAccess { get; set; }
+        /// <summary>呼出者がメンバーであるチーム。承認者の例外で自分のチームへ共有を付けるのを止めるために使う。</summary>
+        public IReadOnlyCollection<Guid> TeamIds { get; set; } = Array.Empty<Guid>();
     }
 
     public sealed class PartnerShareSettingDecision
@@ -119,6 +123,7 @@ namespace PartnerLedger.Plugins
 
     public static class PartnerShareSettingContract
     {
+        internal const string ApproverSelfGrantMessage = "承認者は、編集できない取引先で自分自身や自分が入っているチームに共有を付けられません。この取引先を編集できる人（主担当など）に依頼してください。";
         internal const string CompanyEditRequiredMessage = "閲覧権限では共有設定を変更できません。共有が必要な場合は、この取引先の主担当に依頼してください。";
 
         public const int RequestKeyMaxLength = 200;
@@ -168,6 +173,7 @@ namespace PartnerLedger.Plugins
             if (!callerValidation.IsAllowed) return callerValidation;
             var validation = Validate(input);
             if (!validation.IsAllowed) return validation;
+            if (IsApproverSelfGrant(phase, caller, input)) return PartnerShareSettingDecision.Deny(PartnerShareSettingError.ApproverSelfGrant);
             return AuthorizeManagement(phase, caller);
         }
 
@@ -189,10 +195,12 @@ namespace PartnerLedger.Plugins
             {
                 return PartnerShareSettingDecision.Deny(PartnerShareSettingError.ImmutableTarget);
             }
-            if (!caller.IsApprover && current.IsProtectedManagementPath)
+            // 保護された管理経路は、通常の段階では誰も変更できない（画面と同じ。2026-12-04 監査 高1）。
+            if (current.IsProtectedManagementPath && (!caller.IsApprover || phase == PartnerSharePhase.Ready))
             {
                 return PartnerShareSettingDecision.Deny(PartnerShareSettingError.ProtectedManagementPath);
             }
+            if (IsApproverSelfGrant(phase, caller, desired)) return PartnerShareSettingDecision.Deny(PartnerShareSettingError.ApproverSelfGrant);
             return AuthorizeManagement(phase, caller);
         }
 
@@ -258,6 +266,20 @@ namespace PartnerLedger.Plugins
                 return PartnerShareSettingDecision.Deny(PartnerShareSettingError.CompanyEditRequired);
             }
             return PartnerShareSettingDecision.Allow();
+        }
+
+        /// <summary>
+        /// 承認者の例外（その取引先を編集できなくても共有を管理できる）で、自分本人や自分が入っているチームへ
+        /// 共有を付けるか（2026-12-04 利用者決定：禁止）。取引先を編集できる人は通常の規則で扱い、
+        /// 初期設定の段階（登録時の初期共有）は対象外。
+        /// </summary>
+        private static bool IsApproverSelfGrant(PartnerSharePhase phase, PartnerShareCaller caller, PartnerShareSettingInput target)
+        {
+            if (phase != PartnerSharePhase.Ready || !caller.IsApprover) return false;
+            if (caller.EffectiveAccess == PartnerShareAccessLevel.Write) return false;
+            var principalId = PrincipalId(target);
+            if (target.PrincipalKind == PartnerSharePrincipalKind.User) return principalId == caller.UserId;
+            return caller.TeamIds != null && caller.TeamIds.Contains(principalId);
         }
 
         private static PartnerShareSettingDecision ValidateCaller(PartnerShareCaller caller)

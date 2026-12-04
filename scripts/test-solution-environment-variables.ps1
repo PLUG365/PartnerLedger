@@ -160,32 +160,10 @@ foreach ($roleName in $expectedRoleNames) {
 }
 $approvalFlowPath = Join-Path $solutionRoot 'Workflows\PartnerLedger_ApprovalGroupBridge_v1-01015B03-54B1-F111-AAAC-E4FB1EFF79C7.json'
 $approvalFlow = Get-Content -Raw -Encoding UTF8 -LiteralPath $approvalFlowPath | ConvertFrom-Json
-$approvalFlowParameters = $approvalFlow.properties.definition.parameters
-$approvalAddressParameter = $approvalFlowParameters.PSObject.Properties['pl_ApprovalGroupAddress']
-if ($null -eq $approvalAddressParameter -or
-    $approvalAddressParameter.Value.type -cne 'String' -or
-    $null -ne $approvalAddressParameter.Value.defaultValue -or
-    $approvalAddressParameter.Value.metadata.schemaName -cne 'pl_ApprovalGroupAddress') {
-    throw 'Approval Bridge must declare pl_ApprovalGroupAddress as a String flow parameter without an embedded default value.'
-}
 $bridgeActions = $approvalFlow.properties.definition.actions.Check_pending_approval_link.actions
-$addressGuard = $bridgeActions.Check_approval_group_address
-$guardTerms = @($addressGuard.expression.not.equals)
-if ($addressGuard.type -cne 'If' -or
-    $guardTerms.Count -ne 2 -or
-    $guardTerms[0] -cne "@trim(coalesce(parameters('pl_ApprovalGroupAddress'),''))" -or
-    $guardTerms[1] -cne '' -or
-    $addressGuard.else.actions.Fail_missing_approval_group_address.type -cne 'Terminate' -or
-    $addressGuard.else.actions.Fail_missing_approval_group_address.inputs.runStatus -cne 'Failed' -or
-    $addressGuard.else.actions.Fail_missing_approval_group_address.inputs.runError.code -cne 'PartnerLedger.ApprovalGroupAddressMissing') {
-    throw 'Approval Bridge must fail with a specific Run-history error before creating an Approval when the address is null, empty, or whitespace.'
-}
 $startApproval = $bridgeActions.Start_group_approval
 $requestAfterResponse = $bridgeActions.Get_request_after_response
 $cancelledGuard = $bridgeActions.If_request_cancelled
-# 2026-09-30（ユーザー決定「Bで進めよう」、独立監査後の再計画）：承認依頼は、提出時にサーバーが申請に記録した承認者チーム
-# （pl_approverteamlookup）に紐づくEntraグループのメンバー個人（ゲストを除く）へ割り当てる。アクション可能メッセージは個人の
-# メールボックスだけに対応するため。宛先は最上位の変数に持ち、グループのアドレスで初期化して、読めたときだけ上書きする。
 function Get-RunAfterStatuses($action, [string]$name) {
     if ($null -eq $action -or $null -eq $action.runAfter) { return '' }
     $property = $action.runAfter.PSObject.Properties[$name]
@@ -198,103 +176,73 @@ function Get-RunAfterNames($action) {
 }
 $allStatuses = 'Failed|Skipped|Succeeded|TimedOut'
 $topActions = $approvalFlow.properties.definition.actions
+# 2026-12-04（利用者決定「PL承認を個人や他チームにつけても成立するように」）：承認依頼の宛先は、送る時点で PL 承認を
+# 直接またはチーム経由で持つ、有効な通常の利用者（メールアドレスあり・ゲストを除く）。Microsoft 365 グループのメンバー一覧と、
+# グループのアドレスへの切り替えは使わない。0人なら承認依頼を作らず、既存の「承認依頼を作れなかった」処理で申請を取り消す。
+# 宛先の条件はヘルプの承認者一覧（apps/pc/src/peopleDirectory.ts の approverListFilter）と同じ文字列にする。
+$expectedApproverFilter = "isdisabled eq false and accessmode eq 0 and applicationid eq null and internalemailaddress ne null and not contains(domainname,'#ext#') and (systemuserroles_association/any(r:r/name eq 'PL 承認') or teammembership_association/any(t:t/teamroles_association/any(r:r/name eq 'PL 承認')))"
 $initAssignees = $topActions.Init_approval_assignees
-$approverTeam = $bridgeActions.Get_approver_team
-$approverMembers = $bridgeActions.List_approver_members
-$cachedMembersGate = $bridgeActions.If_member_list_was_cached
-$membersRetry = $cachedMembersGate.actions.Read_group_members_again
-$firstCacheFlag = "toLower(string(coalesce(outputs('List_approver_members')?['headers']?['x-ms-apihub-cached-response'], '')))"
-$retryCacheFlag = "toLower(string(coalesce(outputs('Read_group_members_again')?['headers']?['x-ms-apihub-cached-response'], '')))"
-$expectedMemberSource = "@if(equals($firstCacheFlag, 'true'), if(and(equals(actions('Read_group_members_again')?['status'], 'Succeeded'), equals($retryCacheFlag, 'false'), empty(body('Read_group_members_again')?['@odata.nextLink']), less(length(coalesce(body('Read_group_members_again')?['value'], json('[]'))), 998)), coalesce(body('Read_group_members_again')?['value'], json('[]')), json('[]')), coalesce(body('List_approver_members')?['value'], json('[]')))"
-$filterMembers = $bridgeActions.Filter_approver_members
+$listApprovers = $bridgeActions.List_approvers
 $selectAddresses = $bridgeActions.Select_approver_addresses
-$membersFound = $bridgeActions.If_members_found
-$setAssignees = $membersFound.actions.Set_individual_assignees
-$fallbackCheck = $bridgeActions.Check_assignee_fallback
-$groupAddress = "trim(coalesce(parameters('pl_ApprovalGroupAddress'),''))"
+$setAssignees = $bridgeActions.Set_approval_assignees
+$filterAddresses = $bridgeActions.Filter_approver_addresses
+$noApprovers = $bridgeActions.If_no_approvers
 $operatorFetch = "<fetch top='1'><entity name='systemuser'><attribute name='internalemailaddress'/><filter><condition attribute='systemuserid' operator='eq-userid'/></filter></entity></fetch>"
-if ($null -eq $initAssignees -or $null -eq $approverTeam -or $null -eq $approverMembers -or $null -eq $filterMembers -or
-    $null -eq $selectAddresses -or $null -eq $membersFound -or $null -eq $setAssignees -or $null -eq $fallbackCheck -or
+$bridgeActionsJson = $topActions | ConvertTo-Json -Depth 100 -Compress
+if ($null -eq $initAssignees -or $null -eq $listApprovers -or $null -eq $selectAddresses -or $null -eq $setAssignees -or $null -eq $filterAddresses -or $null -eq $noApprovers -or
     $null -ne $approvalFlow.properties.definition.parameters.PSObject.Properties['pl_ApproverTeamId'] -or
     $initAssignees.type -cne 'InitializeVariable' -or
     @($initAssignees.inputs.variables).Count -ne 1 -or
     $initAssignees.inputs.variables[0].name -cne 'approval_assignees' -or
     $initAssignees.inputs.variables[0].type -cne 'string' -or
-    $initAssignees.inputs.variables[0].value -cne "@{$groupAddress}" -or
+    $initAssignees.inputs.variables[0].value -cne '' -or
     (Get-RunAfterNames $initAssignees) -cne '' -or
     (Get-RunAfterNames $topActions.Check_pending_approval_link) -cne 'Get_approval_link|Init_approval_assignees' -or
     (Get-RunAfterStatuses $topActions.Check_pending_approval_link 'Init_approval_assignees') -cne 'Succeeded' -or
-    $bridgeActions.Get_request.inputs.parameters.'$select' -notmatch '_pl_approverteamlookup_value' -or
-    $approverTeam.inputs.host.operationId -cne 'GetItem' -or
-    $approverTeam.inputs.parameters.entityName -cne 'teams' -or
-    $approverTeam.inputs.parameters.recordId -cne "@body('Get_request')?['_pl_approverteamlookup_value']" -or
-    $approverTeam.inputs.parameters.'$select' -cne 'azureactivedirectoryobjectid' -or
-    (Get-RunAfterNames $approverTeam) -cne 'Get_request' -or
-    (Get-RunAfterStatuses $approverTeam 'Get_request') -cne 'Succeeded' -or
-    $approverMembers.inputs.host.connectionName -cne 'shared_office365groups' -or
-    $approverMembers.inputs.host.operationId -cne 'ListGroupMembers' -or
-    $approverMembers.inputs.parameters.groupId -cne "@body('Get_approver_team')?['azureactivedirectoryobjectid']" -or
-    [int]$approverMembers.inputs.parameters.'$top' -ne 999 -or
-    (Get-RunAfterNames $approverMembers) -cne 'Get_approver_team' -or
-    (Get-RunAfterStatuses $approverMembers 'Get_approver_team') -cne 'Succeeded' -or
-    $cachedMembersGate.type -cne 'If' -or
-    $cachedMembersGate.expression.equals[0] -cne "@$firstCacheFlag" -or
-    $cachedMembersGate.expression.equals[1] -cne 'true' -or
-    (Get-RunAfterNames $cachedMembersGate) -cne 'List_approver_members' -or
-    (Get-RunAfterStatuses $cachedMembersGate 'List_approver_members') -cne 'Succeeded' -or
-    $membersRetry.inputs.host.connectionName -cne $approverMembers.inputs.host.connectionName -or
-    $membersRetry.inputs.host.operationId -cne 'ListGroupMembers' -or
-    $membersRetry.inputs.parameters.groupId -cne $approverMembers.inputs.parameters.groupId -or
-    [int]$membersRetry.inputs.parameters.'$top' -ne 998 -or
-    $filterMembers.type -cne 'Query' -or
-    $filterMembers.inputs.from -cne $expectedMemberSource -or
-    # ゲスト（UPNに#EXT#）はDataverseのチーム（メンバーシップの種類「メンバー」）に入らず、申請を開けないので除く。
-    $filterMembers.inputs.where -cne "@and(not(contains(toLower(coalesce(item()?['userPrincipalName'], '')), '#ext#')), not(empty(coalesce(item()?['mail'], item()?['userPrincipalName'], ''))))" -or
-    (Get-RunAfterNames $filterMembers) -cne 'If_member_list_was_cached' -or
-    (Get-RunAfterStatuses $filterMembers 'If_member_list_was_cached') -cne 'Failed|Succeeded|TimedOut' -or
+    $listApprovers.inputs.host.connectionName -cne 'shared_commondataserviceforapps' -or
+    $listApprovers.inputs.host.operationId -cne 'ListRecords' -or
+    $listApprovers.inputs.parameters.entityName -cne 'systemusers' -or
+    $listApprovers.inputs.parameters.'$filter' -cne $expectedApproverFilter -or
+    $listApprovers.inputs.parameters.'$select' -cne 'systemuserid,internalemailaddress' -or
+    (Get-RunAfterNames $listApprovers) -cne '' -or
     $selectAddresses.type -cne 'Select' -or
-    $selectAddresses.inputs.from -cne "@body('Filter_approver_members')" -or
-    $selectAddresses.inputs.select -cne "@toLower(coalesce(item()?['mail'], item()?['userPrincipalName']))" -or
-    (Get-RunAfterStatuses $selectAddresses 'Filter_approver_members') -cne 'Succeeded' -or
-    # 変数の上書きの中で同じ変数は読めないので、1人以上いるときだけ条件の中で上書きする。
-    $membersFound.type -cne 'If' -or
-    $membersFound.expression.greater[0] -cne "@length(body('Select_approver_addresses'))" -or
-    [int]$membersFound.expression.greater[1] -ne 0 -or
-    (Get-RunAfterNames $membersFound) -cne 'Select_approver_addresses' -or
-    (Get-RunAfterStatuses $membersFound 'Select_approver_addresses') -cne 'Succeeded' -or
-    ($null -ne $membersFound.PSObject.Properties['else'] -and @($membersFound.else.actions.PSObject.Properties).Count -ne 0) -or
+    $selectAddresses.inputs.from -cne "@coalesce(body('List_approvers')?['value'], json('[]'))" -or
+    $selectAddresses.inputs.select -cne "@toLower(trim(coalesce(item()?['internalemailaddress'], '')))" -or
+    (Get-RunAfterNames $selectAddresses) -cne 'List_approvers' -or
+    (Get-RunAfterStatuses $selectAddresses 'List_approvers') -cne 'Succeeded' -or
     $setAssignees.type -cne 'SetVariable' -or
     $setAssignees.inputs.name -cne 'approval_assignees' -or
-    $setAssignees.inputs.value -cne "@join(union(body('Select_approver_addresses'), body('Select_approver_addresses')), ';')" -or
-    $approvalFlow.properties.connectionReferences.shared_office365groups.connection.connectionReferenceLogicalName -cne 'pl_office365groups' -or
-    $approvalFlow.properties.connectionReferences.shared_office365groups.api.name -cne 'shared_office365groups') {
-    throw 'Approval Bridge must assign the approval to the non-guest members of the request''s approver team group and keep the group address when the members cannot be read.'
-}
-# グループあてに戻ったときは、運用管理者（Dataverse接続のアカウント）へ既存のOutlook接続で知らせる。失敗しても承認依頼は止めない。
-$fallbackTerms = @($fallbackCheck.expression.equals)
-$fallbackOperator = $fallbackCheck.actions.Get_operator_for_fallback
-$fallbackNotify = $fallbackCheck.actions.Notify_operator_group_fallback
-if ($fallbackCheck.type -cne 'If' -or
-    (Get-RunAfterNames $fallbackCheck) -cne 'If_members_found' -or
-    (Get-RunAfterStatuses $fallbackCheck 'If_members_found') -cne $allStatuses -or
-    $fallbackTerms.Count -ne 2 -or
-    $fallbackTerms[0] -cne "@variables('approval_assignees')" -or
-    $fallbackTerms[1] -cne "@$groupAddress" -or
-    $null -eq $fallbackOperator -or $null -eq $fallbackNotify -or
-    $fallbackOperator.inputs.host.operationId -cne 'ListRecords' -or
-    $fallbackOperator.inputs.parameters.entityName -cne 'systemusers' -or
-    $fallbackOperator.inputs.parameters.fetchXml -cne $operatorFetch -or
-    $fallbackNotify.inputs.host.connectionName -cne 'shared_office365' -or
-    $fallbackNotify.inputs.host.operationId -cne 'SendEmailV2' -or
-    $fallbackNotify.inputs.parameters.'emailMessage/To' -cne "@{first(body('Get_operator_for_fallback')?['value'])?['internalemailaddress']}" -or
-    (Get-RunAfterStatuses $fallbackNotify 'Get_operator_for_fallback') -cne 'Succeeded' -or
-    ($null -ne $fallbackCheck.PSObject.Properties['else'] -and @($fallbackCheck.else.actions.PSObject.Properties).Count -ne 0)) {
-    throw 'Approval Bridge must email the operator when the approval falls back to the group address, without blocking the approval.'
+    # 空のメールアドレスは宛先にも人数にも数えない。
+    $filterAddresses.type -cne 'Query' -or
+    $filterAddresses.inputs.from -cne "@body('Select_approver_addresses')" -or
+    $filterAddresses.inputs.where -cne '@not(empty(item()))' -or
+    (Get-RunAfterStatuses $filterAddresses 'Select_approver_addresses') -cne 'Succeeded' -or
+    $setAssignees.inputs.value -cne "@join(union(body('Filter_approver_addresses'), body('Filter_approver_addresses')), ';')" -or
+    (Get-RunAfterStatuses $setAssignees 'Filter_approver_addresses') -cne 'Succeeded' -or
+    # 0人は明示の条件で分け、提出中なら理由付きで取り消し、運用管理者へ知らせて失敗で終える（承認の作成側の挙動には頼らない）。
+    $noApprovers.type -cne 'If' -or
+    $noApprovers.expression.equals[0] -cne "@length(body('Filter_approver_addresses'))" -or
+    [int]$noApprovers.expression.equals[1] -ne 0 -or
+    (Get-RunAfterStatuses $noApprovers 'Set_approval_assignees') -cne 'Succeeded' -or
+    $noApprovers.actions.If_request_submitted_no_approvers.expression.equals[1] -cne '提出中' -or
+    $noApprovers.actions.If_request_submitted_no_approvers.actions.Cancel_request_no_approvers.inputs.parameters.item.pl_requeststatuscode -cne '取消' -or
+    $noApprovers.actions.Notify_operator_no_approvers.inputs.host.operationId -cne 'SendEmailV2' -or
+    $noApprovers.actions.End_no_approvers.type -cne 'Terminate' -or
+    $noApprovers.actions.End_no_approvers.inputs.runError.code -cne 'PartnerLedger.NoApprovers' -or
+    (Get-RunAfterStatuses $noApprovers.actions.End_no_approvers 'Notify_operator_no_approvers') -cne $allStatuses -or
+    $null -ne $bridgeActions.PSObject.Properties['Require_at_least_one_approver'] -or
+    # 旧方式（承認チーム→グループのメンバー→グループのアドレス）が残っていない。
+    $null -ne $bridgeActions.PSObject.Properties['Get_approver_team'] -or
+    $null -ne $bridgeActions.PSObject.Properties['List_approver_members'] -or
+    $null -ne $bridgeActions.PSObject.Properties['Check_assignee_fallback'] -or
+    $null -ne $bridgeActions.PSObject.Properties['Check_approval_group_address'] -or
+    $bridgeActionsJson -match 'pl_ApprovalGroupAddress' -or
+    $bridgeActionsJson -match 'ListGroupMembers') {
+    throw 'Approval Bridge must assign the approval to the active PL 承認 holders (direct or via a team) and must not fall back to the group address.'
 }
 if ($startApproval.inputs.parameters.'WebhookApprovalCreationInput/assignedTo' -cne "@variables('approval_assignees')" -or
-    (Get-RunAfterNames $startApproval) -cne 'Check_approval_group_address|Check_assignee_fallback|Compose_app_link|Get_request|Get_submission_version' -or
-    (Get-RunAfterStatuses $startApproval 'Check_assignee_fallback') -cne $allStatuses -or
-    (Get-RunAfterStatuses $startApproval 'Check_approval_group_address') -cne 'Succeeded' -or
+    (Get-RunAfterNames $startApproval) -cne 'Compose_app_link|Get_request|Get_submission_version|If_no_approvers' -or
+    (Get-RunAfterStatuses $startApproval 'If_no_approvers') -cne 'Succeeded' -or
     (Get-RunAfterStatuses $startApproval 'Compose_app_link') -cne 'Succeeded' -or
     (Get-RunAfterStatuses $startApproval 'Get_request') -cne 'Succeeded' -or
     (Get-RunAfterStatuses $startApproval 'Get_submission_version') -cne 'Succeeded' -or
@@ -304,7 +252,7 @@ if ($startApproval.inputs.parameters.'WebhookApprovalCreationInput/assignedTo' -
     throw 'Approval Bridge must use the resolved assignees and keep result processing behind successful approval creation and a fresh request read.'
 }
 # 承認依頼を作れなかった（承認の作成・待機が失敗した）ら、申請がまだ提出中なら理由付きで取り消し、運用管理者へ知らせて実行を失敗で終える。
-# 失敗時の処理はスコープにまとめ、作成・待機が失敗したときだけ入る（成功の経路でスキップが連鎖して動かないように）。
+# 失敗時の処理はスコープにまとめ、作成・待機が失敗したときだけ入る（前段の読取失敗やスキップでは申請を取り消さない。2026-12-04 監査 高3）。
 $failureScope = $bridgeActions.Handle_approval_not_created
 $requestAfterFailure = $failureScope.actions.Get_request_after_failure
 $failureGuard = $failureScope.actions.If_request_submitted_after_failure

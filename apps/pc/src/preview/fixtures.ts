@@ -273,7 +273,7 @@ export const tables: Record<string, Row[]> = {
   teams: [
     ...teams.map(t => ({ teamid: t.id, name: t.name, teamtype: t.type, azureactivedirectoryobjectid: id(130 + Number(t.id.slice(-2))) })),
     { teamid: id(54), name: '所有者チーム（共有先に出ない）', teamtype: 0, azureactivedirectoryobjectid: null },
-    { teamid: id(55), name: '承認グループ（見本）', teamtype: 3, azureactivedirectoryobjectid: id(155), __approverteam: true },
+    { teamid: id(55), name: '承認グループ（見本）', teamtype: 3, azureactivedirectoryobjectid: id(155) },
   ],
   pl_partners: partners,
   pl_contacts: contacts,

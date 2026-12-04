@@ -2,7 +2,7 @@
 <Role id="{ef3293af-0aae-f111-aaac-e4fb1eff79c7}" name="PL 承認" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <IsCustomizable>1</IsCustomizable>
   <IsAutoAssigned>0</IsAutoAssigned>
-  <Description>PartnerLedger専用。PL 承認。今回の初期適用ではユーザー／チームへ割り当てない。</Description>
+  <Description>PartnerLedger専用。承認者のロール。ユーザーへ直接でもチーム経由でも付けられる。申請の承認・すべての取引先などの閲覧・共有の管理。</Description>
   <RolePrivileges>
     <RolePrivilege name="prvAppendpl_BulletinPost" level="Basic" />
     <RolePrivilege name="prvAppendpl_PartnerShareSetting" level="Basic" />
@@ -13,13 +13,13 @@
     <RolePrivilege name="prvCreatepl_BulletinPost" level="Basic" />
     <RolePrivilege name="prvCreatepl_PartnerShareSetting" level="Basic" />
     <RolePrivilege name="prvReadpl_ApprovalLink" level="Basic" />
-    <RolePrivilege name="prvReadpl_BulletinPost" level="Basic" />
-    <RolePrivilege name="prvReadpl_Contact" level="Basic" />
-    <RolePrivilege name="prvReadpl_Contract" level="Basic" />
-    <RolePrivilege name="prvReadpl_Partner" level="Basic" />
-    <RolePrivilege name="prvReadpl_PartnerShareSetting" level="Basic" />
+    <RolePrivilege name="prvReadpl_BulletinPost" level="Global" />
+    <RolePrivilege name="prvReadpl_Contact" level="Global" />
+    <RolePrivilege name="prvReadpl_Contract" level="Global" />
+    <RolePrivilege name="prvReadpl_Partner" level="Global" />
+    <RolePrivilege name="prvReadpl_PartnerShareSetting" level="Global" />
     <RolePrivilege name="prvReadpl_Request" level="Global" />
     <RolePrivilege name="prvReadpl_SubmissionVersion" level="Global" />
-    <RolePrivilege name="prvWritepl_PartnerShareSetting" level="Basic" />
+    <RolePrivilege name="prvWritepl_PartnerShareSetting" level="Global" />
   </RolePrivileges>
 </Role>

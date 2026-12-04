@@ -294,26 +294,9 @@ namespace PartnerLedger.Plugins
                    || (fault.Detail?.Message ?? string.Empty).IndexOf("missing prv", StringComparison.OrdinalIgnoreCase) >= 0);
 
         public static bool IsAdministrator(IOrganizationService service, Guid userId)
-        {
-            try
-            {
-                var query = new QueryExpression("role")
-                {
-                    ColumnSet = new ColumnSet("name"),
-                };
-                var userRoleLink = query.AddLink("systemuserroles", "roleid", "roleid");
-                userRoleLink.LinkCriteria.AddCondition("systemuserid", ConditionOperator.Equal, userId);
-                return service.RetrieveMultiple(query)
-                    .Entities
-                    .Select(role => role.GetAttributeValue<string>("name"))
-                    .Any(ApprovalCancellationContract.IsAllowedAdministratorRole);
-            }
-            catch (Exception)
-            {
-                // Authorization must fail closed when the role relationship cannot be read.
-                return false;
-            }
-        }
+            // 直接・チーム経由のどちらで持っていても管理者（2026-12-04 決定）。読めなければ管理者ではない側に倒す。
+            => PartnerLedgerRoleMembership.HoldsAnyRoleOrFalse(
+                service, userId, ApprovalCancellationContract.IsAllowedAdministratorRole);
 
         private static string BuildAuditReason(ApprovalRequestStatus previousStatus, string actor, string reason)
         {

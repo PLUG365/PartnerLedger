@@ -67,3 +67,23 @@ export function createPartnerSharePrincipalDirectoryApi(invoker: PartnerSharePri
     },
   }
 }
+
+/**
+ * 承認者の例外（その取引先を編集できないが、承認者なので共有を管理できる）で操作しているときに、
+ * 自分本人・自分が入っているチームかどうか。サーバーはこの相手への共有の追加・変更を拒否する（2026-12-04 利用者決定）。
+ */
+export function isApproverSelfPrincipal(
+  principal: {kind: PartnerSharePrincipalKind; id: string},
+  currentUserId: string | undefined,
+  ownTeamIds: readonly string[],
+): boolean {
+  const id = principal.id.toLowerCase()
+  if (principal.kind === 'User') return Boolean(currentUserId) && id === currentUserId!.toLowerCase()
+  return ownTeamIds.some(teamId => teamId.toLowerCase() === id)
+}
+
+/** 自分が入っているチームを読むための条件。 */
+export function ownTeamsFilter(systemUserId: string): string {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(systemUserId)) throw new PartnerSharePrincipalDirectoryError('利用者の指定が不正です。')
+  return `teammembership_association/any(u:u/systemuserid eq ${systemUserId})`
+}

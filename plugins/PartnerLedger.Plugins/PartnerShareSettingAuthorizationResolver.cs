@@ -7,8 +7,8 @@ namespace PartnerLedger.Plugins
 {
     /// <summary>
     /// 標準共有設定CRUDの呼出者を、Dataverseの実際の主体・行権限から解決する。
-    /// 承認者判定は、登録ステップの設定で指定された専用Teamのmembershipだけを使い、
-    /// クライアント入力や表示上のRole名は認可根拠にしない。
+    /// 承認者判定は、PL 承認のロールを直接またはチーム経由で持つかをサーバーで調べる（2026-12-04 決定）。
+    /// クライアント入力は認可根拠にしない。
     /// </summary>
     public static class PartnerShareSettingAuthorizationResolver
     {
@@ -16,16 +16,14 @@ namespace PartnerLedger.Plugins
             IOrganizationService initiatingUserService,
             IOrganizationService executionService,
             Guid initiatingUserId,
-            Guid partnerId,
-            Guid approverTeamId)
+            Guid partnerId)
         {
             if (initiatingUserService == null) throw new ArgumentNullException(nameof(initiatingUserService));
             if (executionService == null) throw new ArgumentNullException(nameof(executionService));
             if (initiatingUserId == Guid.Empty) throw new InvalidPluginExecutionException("共有設定のInitiatingUserがありません。");
             if (partnerId == Guid.Empty) throw new InvalidPluginExecutionException("共有設定の取引先がありません。");
 
-            var isApprover = approverTeamId != Guid.Empty
-                && IsTeamMember(executionService, approverTeamId, initiatingUserId);
+            var isApprover = PartnerLedgerRoleMembership.IsApprover(executionService, initiatingUserId);
             var rights = RetrievePrincipalAccess(initiatingUserService, partnerId, initiatingUserId);
 
             return new PartnerShareCaller
@@ -33,25 +31,11 @@ namespace PartnerLedger.Plugins
                 UserId = initiatingUserId,
                 IsApprover = isApprover,
                 EffectiveAccess = ToEffectiveAccess(rights),
+                // 承認者が自分のチームへ共有を付けるのを止めるため（2026-12-04）。読めなければ例外で保存を止める。
+                TeamIds = isApprover
+                    ? PartnerLedgerRoleMembership.TeamIds(executionService, initiatingUserId)
+                    : Array.Empty<Guid>(),
             };
-        }
-
-        public static bool IsTeamMember(
-            IOrganizationService service,
-            Guid teamId,
-            Guid userId)
-        {
-            if (service == null) throw new ArgumentNullException(nameof(service));
-            if (teamId == Guid.Empty || userId == Guid.Empty) return false;
-
-            var query = new QueryExpression("teammembership")
-            {
-                ColumnSet = new ColumnSet(false),
-                TopCount = 1,
-            };
-            query.Criteria.AddCondition("teamid", ConditionOperator.Equal, teamId);
-            query.Criteria.AddCondition("systemuserid", ConditionOperator.Equal, userId);
-            return service.RetrieveMultiple(query).Entities.Count > 0;
         }
 
         public static AccessRights RetrievePrincipalAccess(

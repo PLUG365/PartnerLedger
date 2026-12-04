@@ -254,6 +254,20 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
+        public void PL利用者をチーム経由で持つ利用者も照会できる()
+        {
+            // 2026-12-04 決定：ロールは直接でもチーム経由でも同じに扱う。
+            var (_, systemService) = CreateServices(grantRole: false);
+            var roleId = Guid.NewGuid();
+            var teamId = Guid.NewGuid();
+            systemService.Seed(new Entity("role", roleId) { ["roleid"] = roleId, ["name"] = "PL 利用者" });
+            systemService.Seed(new Entity("teamroles", Guid.NewGuid()) { ["roleid"] = roleId, ["teamid"] = teamId });
+            systemService.Seed(new Entity("teammembership", Guid.NewGuid()) { ["teamid"] = teamId, ["systemuserid"] = CallerId });
+
+            Assert.True(PartnerDuplicateCheckContract.IsAuthorizedCaller(systemService, CallerId));
+        }
+
+        [Fact]
         public void 短すぎる入力や空入力は列挙対策として拒否する()
         {
             var (userService, systemService) = CreateServices();

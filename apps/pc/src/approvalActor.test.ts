@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { administratorFilter, approvalAdministratorRoleNames, approvalCancellationAction, loadApprovalActor, selfFilter, type ApprovalActor } from './approvalActor'
+import { roleHolderFilter } from './peopleDirectory'
 
 const me = '11111111-1111-4111-8111-111111111111'
 const someoneElse = '22222222-2222-4222-8222-222222222222'
@@ -39,11 +40,12 @@ describe('取消・取下げボタンの表示判定', () => {
 describe('操作している本人の読込', () => {
   it('管理者ロールの名前はサーバーの照合と同じ3つに固定する', () => {
     expect([...approvalAdministratorRoleNames]).toEqual(['PL システム管理', 'システム管理者', 'System Administrator'])
-    expect(administratorFilter(me)).toBe(`systemuserid eq ${me} and systemuserroles_association/any(r:r/name eq 'PL システム管理' or r/name eq 'システム管理者' or r/name eq 'System Administrator')`)
+    // 2026-12-04 決定：チーム経由で持つ管理者ロールも数える（サーバーの判定と同じ）。
+    expect(administratorFilter(me)).toBe(`systemuserid eq ${me} and ${roleHolderFilter([...approvalAdministratorRoleNames])}`)
     expect(selfFilter(objectId)).toBe(`azureactivedirectoryobjectid eq ${objectId}`)
   })
 
-  it('本人のIDと、直接割り当てた管理者ロールの有無を読む', async () => {
+  it('本人のIDと、管理者ロール（直接・チーム経由）の有無を読む', async () => {
     const query = vi.fn(async (filter: string) => filter.startsWith('azureactivedirectoryobjectid')
       ? {success: true, data: [{systemuserid: me}]}
       : {success: true, data: [{systemuserid: me}]})

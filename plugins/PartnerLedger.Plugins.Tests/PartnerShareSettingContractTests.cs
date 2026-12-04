@@ -320,6 +320,93 @@ namespace PartnerLedger.Plugins.Tests
             Assert.False(PartnerShareSettingContract.IsSameRequest(current, UserInput()));
         }
 
+        // 2026-12-04 利用者決定：承認者の例外で、自分本人・自分が入っているチームへ共有を付けることは禁止。
+        private static PartnerShareSettingInput TeamInput(Guid teamId, PartnerShareAccessLevel access, string key)
+            => new PartnerShareSettingInput
+            {
+                PartnerId = PartnerId,
+                PrincipalKind = PartnerSharePrincipalKind.Team,
+                TeamId = teamId,
+                AccessLevel = access,
+                RequestKey = key,
+            };
+
+        private static PartnerShareCaller ReadOnlyApprover(params Guid[] teamIds)
+            => new PartnerShareCaller { UserId = UserA, IsApprover = true, EffectiveAccess = PartnerShareAccessLevel.Read, TeamIds = teamIds };
+
+        [Fact]
+        public void 閲覧だけの承認者は自分本人に共有を追加できない()
+        {
+            foreach (var access in new[] { PartnerShareAccessLevel.Write, PartnerShareAccessLevel.Read })
+            {
+                Assert.Equal(PartnerShareSettingError.ApproverSelfGrant,
+                    PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.Ready, ReadOnlyApprover(), UserInput(userId: UserA, access: access, key: "self")).Error);
+            }
+            // 共有されていない（実効権限なし）承認者も同じ。
+            var noAccess = new PartnerShareCaller { UserId = UserA, IsApprover = true };
+            Assert.Equal(PartnerShareSettingError.ApproverSelfGrant,
+                PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.Ready, noAccess, UserInput(userId: UserA, access: PartnerShareAccessLevel.Write, key: "self")).Error);
+        }
+
+        [Fact]
+        public void 閲覧だけの承認者は自分が入っているチームに共有を追加できない()
+        {
+            Assert.Equal(PartnerShareSettingError.ApproverSelfGrant,
+                PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.Ready, ReadOnlyApprover(TeamA), TeamInput(TeamA, PartnerShareAccessLevel.Write, "own-team")).Error);
+            // 入っていないチームへは付けられる。
+            Assert.True(PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.Ready, ReadOnlyApprover(), TeamInput(TeamA, PartnerShareAccessLevel.Write, "other-team")).IsAllowed);
+        }
+
+        [Fact]
+        public void 閲覧だけの承認者は自分の閲覧の共有を編集へ上げられない()
+        {
+            var own = Record(Guid.NewGuid(), UserA, UserB, access: PartnerShareAccessLevel.Read);
+
+            Assert.Equal(PartnerShareSettingError.ApproverSelfGrant,
+                PartnerShareSettingContract.AuthorizeUpdate(PartnerSharePhase.Ready, ReadOnlyApprover(), own, UserInput(userId: UserA, access: PartnerShareAccessLevel.Write, key: "self-up")).Error);
+        }
+
+        [Fact]
+        public void 閲覧だけの承認者もほかの人への編集の共有は付けられる()
+        {
+            Assert.True(PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.Ready, ReadOnlyApprover(TeamA), UserInput(userId: UserB, access: PartnerShareAccessLevel.Write, key: "other")).IsAllowed);
+            var other = Record(Guid.NewGuid(), UserB, UserA, access: PartnerShareAccessLevel.Read);
+            Assert.True(PartnerShareSettingContract.AuthorizeUpdate(PartnerSharePhase.Ready, ReadOnlyApprover(), other, UserInput(userId: UserB, access: PartnerShareAccessLevel.Write, key: "other-up")).IsAllowed);
+        }
+
+        [Fact]
+        public void 閲覧だけの承認者も自分の共有の取消はできる()
+        {
+            var own = Record(Guid.NewGuid(), UserA, UserB, access: PartnerShareAccessLevel.Read);
+
+            Assert.True(PartnerShareSettingContract.AuthorizeRevoke(PartnerSharePhase.Ready, ReadOnlyApprover(), own, new[] { own }).IsAllowed);
+        }
+
+        [Fact]
+        public void 取引先を編集できる人は承認者でも自分への共有の規則が今までどおり()
+        {
+            var editorApprover = new PartnerShareCaller { UserId = UserA, IsApprover = true, EffectiveAccess = PartnerShareAccessLevel.Write, TeamIds = new[] { TeamA } };
+
+            Assert.True(PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.Ready, editorApprover, TeamInput(TeamA, PartnerShareAccessLevel.Write, "editor-team")).IsAllowed);
+        }
+
+        [Fact]
+        public void 初期設定の段階では承認者の自分への共有の規則は効かない()
+        {
+            // 登録時の初期共有（承認チームへの閲覧）は、登録者が承認チームに入っていても作れなければならない。
+            Assert.True(PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.InitialSetup, ReadOnlyApprover(TeamA), TeamInput(TeamA, PartnerShareAccessLevel.Read, "initial")).IsAllowed);
+        }
+
+        [Fact]
+        public void 通常の段階では保護された管理経路を承認者も変更できない()
+        {
+            // 画面では変更できない共有。承認者が API から編集へ上げる経路を塞ぐ（2026-12-04 監査 高1）。
+            var current = Record(Guid.NewGuid(), UserB, UserB, protectedPath: true, access: PartnerShareAccessLevel.Read);
+
+            Assert.Equal(PartnerShareSettingError.ProtectedManagementPath,
+                PartnerShareSettingContract.AuthorizeUpdate(PartnerSharePhase.Ready, Approver(), current, UserInput(userId: UserB, access: PartnerShareAccessLevel.Write, key: "protected-up")).Error);
+        }
+
         private static PartnerShareCaller Member(Guid userId, PartnerShareAccessLevel? access)
             => new PartnerShareCaller { UserId = userId, EffectiveAccess = access };
     }

@@ -14,7 +14,8 @@ import {VStack} from '@astryxdesign/core/VStack'
 import {dataversePartnerSharePrincipalDirectoryApi} from '../../dataversePartnerSharePrincipalDirectoryApi'
 import {dataversePartnerShareSettingApi} from '../../dataversePartnerShareSettingApi'
 import {createPartnerShareSettingRequestKey, PartnerShareSettingApiError, type PartnerShareAccessLevel, type PartnerShareSettingApi} from '../../partnerShareSettingApi'
-import type {PartnerSharePrincipal, PartnerSharePrincipalDirectoryApi} from '../../partnerSharePrincipalDirectory'
+import {isApproverSelfPrincipal, ownTeamsFilter, type PartnerSharePrincipal, type PartnerSharePrincipalDirectoryApi} from '../../partnerSharePrincipalDirectory'
+import {TeamsService} from '../../generated/services/TeamsService'
 import type {PartnerShareSettingReadApi, PartnerShareSettingView} from '../../partnerShareSettingReadModel'
 import {AsyncOperationOverlay} from '../../AsyncOperationOverlay'
 import {Loading} from '../shared/components'
@@ -22,7 +23,7 @@ import {type PartnerSharePrincipalLoadState, PartnerPrincipalCombobox} from './P
 import {PersonName} from '../shared/PersonName'
 import {useRecordWritePermission} from '../../dataverseRecordAccess'
 import {SystemusersService} from '../../generated/services/SystemusersService'
-import {teamMemberFilter} from '../../peopleDirectory'
+import {APPROVER_ROLE_NAME, roleHolderFilter} from '../../peopleDirectory'
 import {isDataverseGuid} from '../../dataverseIds'
 import {PermissionNotice} from '../shared/PermissionNotice'
 
@@ -68,21 +69,20 @@ export function LivePartnerShareSettingsPanel({partnerId, currentUserId, api, wr
 
   // 取消済み行は監査・再照合のためDataverseに残すが、現在の共有先一覧には表示しない。
   const settings = state.status === 'ready' ? state.settings.filter(setting => setting.status === 'Active') : []
-  const protectedGroups = settings.filter(setting => setting.isProtectedManagementPath && setting.principalKind === 'Team')
-  const approvalGroupId = protectedGroups.length === 1 ? protectedGroups[0].principalId : undefined
-  const membershipKey = approvalGroupId && currentUserId && isDataverseGuid(currentUserId) ? `${currentUserId}/${approvalGroupId}/${refreshToken}` : undefined
+  // 承認者（PL 承認を直接またはチーム経由で持つ人）は、閲覧だけの取引先でも共有を管理できる（2026-12-04 決定、サーバーと同じ判定）。
+  const membershipKey = currentUserId && isDataverseGuid(currentUserId) ? `${currentUserId}/${refreshToken}` : undefined
   useEffect(() => {
-    if (!membershipKey || !currentUserId || !approvalGroupId || companyAccess === 'write') return
+    if (!membershipKey || !currentUserId || companyAccess === 'write') return
     let current = true
     void SystemusersService.getAll({
       select: ['systemuserid'],
-      filter: `systemuserid eq ${currentUserId} and ${teamMemberFilter(approvalGroupId)}`,
+      filter: `systemuserid eq ${currentUserId} and ${roleHolderFilter([APPROVER_ROLE_NAME])}`,
       top: 1,
     }).then(result => {
       if (current) setMembership({key: membershipKey, member: result.success && Array.isArray(result.data) ? result.data.some(user => user.systemuserid.toLowerCase() === currentUserId.toLowerCase()) : undefined})
     }).catch(() => { if (current) setMembership({key: membershipKey, member: undefined}) })
     return () => { current = false }
-  }, [membershipKey, currentUserId, approvalGroupId, companyAccess])
+  }, [membershipKey, currentUserId, companyAccess])
   const member = membershipKey && membership?.key === membershipKey ? membership.member : undefined
   const canManageSharing = companyAccess === 'write' || member === true
   const isCheckingSharing = companyAccess === 'checking' || state.status === 'loading'
@@ -93,6 +93,21 @@ export function LivePartnerShareSettingsPanel({partnerId, currentUserId, api, wr
     : isCheckingSharing ? '共有を管理できるか確認しています…'
       : isSharingUnknown ? '共有を管理できるか確認できませんでした。権限を再確認してください。'
         : '共有設定は閲覧専用です。共有が必要な場合は、この取引先の主担当に依頼してください。'
+  // 承認者の例外だけで管理しているときは、自分本人と自分が入っているチームへの共有を付けられない（サーバーと同じ。2026-12-04）。
+  const viaApproverOnly = companyAccess !== 'write' && member === true
+  const [ownTeamIds, setOwnTeamIds] = useState<string[]>([])
+  useEffect(() => {
+    if (!viaApproverOnly || !currentUserId || !isDataverseGuid(currentUserId)) return
+    let current = true
+    void TeamsService.getAll({select: ['teamid'], filter: ownTeamsFilter(currentUserId)})
+      .then(result => { if (current && result.success && Array.isArray(result.data)) setOwnTeamIds(result.data.map(team => team.teamid)) })
+      .catch(() => undefined)
+    return () => { current = false }
+  }, [viaApproverOnly, currentUserId])
+  const isSelf = (principal: {kind: 'User' | 'Team'; id: string}) => viaApproverOnly && isApproverSelfPrincipal(principal, currentUserId, ownTeamIds)
+  const visiblePrincipalState: PartnerSharePrincipalLoadState = principalState.status === 'ready'
+    ? {...principalState, principals: principalState.principals.filter(principal => !isSelf(principal))}
+    : principalState
   const activeCount = settings.length
   const canSelectPrincipal = canManageSharing && canAppendTo === true
   const canCreate = canSelectPrincipal && state.status === 'ready' && principalState.status === 'ready' && Boolean(selectedPrincipal) && !busyKey
@@ -200,6 +215,8 @@ export function LivePartnerShareSettingsPanel({partnerId, currentUserId, api, wr
               const protectedPath = setting.isProtectedManagementPath
               const unmanagedPath = !setting.isManagedProjection
               const disabled = !active || protectedPath || unmanagedPath || Boolean(busyKey)
+              // 自分の共有は、承認者の例外では閲覧から編集へ上げられない（取消はできる）。
+              const selfRow = isSelf({kind: setting.principalKind, id: setting.principalId})
               const principalLabel = shareSettingPrincipalLabel(setting)
               const originLabel = protectedPath ? '初期設定' : unmanagedPath ? '外部で設定' : active ? '' : '取消済み'
               return (
@@ -226,7 +243,7 @@ export function LivePartnerShareSettingsPanel({partnerId, currentUserId, api, wr
                           aria-label={`${principalLabel}のアクセスレベル`}
                           options={accessLevelOptions}
                           value={setting.accessLevel}
-                          isDisabled={disabled}
+                          isDisabled={disabled || selfRow}
                           presentation="adaptive"
                           size="sm"
                           onChange={value => void handleUpdate(setting, value as PartnerShareAccessLevel)}
@@ -262,7 +279,7 @@ export function LivePartnerShareSettingsPanel({partnerId, currentUserId, api, wr
               <Heading level={4}>共有先を追加</Heading>
               {!canSelectPrincipal && <PermissionNotice message="この取引先に新しい共有先を紐づける権限を確認できませんでした。必要な権限はシステム管理者に確認してください。" onRetry={recheckPermissions}/>}
               <PartnerPrincipalCombobox
-                state={principalState}
+                state={visiblePrincipalState}
                 selectedPrincipal={selectedPrincipal}
                 query={principalQuery}
                 onQueryChange={handlePrincipalQueryChange}

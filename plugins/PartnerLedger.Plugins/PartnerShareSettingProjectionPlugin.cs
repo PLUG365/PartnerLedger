@@ -122,8 +122,7 @@ namespace PartnerLedger.Plugins
                 localPluginContext.InitiatingUserService,
                 service,
                 initiatingUserId,
-                input.PartnerId,
-                approverTeamId);
+                input.PartnerId);
 
             return PartnerShareSettingProjectionBoundary.Create(
                 service,
@@ -223,8 +222,7 @@ namespace PartnerLedger.Plugins
                 localPluginContext.InitiatingUserService,
                 service,
                 localPluginContext.PluginExecutionContext.InitiatingUserId,
-                current.PartnerId,
-                approverTeamId);
+                current.PartnerId);
 
             var plan = PartnerShareSettingProjectionBoundary.Update(
                 service,

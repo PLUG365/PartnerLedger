@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { administratorListFilter, approvalTeamFilter, createPeopleApi, parsePerson, PeopleDirectoryError, teamMemberFilter, teamsChatLink } from './peopleDirectory'
+import { administratorListFilter, approverListFilter, createPeopleApi, parsePerson, PeopleDirectoryError, roleHolderFilter, teamsChatLink } from './peopleDirectory'
 
 const userA = '11111111-1111-4111-8111-111111111111'
 const userB = '22222222-2222-4222-8222-222222222222'
-const teamId = '33333333-3333-4333-8333-333333333333'
 const row = (id: string, name: string, extra: Record<string, unknown> = {}) => ({systemuserid: id, fullname: name, ...extra})
 
 describe('社内の人の情報（人物カード・ヘルプの一覧）', () => {
@@ -15,18 +14,19 @@ describe('社内の人の情報（人物カード・ヘルプの一覧）', () =
     expect(() => parsePerson(row(userA, ' '))).toThrow(PeopleDirectoryError)
   })
 
-  it('管理者は PL システム管理 を直接持つ有効な人、承認グループは PL 承認 を持つチームで探す', () => {
-    expect(administratorListFilter()).toBe("isdisabled eq false and accessmode eq 0 and applicationid eq null and systemuserroles_association/any(r:r/name eq 'PL システム管理')")
-    expect(approvalTeamFilter()).toBe("teamroles_association/any(r:r/name eq 'PL 承認')")
-    expect(teamMemberFilter(teamId)).toContain(`teammembership_association/any(t:t/teamid eq ${teamId})`)
-    expect(() => teamMemberFilter("x' or 1 eq 1")).toThrow(PeopleDirectoryError)
+  // 2026-12-04 決定：ロールは直接でもチーム経由でも同じに扱う。承認依頼の宛先（承認のフロー）と同じ条件で一覧にする。
+  it('ロールは、ユーザーへの直接割り当てとメンバーであるチームへの割り当ての両方で探す', () => {
+    expect(roleHolderFilter(['PL 承認'])).toBe("(systemuserroles_association/any(r:r/name eq 'PL 承認') or teammembership_association/any(t:t/teamroles_association/any(r:r/name eq 'PL 承認')))")
+    expect(roleHolderFilter(["a'b", 'c'])).toBe("(systemuserroles_association/any(r:r/name eq 'a''b' or r/name eq 'c') or teammembership_association/any(t:t/teamroles_association/any(r:r/name eq 'a''b' or r/name eq 'c')))")
+    expect(administratorListFilter()).toBe(`isdisabled eq false and accessmode eq 0 and applicationid eq null and ${roleHolderFilter(['PL システム管理'])}`)
+    expect(approverListFilter()).toBe(`isdisabled eq false and accessmode eq 0 and applicationid eq null and internalemailaddress ne null and not contains(domainname,'#ext#') and ${roleHolderFilter(['PL 承認'])}`)
   })
 
   it('同じ人は一度だけ読み、失敗したら次は読み直す', async () => {
     const getUser = vi.fn()
       .mockResolvedValueOnce({success: false})
       .mockResolvedValueOnce({success: true, data: row(userA, '見本 花子')})
-    const api = createPeopleApi({getUser, listUsers: vi.fn(), listTeams: vi.fn()})
+    const api = createPeopleApi({getUser, listUsers: vi.fn()})
     await expect(api.getPerson(userA)).rejects.toBeInstanceOf(PeopleDirectoryError)
     await expect(api.getPerson(userA.toUpperCase())).resolves.toMatchObject({name: '見本 花子'})
     await api.getPerson(userA)
@@ -34,25 +34,20 @@ describe('社内の人の情報（人物カード・ヘルプの一覧）', () =
     await expect(api.getPerson('bad')).rejects.toBeInstanceOf(PeopleDirectoryError)
   })
 
-  it('承認グループごとにメンバーを読み、名前順・重複なしで返す', async () => {
+  it('承認者は PL 承認を持つ人を名前順・重複なしで返す', async () => {
     const listUsers = vi.fn(async () => ({success: true, data: [row(userB, '見本 花子'), row(userA, 'サンプル 一郎'), row(userB, '見本 花子')]}))
-    const api = createPeopleApi({
-      getUser: vi.fn(),
-      listUsers,
-      listTeams: async () => ({success: true, data: [{teamid: teamId, name: '承認グループ'}]}),
-    })
-    const groups = await api.listApprovalGroups()
-    expect(groups).toEqual([{teamId, name: '承認グループ', members: [
+    const api = createPeopleApi({getUser: vi.fn(), listUsers})
+    await expect(api.listApprovers()).resolves.toEqual([
       {id: userA, name: 'サンプル 一郎', email: undefined, jobTitle: undefined},
       {id: userB, name: '見本 花子', email: undefined, jobTitle: undefined},
-    ]}])
-    expect(listUsers).toHaveBeenCalledWith(teamMemberFilter(teamId))
+    ])
+    expect(listUsers).toHaveBeenCalledWith(approverListFilter())
   })
 
   it('読み込みに失敗したら、空の一覧ではなく失敗として返す', async () => {
-    const api = createPeopleApi({getUser: vi.fn(), listUsers: async () => ({success: false}), listTeams: async () => ({success: false})})
+    const api = createPeopleApi({getUser: vi.fn(), listUsers: async () => ({success: false})})
     await expect(api.listAdministrators()).rejects.toThrow(/管理者の一覧/)
-    await expect(api.listApprovalGroups()).rejects.toThrow(/承認グループ/)
+    await expect(api.listApprovers()).rejects.toThrow(/承認者の一覧/)
   })
 
   it('Teams のチャットのリンクはメールアドレスを符号化して作る', () => {
