@@ -257,13 +257,14 @@ function PeopleList({people, empty}: {people: PersonSummary[]; empty: string}) {
 }
 
 const roleRows: {task: string; user: boolean; approver: boolean; admin: boolean}[] = [
-  {task: '登録・閲覧・編集', user: true, approver: false, admin: false},
+  {task: '取引先・担当者・契約・掲示板を登録・編集する（共有された範囲）', user: true, approver: false, admin: false},
+  {task: 'すべての取引先・担当者・契約・掲示板・申請を見る', user: false, approver: true, admin: true},
+  {task: 'どの取引先でも共有を管理する（自分・自チーム以外）', user: false, approver: true, admin: false},
   {task: '変更を申請する、自分の下書きを取り下げる', user: true, approver: false, admin: false},
-  {task: '申請を承認・却下する', user: false, approver: true, admin: false},
-  {task: 'すべての申請を見る', user: false, approver: true, admin: true},
+  {task: '申請を承認・却下・差戻しする', user: false, approver: true, admin: false},
   {task: '承認が必要な変更・契約種類を設定する', user: false, approver: false, admin: true},
   {task: '提出中の申請を理由付きで取り消す', user: false, approver: false, admin: true},
-  {task: '削除した担当者を復元する、退職者を在籍に戻す', user: false, approver: false, admin: true},
+  {task: '削除した担当者を復元する、退職者を在籍に戻す※', user: false, approver: false, admin: true},
 ]
 
 function Mark({on, role}: {on: boolean; role: string}) {
@@ -330,7 +331,7 @@ function RolesSection({peopleApi}: {peopleApi?: PeopleApi}) {
         </tbody>
       </table>
     </div>
-    <Text type="supporting" color="secondary">承認者や管理者も、ふだんの登録・閲覧には「利用者」のロールを使います。</Text>
+    <Text type="supporting" color="secondary">承認者や管理者も、ふだんの登録・編集には「利用者」のロールを使います。（※ 担当者の復元・在籍に戻す操作には、その担当者の編集権限または環境のシステム管理者権限も必要です）</Text>
   </Section>
 }
 
