@@ -41,7 +41,6 @@ export const approvalRequestSelect = [
   '_pl_partnerlookup_value',
   '_pl_contractlookup_value',
   '_pl_requestinguserlookup_value',
-  '_pl_approverteamlookup_value',
   'statecode',
 ]
 

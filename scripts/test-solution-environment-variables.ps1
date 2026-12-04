@@ -4,27 +4,29 @@ $solutionRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\solutions\PartnerLedg
 $definitionRoot = Join-Path $solutionRoot 'environmentvariabledefinitions'
 $solutionXml = [xml](Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $solutionRoot 'Other\Solution.xml'))
 
-$expectedNames = @(
-    'pl_ApprovalGroupAddress',
-    'pl_ApproverTeamId'
-)
+# 2026-12-04（3-B）：承認者はロールで決まるので、承認グループのアドレス・承認チームの環境変数を廃止。人向けの環境変数は無い。
+$expectedNames = @()
 $retiredNames = @(
     'pl_AccessExecutionUserId',
     'pl_ApprovalExecutionUserId',
     'pl_OcrExecutionUserId',
     # 2026-09-26 モバイルCanvasアプリ廃止に伴い不要（CanvasからPC Code Appを開くためだけに使っていた）。
-    'pl_PcCodeAppUrl'
+    'pl_PcCodeAppUrl',
+    'pl_ApprovalGroupAddress',
+    'pl_ApproverTeamId'
 )
-$actualNames = @(Get-ChildItem -LiteralPath $definitionRoot -Directory | Where-Object {
-    Test-Path -LiteralPath (Join-Path $_.FullName 'environmentvariabledefinition.xml')
-} | ForEach-Object Name | Sort-Object)
-$sortedExpectedNames = @($expectedNames | Sort-Object)
-if (($actualNames -join '|') -cne ($sortedExpectedNames -join '|')) {
-    throw "Unexpected environment-variable definition set. Expected=[$($sortedExpectedNames -join ', ')]; actual=[$($actualNames -join ', ')]"
+$actualNames = @()
+if (Test-Path -LiteralPath $definitionRoot) {
+    $actualNames = @(Get-ChildItem -LiteralPath $definitionRoot -Directory | Where-Object {
+        Test-Path -LiteralPath (Join-Path $_.FullName 'environmentvariabledefinition.xml')
+    } | ForEach-Object Name | Sort-Object)
+}
+if ($actualNames.Count -ne 0) {
+    throw "No environment-variable definitions are expected. actual=[$($actualNames -join ', ')]"
 }
 foreach ($retiredName in $retiredNames) {
-    if (Test-Path -LiteralPath (Join-Path (Join-Path $definitionRoot $retiredName) 'environmentvariabledefinition.xml')) {
-        throw "Retired environment variable remains in the portable source: $retiredName"
+    if (@($solutionXml.ImportExportXml.SolutionManifest.RootComponents.RootComponent | Where-Object { [string]$_.schemaName -ceq $retiredName }).Count -gt 0) {
+        throw "Retired environment variable remains a Solution root component: $retiredName"
     }
 }
 
@@ -36,20 +38,6 @@ if (Test-Path -LiteralPath $offlineEntityDirectory) {
 if (@($rootComponents | Where-Object { $_.type -eq '1' -and $_.schemaName -ieq 'pl_offlineselection' }).Count -gt 0) {
     throw 'The retired offline-selection table must not be a Solution root component.'
 }
-foreach ($schemaName in $expectedNames) {
-    $definitionPath = Join-Path (Join-Path $definitionRoot $schemaName) 'environmentvariabledefinition.xml'
-    $definition = [xml](Get-Content -Raw -Encoding UTF8 -LiteralPath $definitionPath)
-    $node = $definition.environmentvariabledefinition
-    if ($node.schemaname -cne $schemaName) { throw "Schema name mismatch in $definitionPath" }
-    if ($node.type -cne '100000000') { throw "Environment variable $schemaName must remain Text/String." }
-    if ([string]::IsNullOrWhiteSpace($node.isrequired) -or $node.isrequired -cne '1') {
-        throw "Environment variable $schemaName must require an import-time value."
-    }
-    if ($null -ne $node.defaultvalue -or $null -ne $node.currentvalue) {
-        throw "Environment variable $schemaName must not embed a default/current value."
-    }
-}
-
 $valueFiles = @(Get-ChildItem -LiteralPath $solutionRoot -Recurse -File | Where-Object {
     $_.Name -ieq 'environment_variable_values.json' -or $_.Name -ieq 'environmentvariablevalues.json'
 })
@@ -237,6 +225,9 @@ if ($null -eq $initAssignees -or $null -eq $listApprovers -or $null -eq $selectA
     $null -ne $bridgeActions.PSObject.Properties['Check_assignee_fallback'] -or
     $null -ne $bridgeActions.PSObject.Properties['Check_approval_group_address'] -or
     $bridgeActionsJson -match 'pl_ApprovalGroupAddress' -or
+    $null -ne $approvalFlow.properties.definition.parameters.PSObject.Properties['pl_ApprovalGroupAddress'] -or
+    $null -ne $approvalFlow.properties.connectionReferences.PSObject.Properties['shared_office365groups'] -or
+    $bridgeActions.Get_request.inputs.parameters.'$select' -match '_pl_approverteamlookup_value' -or
     $bridgeActionsJson -match 'ListGroupMembers') {
     throw 'Approval Bridge must assign the approval to the active PL 承認 holders (direct or via a team) and must not fall back to the group address.'
 }
@@ -531,12 +522,9 @@ if (@(Get-ChildItem -LiteralPath (Join-Path $solutionRoot 'Workflows') -File | W
 # 2026-09-26：DecisionFlowとの共有を断つ。フローが使う接続参照はPartnerLedger専用のものだけ（2026-09-30にOffice 365 Groupsを追加して4つ）。
 $customizations = [xml](Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $solutionRoot 'Other\Customizations.xml'))
 $connectionReferenceNames = @($customizations.ImportExportXml.connectionreferences.connectionreference | ForEach-Object { [string]$_.connectionreferencelogicalname } | Sort-Object)
-if (($connectionReferenceNames -join '|') -cne 'pl_approvals|pl_dataverse|pl_office365groups|pl_office365outlook') {
+# 2026-12-04（3-B）：承認グループのメンバーを読まなくなったので、Office 365 Groups の接続参照を外した。
+if (($connectionReferenceNames -join '|') -cne 'pl_approvals|pl_dataverse|pl_office365outlook') {
     throw "The solution must carry only the PartnerLedger connection references. Actual=[$($connectionReferenceNames -join ', ')]"
-}
-$groupsReference = @($customizations.ImportExportXml.connectionreferences.connectionreference | Where-Object { [string]$_.connectionreferencelogicalname -ceq 'pl_office365groups' })
-if ($groupsReference.Count -ne 1 -or [string]$groupsReference[0].connectorid -cne '/providers/Microsoft.PowerApps/apis/shared_office365groups') {
-    throw 'The pl_office365groups connection reference must point to the Office 365 Groups connector.'
 }
 foreach ($flowFile in Get-ChildItem -LiteralPath (Join-Path $solutionRoot 'Workflows') -Filter '*.json' -File) {
     $flowRefs = (Get-Content -Raw -Encoding UTF8 -LiteralPath $flowFile.FullName | ConvertFrom-Json).properties.connectionReferences
@@ -563,4 +551,4 @@ if ($settingsKeys.Count -ne 1) {
     throw 'pl_Settings must carry exactly one alternate key on pl_settingsversion.'
 }
 
-Write-Output "PASS: $($expectedNames.Count) required text definitions, no embedded values, no retired execution-user definitions/Reader Role, OCR legacy registration guard, Approval Bridge environment recipient and fail-closed guard, PL-010 email line breaks, neutral Plugin Step configuration, retired mobile Canvas app/image flow absent, all $($stepFiles.Count) SDK Step roots resolve, three people-facing roles with the approval-cancel contract, four OCR/Owner Step-to-PluginType links resolve, PartnerLedger-only connection references with no DecisionFlow reference, the approval settings version key, and Code App assets resolve."
+Write-Output "PASS: no environment-variable definitions (approval group retired), no embedded values, no retired execution-user definitions/Reader Role, OCR legacy registration guard, Approval Bridge environment recipient and fail-closed guard, PL-010 email line breaks, neutral Plugin Step configuration, retired mobile Canvas app/image flow absent, all $($stepFiles.Count) SDK Step roots resolve, three people-facing roles with the approval-cancel contract, four OCR/Owner Step-to-PluginType links resolve, PartnerLedger-only connection references with no DecisionFlow reference, the approval settings version key, and Code App assets resolve."

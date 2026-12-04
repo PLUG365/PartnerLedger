@@ -31,11 +31,6 @@ namespace PartnerLedger.Plugins
 
             var context = localPluginContext.PluginExecutionContext;
             var service = localPluginContext.SystemService;
-            // 共有の前に配置の設定を検査し、設定が欠けたまま途中まで共有しない。
-            var approverTeamId = PartnerLedgerEnvironmentVariableReader.ReadRequiredActiveTeamId(
-                service,
-                PartnerLedgerEnvironmentVariableNames.ApproverTeamId);
-
             if (!context.OutputParameters.Contains("id") || context.OutputParameters["id"] is not Guid partnerId)
             {
                 throw new InvalidPluginExecutionException(
@@ -57,8 +52,7 @@ namespace PartnerLedger.Plugins
                 service,
                 partnerId,
                 context.InitiatingUserId,
-                mainOwner?.Id ?? Guid.Empty,
-                approverTeamId);
+                mainOwner?.Id ?? Guid.Empty);
 
             var duplicateCheckLogId = partner.GetAttributeValue<string>(PartnerStandardCreateContract.DuplicateCheckLogIdAttribute);
             if (!string.IsNullOrWhiteSpace(duplicateCheckLogId))
@@ -76,47 +70,29 @@ namespace PartnerLedger.Plugins
         /// <summary>
         /// 初期共有を完了する。順番は事前確認（2026-09-28、開発環境）で決めた：
         /// 行を先に作り、その後に取引先を共有すると、共有が子の行にも連鎖して、共有された人が行を読める。
-        /// ①承認者Teamの保護行（Read）②主担当が登録者と別なら主担当の行（Write）③主担当へ共有
-        /// ④承認者TeamへRead共有 ⑤共有設定状態を「設定完了」へ。⑤はバイパスを付けず、
-        /// 共有状態ガードが保護行と直接共有を再検証する（「設定完了」への入口はガードだけ）。
+        /// ①主担当が登録者と別なら主担当の行（Write）②主担当へ共有 ③共有設定状態を「設定完了」へ。
+        /// ③はバイパスを付けず、共有状態ガードが遷移を検査する（「設定完了」への入口はガードだけ）。
+        /// 2026-12-04（3-B）：承認者はロールで全件を読むので、承認チームへの保護された共有は作らない。
         /// </summary>
         public static void CompleteInitialShareSetup(
             IOrganizationService service,
             Guid partnerId,
             Guid registrantId,
-            Guid mainOwnerId,
-            Guid approverTeamId)
+            Guid mainOwnerId)
         {
             if (service == null) throw new ArgumentNullException(nameof(service));
             if (partnerId == Guid.Empty) throw new InvalidPluginExecutionException("新規取引先IDがありません。");
             if (registrantId == Guid.Empty) throw new InvalidPluginExecutionException("新規取引先の登録者がありません。");
             if (mainOwnerId == Guid.Empty) throw new InvalidPluginExecutionException("新規取引先の主担当がありません。");
-            if (approverTeamId == Guid.Empty)
-            {
-                throw new InvalidPluginExecutionException("承認者Teamが設定されていません。");
-            }
-
-            // Teamの存在を先に検査する。存在しない設定で行や共有を作り始めない。
-            service.Retrieve("team", approverTeamId, new ColumnSet("teamid"));
-
             var sharesWithMainOwner = mainOwnerId != registrantId;
             if (sharesWithMainOwner)
             {
                 RequireShareableMainOwner(service, mainOwnerId);
             }
 
-            CreateBootstrapSetting(service, registrantId, approverTeamId, new PartnerShareSettingInput
-            {
-                PartnerId = partnerId,
-                PrincipalKind = PartnerSharePrincipalKind.Team,
-                TeamId = approverTeamId,
-                AccessLevel = PartnerShareAccessLevel.Read,
-                RequestKey = ApproverRequestKey(partnerId),
-            });
-
             if (sharesWithMainOwner)
             {
-                CreateBootstrapSetting(service, registrantId, approverTeamId, new PartnerShareSettingInput
+                CreateBootstrapSetting(service, registrantId, new PartnerShareSettingInput
                 {
                     PartnerId = partnerId,
                     PrincipalKind = PartnerSharePrincipalKind.User,
@@ -128,9 +104,6 @@ namespace PartnerLedger.Plugins
                     PartnerShareSettingProjection.RightsFor(PartnerShareAccessLevel.Write));
             }
 
-            Grant(service, partnerId, new EntityReference("team", approverTeamId),
-                PartnerShareSettingProjection.RightsFor(PartnerShareAccessLevel.Read));
-
             service.Update(new Entity(PartnerStandardCreateContract.EntityName, partnerId)
             {
                 [PartnerStandardCreateContract.ShareSetupStatusAttribute] =
@@ -140,10 +113,6 @@ namespace PartnerLedger.Plugins
 
         // 要求キーの代替キーは環境全体で一意。固定値だと、他の人が自分の行に同じキーを先に付けて
         // この取引先の登録を失敗させられるため、乱数を足す（独立監査#1、2026-09-28）。
-        // 同じ取引先に保護行が2つできないことは、共有状態ガード（保護行ちょうど1つ・一度だけ）が守る。
-        public static string ApproverRequestKey(Guid partnerId)
-            => "PartnerLedger-Bootstrap-Approver-" + partnerId.ToString("D") + "-" + Guid.NewGuid().ToString("N");
-
         public static string MainOwnerRequestKey(Guid partnerId)
             => "PartnerLedger-Bootstrap-MainOwner-" + partnerId.ToString("D") + "-" + Guid.NewGuid().ToString("N");
 
@@ -168,14 +137,12 @@ namespace PartnerLedger.Plugins
         private static void CreateBootstrapSetting(
             IOrganizationService service,
             Guid registrantId,
-            Guid approverTeamId,
             PartnerShareSettingInput input)
         {
-            // 手動の経路（投影のCreate PreOperation）と同じ部品で導出する。初期設定中の承認者Teamの行だけが保護される。
+            // 手動の経路（投影のCreate PreOperation）と同じ部品で導出する。
             var row = PartnerShareSettingRecordFactory.BuildCreate(
                 PartnerSharePhase.InitialSetup,
                 input,
-                approverTeamId,
                 isManagedProjection: true);
             // 所有者は登録者にする。SYSTEMのままだと、登録者が共有設定タブで行を読めない。
             row["ownerid"] = new EntityReference("systemuser", registrantId);

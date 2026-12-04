@@ -14,7 +14,6 @@ export type ApprovalRequestSummary = {
   partnerName?: string
   requestingUserId?: string
   requestingUserName?: string
-  approverTeamName?: string
 }
 
 export type ApprovalSubmissionSummary = {
@@ -75,7 +74,6 @@ export class ApprovalReadError extends Error {
 
 const formattedPartnerLookupName = '_pl_partnerlookup_value@OData.Community.Display.V1.FormattedValue'
 const formattedRequestingUserLookupName = '_pl_requestinguserlookup_value@OData.Community.Display.V1.FormattedValue'
-const formattedApproverTeamLookupName = '_pl_approverteamlookup_value@OData.Community.Display.V1.FormattedValue'
 
 function asRecord(value: unknown, fieldName: string): RecordLike {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -163,7 +161,6 @@ export function parseApprovalRequestRecord(value: unknown): ApprovalRequestSumma
     partnerName: resolveLabel(record, 'pl_partnerlookupname', formattedPartnerLookupName),
     requestingUserId: optionalGuid(record, '_pl_requestinguserlookup_value'),
     requestingUserName: resolveLabel(record, 'pl_requestinguserlookupname', formattedRequestingUserLookupName),
-    approverTeamName: resolveLabel(record, 'pl_approverteamlookupname', formattedApproverTeamLookupName),
   }
 }
 

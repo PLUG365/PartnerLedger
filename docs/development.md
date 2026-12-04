@@ -55,7 +55,7 @@ dotnet test
    pac solution create-settings --solution-zip PartnerLedger.zip --settings-file settings.json
    ```
 
-3. `settings.json` に、4つの接続参照の接続 ID と、2つの環境変数の値を入れます。何を入れるかは [インポート手順](import-guide.md) の 2 章（承認グループ・グループチーム）と 3-1（接続）を見てください。`settings.json` は環境固有なので、リポジトリに入れないでください。
+3. `settings.json` に、3つの接続参照の接続 ID を入れます（環境変数はありません）。何を入れるかは [インポート手順](import-guide.md) の 3-1（接続）を見てください。`settings.json` は環境固有なので、リポジトリに入れないでください。
 
 4. インポートします。
 

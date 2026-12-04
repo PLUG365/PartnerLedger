@@ -40,14 +40,10 @@ namespace PartnerLedger.Plugins
                 return;
             }
 
-            var teamId = PartnerLedgerEnvironmentVariableReader.ReadRequiredActiveTeamId(
-                localPluginContext.SystemService,
-                PartnerLedgerEnvironmentVariableNames.ApproverTeamId);
             PartnerShareSetupReadyAuthorization.Validate(
                 context,
                 localPluginContext.SystemService,
-                target,
-                teamId);
+                target);
         }
 
         public static bool HasShareSetupStatus(Entity? target)

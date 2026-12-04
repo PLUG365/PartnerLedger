@@ -66,29 +66,20 @@ public sealed class StandardUpdateNestedPrivilegeBoundaryTests
             PartnerStandardUpdatePlugin.TrustedInternalWriteSharedVariable,
             withMarker: true);
         var teamId = Guid.NewGuid();
-        var definitionId = Guid.NewGuid();
         var service = new FakeOrganizationService();
-        service.Seed(new Entity("environmentvariabledefinition", definitionId)
-        {
-            ["schemaname"] = PartnerLedgerEnvironmentVariableNames.ApproverTeamId,
-        });
-        service.Seed(new Entity("environmentvariablevalue")
-        {
-            ["environmentvariabledefinitionid"] = new EntityReference("environmentvariabledefinition", definitionId),
-            ["value"] = teamId.ToString("D"),
-        });
         service.Seed(new Entity("team", teamId) { ["teamtype"] = new OptionSetValue(3) });
+        // 2026-12-04（3-B）：保護行は廃止。反映のマーカーがあっても、設定完了の後に状態を変えることはできない。
         service.Seed(new Entity("pl_partner", target.Id)
         {
             [PartnerStandardCreateContract.ShareSetupStatusAttribute] =
-                new OptionSetValue(PartnerStandardCreateContract.InitialShareSetupStatusCode),
+                new OptionSetValue(PartnerStandardCreateContract.ReadyShareSetupStatusCode),
         });
         Set(context.LocalValues, nameof(ILocalPluginContext.SystemService), service);
         Set(context.Values, nameof(IPluginExecutionContext.IsInTransaction), true);
 
         var exception = ExecuteAndCapture(new PartnerStandardUpdatePlugin("", ""), context.Local);
 
-        Assert.Contains("保護共有設定", exception.Message);
+        Assert.Contains("一度だけ", exception.Message);
     }
 
     [Fact]

@@ -34,8 +34,6 @@ namespace PartnerLedger.Plugins
         TargetInvalid,
         PolicyInvalid,
         ChangeSetInvalid,
-        ApproverTeamRequired,
-        ApproverTeamInvalid,
         AuthorityConflict,
         IdempotencyKeyConflict,
         ReplayDataInvalid,
@@ -155,20 +153,17 @@ namespace PartnerLedger.Plugins
 
         private const string RequestEntityName = "pl_request";
         private const string SubmissionVersionEntityName = "pl_submissionversion";
-        private const string TeamEntityName = "team";
 
         public static StandardApprovalSubmitResult Submit(
             IOrganizationService service,
             Entity requestTarget,
             Guid initiatingUserId,
-            Guid approverTeamId,
             DateTime submittedAtUtc)
             => Submit(
                 service,
                 requestTarget,
                 requestTarget,
                 initiatingUserId,
-                approverTeamId,
                 submittedAtUtc);
 
         /// <summary>
@@ -181,7 +176,6 @@ namespace PartnerLedger.Plugins
             Entity requestTarget,
             Entity requestWriteTarget,
             Guid initiatingUserId,
-            Guid approverTeamId,
             DateTime submittedAtUtc)
         {
             var requestId = requestTarget?.Id ?? Guid.Empty;
@@ -198,8 +192,6 @@ namespace PartnerLedger.Plugins
             }
             if (service == null || initiatingUserId == Guid.Empty || submittedAtUtc.Kind != DateTimeKind.Utc)
                 return StandardApprovalSubmitResult.Failure(requestId, StandardApprovalSubmitError.InvalidInput);
-            if (approverTeamId == Guid.Empty)
-                return StandardApprovalSubmitResult.Failure(requestId, StandardApprovalSubmitError.ApproverTeamRequired);
 
             ApprovalSubmissionRepository.RequestRecord request;
             try
@@ -226,8 +218,7 @@ namespace PartnerLedger.Plugins
                     service,
                     request,
                     requestWriteTarget,
-                    initiatingUserId,
-                    approverTeamId);
+                    initiatingUserId);
             }
 
             if (request.Status != ApprovalRequestStatus.下書き
@@ -324,10 +315,7 @@ namespace PartnerLedger.Plugins
                 userId => ApprovalChangeSummary.RetrieveUserName(service, userId));
             var approvalTitle = ApprovalChangeSummary.BuildTitle(targetResult.Target, request.RequestTypeCode);
 
-            if (!IsActiveTeam(service, approverTeamId))
-                return StandardApprovalSubmitResult.Failure(requestId, StandardApprovalSubmitError.ApproverTeamInvalid);
-            if (request.ApproverTeamId.HasValue && request.ApproverTeamId.Value != approverTeamId)
-                return StandardApprovalSubmitResult.Failure(requestId, StandardApprovalSubmitError.AuthorityConflict);
+            // 2026-12-04（3-B）：承認者はロールで決まるので、承認者Teamを申請に記録しない・求めない。
             if (!string.IsNullOrWhiteSpace(request.PolicyVersion)
                 && !string.Equals(request.PolicyVersion, settingsResult.Settings.PolicyVersion, StringComparison.Ordinal))
             {
@@ -352,7 +340,6 @@ namespace PartnerLedger.Plugins
             // Request本体のUpdateはこのPluginを呼び出した主操作が最後に保存する。
             StampRequestTarget(
                 requestWriteTarget,
-                approverTeamId,
                 settingsResult.Settings.PolicyVersion,
                 submittedAtUtc);
 
@@ -403,16 +390,11 @@ namespace PartnerLedger.Plugins
             IOrganizationService service,
             ApprovalSubmissionRepository.RequestRecord request,
             Entity requestWriteTarget,
-            Guid initiatingUserId,
-            Guid approverTeamId)
+            Guid initiatingUserId)
         {
             var requestId = request.Id;
-            var needsAuthorityRepair = !request.ApproverTeamId.HasValue
-                && string.IsNullOrWhiteSpace(request.PolicyVersion)
+            var needsAuthorityRepair = string.IsNullOrWhiteSpace(request.PolicyVersion)
                 && !request.RequestedAt.HasValue;
-            if ((!needsAuthorityRepair && !request.ApproverTeamId.HasValue)
-                || (request.ApproverTeamId.HasValue && request.ApproverTeamId.Value != approverTeamId))
-                return StandardApprovalSubmitResult.Failure(requestId, StandardApprovalSubmitError.ReplayDataInvalid);
             if (!needsAuthorityRepair
                 && (string.IsNullOrWhiteSpace(request.PolicyVersion) || !request.RequestedAt.HasValue))
                 return StandardApprovalSubmitResult.Failure(requestId, StandardApprovalSubmitError.ReplayDataInvalid);
@@ -529,11 +511,6 @@ namespace PartnerLedger.Plugins
                 return StandardApprovalSubmitResult.Failure(requestId, StandardApprovalSubmitError.ReplayDataInvalid);
             }
 
-            // approverTeamIdは、実行Step設定が消えた状態での誤った再送成功を防ぐため、
-            // 初回と同じく存在・Activeを確認する。結果はLookupへ再書込みしない。
-            if (!IsActiveTeam(service, approverTeamId))
-                return StandardApprovalSubmitResult.Failure(requestId, StandardApprovalSubmitError.ApproverTeamInvalid);
-
             if (needsAuthorityRepair)
             {
                 var settingsResult = ApprovalSettingsRepository.RetrieveActive(service);
@@ -553,7 +530,6 @@ namespace PartnerLedger.Plugins
                 // 先に揃っていることを上で確認しており、子行は再作成しない。
                 StampRequestTarget(
                     requestWriteTarget,
-                    approverTeamId,
                     version.PolicyVersion,
                     version.SubmittedAt.Value);
             }
@@ -691,33 +667,11 @@ namespace PartnerLedger.Plugins
             return VersionNumberResolution.Valid(maxVersion + 1);
         }
 
-        private static bool IsActiveTeam(IOrganizationService service, Guid approverTeamId)
-        {
-            if (approverTeamId == Guid.Empty)
-                return false;
-
-            try
-            {
-                // Dataverse's team table has no statecode column. A team is
-                // considered resolvable here when the exact row exists; the
-                // configured M365/Office-group identity is checked at the
-                // registration boundary before this service is invoked.
-                var team = service.Retrieve(TeamEntityName, approverTeamId, new ColumnSet("teamid"));
-                return team != null && team.Id == approverTeamId;
-            }
-            catch (InvalidPluginExecutionException)
-            {
-                return false;
-            }
-        }
-
         private static void StampRequestTarget(
             Entity requestTarget,
-            Guid approverTeamId,
             string policyVersion,
             DateTime submittedAtUtc)
         {
-            requestTarget["pl_approverteamlookup"] = new EntityReference(TeamEntityName, approverTeamId);
             requestTarget["pl_approvalpolicyversion"] = policyVersion;
             requestTarget["pl_requestedat"] = submittedAtUtc;
         }

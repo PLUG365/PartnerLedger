@@ -27,15 +27,6 @@
         "api": {
           "name": "shared_office365"
         }
-      },
-      "shared_office365groups": {
-        "runtimeSource": "embedded",
-        "connection": {
-          "connectionReferenceLogicalName": "pl_office365groups"
-        },
-        "api": {
-          "name": "shared_office365groups"
-        }
       }
     },
     "definition": {
@@ -49,13 +40,6 @@
         "$connections": {
           "defaultValue": {},
           "type": "Object"
-        },
-        "pl_ApprovalGroupAddress": {
-          "type": "String",
-          "metadata": {
-            "schemaName": "pl_ApprovalGroupAddress",
-            "description": "承認依頼を受け取るMicrosoft 365グループのメールアドレス。資格情報などの秘密情報を含めない"
-          }
         }
       },
       "triggers": {
@@ -108,7 +92,7 @@
                 "parameters": {
                   "entityName": "pl_requests",
                   "recordId": "@body('Get_approval_link')?['_pl_requestlookup_value']",
-                  "$select": "pl_requestid,pl_name,pl_requeststatuscode,_pl_requestinguserlookup_value,_pl_approverteamlookup_value"
+                  "$select": "pl_requestid,pl_name,pl_requeststatuscode,_pl_requestinguserlookup_value"
                 }
               }
             },
@@ -756,18 +740,6 @@
               }
             },
             "If_no_approvers": {
-              "type": "If",
-              "runAfter": {
-                "Set_approval_assignees": [
-                  "Succeeded"
-                ]
-              },
-              "expression": {
-                "equals": [
-                  "@length(body('Filter_approver_addresses'))",
-                  0
-                ]
-              },
               "actions": {
                 "Get_request_no_approvers": {
                   "runAfter": {},
@@ -786,18 +758,6 @@
                   }
                 },
                 "If_request_submitted_no_approvers": {
-                  "runAfter": {
-                    "Get_request_no_approvers": [
-                      "Succeeded"
-                    ]
-                  },
-                  "type": "If",
-                  "expression": {
-                    "equals": [
-                      "@body('Get_request_no_approvers')?['pl_requeststatuscode']",
-                      "提出中"
-                    ]
-                  },
                   "actions": {
                     "Cancel_request_no_approvers": {
                       "runAfter": {},
@@ -819,9 +779,21 @@
                       }
                     }
                   },
+                  "runAfter": {
+                    "Get_request_no_approvers": [
+                      "Succeeded"
+                    ]
+                  },
                   "else": {
                     "actions": {}
-                  }
+                  },
+                  "expression": {
+                    "equals": [
+                      "@body('Get_request_no_approvers')?['pl_requeststatuscode']",
+                      "提出中"
+                    ]
+                  },
+                  "type": "If"
                 },
                 "Get_operator_no_approvers": {
                   "runAfter": {
@@ -885,9 +857,21 @@
                   }
                 }
               },
+              "runAfter": {
+                "Set_approval_assignees": [
+                  "Succeeded"
+                ]
+              },
               "else": {
                 "actions": {}
-              }
+              },
+              "expression": {
+                "equals": [
+                  "@length(body('Filter_approver_addresses'))",
+                  0
+                ]
+              },
+              "type": "If"
             }
           },
           "runAfter": {

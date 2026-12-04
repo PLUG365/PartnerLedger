@@ -195,8 +195,9 @@ namespace PartnerLedger.Plugins
             {
                 return PartnerShareSettingDecision.Deny(PartnerShareSettingError.ImmutableTarget);
             }
-            // 保護された管理経路は、通常の段階では誰も変更できない（画面と同じ。2026-12-04 監査 高1）。
-            if (current.IsProtectedManagementPath && (!caller.IsApprover || phase == PartnerSharePhase.Ready))
+            // 保護された管理経路（旧・承認者Teamの初期共有）は誰も変更できない（2026-12-04 監査 高1、3-B で廃止。
+            // 既存の行は移行スクリプトだけが外す）。
+            if (current.IsProtectedManagementPath)
             {
                 return PartnerShareSettingDecision.Deny(PartnerShareSettingError.ProtectedManagementPath);
             }
@@ -215,13 +216,9 @@ namespace PartnerLedger.Plugins
             var callerValidation = ValidateCaller(caller);
             if (!callerValidation.IsAllowed) return callerValidation;
             if (target.State != PartnerShareSettingState.Active) return PartnerShareSettingDecision.Deny(PartnerShareSettingError.SettingNotActive);
-            if (!caller.IsApprover && target.IsProtectedManagementPath)
+            if (target.IsProtectedManagementPath)
             {
                 return PartnerShareSettingDecision.Deny(PartnerShareSettingError.ProtectedManagementPath);
-            }
-            if (target.IsProtectedManagementPath && !HasOtherProtectedPath(existing, target))
-            {
-                return PartnerShareSettingDecision.Deny(PartnerShareSettingError.LastManagementPath);
             }
             return AuthorizeManagement(phase, caller);
         }
@@ -252,10 +249,7 @@ namespace PartnerLedger.Plugins
             PartnerShareCaller caller)
         {
             if (caller == null) throw new ArgumentNullException(nameof(caller));
-            if (phase == PartnerSharePhase.InitialSetup && !caller.IsApprover)
-            {
-                return PartnerShareSettingDecision.Deny(PartnerShareSettingError.InitialSetupApproverRequired);
-            }
+            // 2026-12-04（3-B、監査 中4）：共有の認可は共有設定状態（初期設定中／設定完了）に依存しない。
             if (caller.IsApprover) return PartnerShareSettingDecision.Allow();
             if (!caller.EffectiveAccess.HasValue)
             {
@@ -270,12 +264,12 @@ namespace PartnerLedger.Plugins
 
         /// <summary>
         /// 承認者の例外（その取引先を編集できなくても共有を管理できる）で、自分本人や自分が入っているチームへ
-        /// 共有を付けるか（2026-12-04 利用者決定：禁止）。取引先を編集できる人は通常の規則で扱い、
-        /// 初期設定の段階（登録時の初期共有）は対象外。
+        /// 共有を付けるか（2026-12-04 利用者決定：禁止）。取引先を編集できる人は通常の規則で扱う。
         /// </summary>
         private static bool IsApproverSelfGrant(PartnerSharePhase phase, PartnerShareCaller caller, PartnerShareSettingInput target)
         {
-            if (phase != PartnerSharePhase.Ready || !caller.IsApprover) return false;
+            // 状態にかかわらず効かせる（2026-12-04 監査 高1）。登録時の初期共有はこの検査を通らない。
+            if (!caller.IsApprover) return false;
             if (caller.EffectiveAccess == PartnerShareAccessLevel.Write) return false;
             var principalId = PrincipalId(target);
             if (target.PrincipalKind == PartnerSharePrincipalKind.User) return principalId == caller.UserId;
@@ -287,24 +281,6 @@ namespace PartnerLedger.Plugins
             if (caller == null) return PartnerShareSettingDecision.Deny(PartnerShareSettingError.CallerRequired);
             if (caller.UserId == Guid.Empty) return PartnerShareSettingDecision.Deny(PartnerShareSettingError.CallerUserRequired);
             return PartnerShareSettingDecision.Allow();
-        }
-
-        private static bool HasOtherProtectedPath(
-            IEnumerable<PartnerShareSettingRecord> existing,
-            PartnerShareSettingRecord target)
-        {
-            if (existing == null) return false;
-            foreach (var setting in existing)
-            {
-                if (setting.Id != target.Id &&
-                    setting.PartnerId == target.PartnerId &&
-                    setting.State == PartnerShareSettingState.Active &&
-                    setting.IsProtectedManagementPath)
-                {
-                    return true;
-                }
-            }
-            return false;
         }
     }
 }

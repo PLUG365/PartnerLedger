@@ -35,14 +35,10 @@ namespace PartnerLedger.Plugins
             // marker must never permit changing this authority column.
             if (PartnerShareSetupStatusGuardPlugin.HasShareSetupStatus(target))
             {
-                var teamId = PartnerLedgerEnvironmentVariableReader.ReadRequiredActiveTeamId(
-                    localPluginContext.SystemService,
-                    PartnerLedgerEnvironmentVariableNames.ApproverTeamId);
                 PartnerShareSetupReadyAuthorization.Validate(
                     context,
                     localPluginContext.SystemService,
-                    target,
-                    teamId);
+                    target);
                 return;
             }
             if (HasTrustedMarker(context, TrustedInternalWriteSharedVariable))
@@ -82,10 +78,7 @@ namespace PartnerLedger.Plugins
                 // 主担当の直接の変更（承認が不要な設定のとき、2026-09-29）。新しい主担当の共有を同じトランザクションで整える。
                 // 反映できない理由は書く前に決め、分かる文言で拒否する。
                 var newMainOwner = target!.GetAttributeValue<EntityReference>(PartnerStandardUpdateContract.MainOwnerAttribute);
-                var approverTeamId = PartnerLedgerEnvironmentVariableReader.ReadRequiredActiveTeamId(
-                    service,
-                    PartnerLedgerEnvironmentVariableNames.ApproverTeamId);
-                var plan = PartnerMainOwnerChange.Plan(service, target.Id, newMainOwner!.Id, initiatingUserId, approverTeamId);
+                var plan = PartnerMainOwnerChange.Plan(service, target.Id, newMainOwner!.Id, initiatingUserId);
                 if (!plan.IsValid) throw new InvalidPluginExecutionException(MainOwnerRejectionMessage(plan.Error));
                 PartnerMainOwnerChange.Execute(service, plan);
             }

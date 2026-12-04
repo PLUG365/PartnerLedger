@@ -22,8 +22,7 @@ namespace PartnerLedger.Plugins
             PartnerShareCaller resolvedCaller,
             Entity target,
             PartnerShareDirectShareProvenance directShareProvenance,
-            Guid excludedSettingId = default,
-            Guid resolvedApproverTeamId = default)
+            Guid excludedSettingId = default)
         {
             RequireResolvedCaller(initiatingUserId, resolvedCaller);
             var input = PartnerShareSettingStandardInputParser.ParseCreate(target);
@@ -44,8 +43,7 @@ namespace PartnerLedger.Plugins
                 resolvedCaller,
                 input,
                 existing,
-                directShare,
-                resolvedApproverTeamId);
+                directShare);
         }
 
         public static PartnerShareSettingProjectionPlan Update(

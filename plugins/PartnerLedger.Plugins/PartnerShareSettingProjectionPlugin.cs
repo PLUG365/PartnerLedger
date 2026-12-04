@@ -38,10 +38,6 @@ namespace PartnerLedger.Plugins
                     "共有設定投影の実行コンテキストが不正です。CreateはPreOperation／PostOperation、UpdateはPreOperationだけを許可します。");
             }
 
-            var approverTeamId = PartnerLedgerEnvironmentVariableReader.ReadRequiredActiveTeamId(
-                localPluginContext.SystemService,
-                PartnerLedgerEnvironmentVariableNames.ApproverTeamId);
-
             var target = context.InputParameters.Contains("Target")
                 ? context.InputParameters["Target"] as Entity
                 : null;
@@ -54,19 +50,19 @@ namespace PartnerLedger.Plugins
             {
                 if (context.Stage == 20)
                 {
-                    ExecuteCreatePreOperation(localPluginContext, target, approverTeamId);
+                    ExecuteCreatePreOperation(localPluginContext, target);
                 }
                 else
                 {
-                    ExecuteCreatePostOperation(localPluginContext, target, approverTeamId);
+                    ExecuteCreatePostOperation(localPluginContext, target);
                 }
                 return;
             }
 
-            ExecuteUpdate(localPluginContext, target, approverTeamId);
+            ExecuteUpdate(localPluginContext, target);
         }
 
-        private void ExecuteCreatePreOperation(ILocalPluginContext localPluginContext, Entity target, Guid approverTeamId)
+        private void ExecuteCreatePreOperation(ILocalPluginContext localPluginContext, Entity target)
         {
             var service = localPluginContext.SystemService;
             RemovePlatformGeneratedCreateAttributes(
@@ -74,7 +70,7 @@ namespace PartnerLedger.Plugins
                 localPluginContext.PluginExecutionContext.InitiatingUserId,
                 service);
             var input = PartnerShareSettingStandardInputParser.ParseCreate(target);
-            var plan = BuildCreatePlan(localPluginContext, input, approverTeamId);
+            var plan = BuildCreatePlan(localPluginContext, input);
             EnsureCreatePlanCanPersist(plan);
 
             var phase = PartnerShareSettingRepository.ResolvePhase(service, input.PartnerId);
@@ -82,15 +78,13 @@ namespace PartnerLedger.Plugins
             var derived = PartnerShareSettingRecordFactory.BuildCreate(
                 phase,
                 input,
-                approverTeamId,
                 plan.IsManagedProjection);
             ApplyAttributes(target, derived);
         }
 
         private void ExecuteCreatePostOperation(
             ILocalPluginContext localPluginContext,
-            Entity target,
-            Guid approverTeamId)
+            Entity target)
         {
             if (target.Id == Guid.Empty)
             {
@@ -100,20 +94,15 @@ namespace PartnerLedger.Plugins
 
             var input = PartnerShareSettingStandardInputParser.ParseCreate(
                 CreateBusinessInputTarget(target));
-            var phase = PartnerShareSettingRepository.ResolvePhase(
-                localPluginContext.SystemService,
-                input.PartnerId);
-            var plan = BuildCreatePlan(localPluginContext, input, approverTeamId, target.Id);
+            var plan = BuildCreatePlan(localPluginContext, input, target.Id);
             PartnerShareSettingProjectionBoundary.Execute(
                 localPluginContext.SystemService,
                 plan);
-            CompleteInitialShareSetupIfNeeded(localPluginContext, phase, input, approverTeamId);
         }
 
         private PartnerShareSettingProjectionPlan BuildCreatePlan(
             ILocalPluginContext localPluginContext,
             PartnerShareSettingInput input,
-            Guid approverTeamId,
             Guid excludedSettingId = default)
         {
             var service = localPluginContext.SystemService;
@@ -130,8 +119,7 @@ namespace PartnerLedger.Plugins
                 resolvedCaller,
                 CreateBusinessInputEntity(input),
                 PartnerShareDirectShareProvenance.UntrackedOrExternal,
-                excludedSettingId,
-                approverTeamId);
+                excludedSettingId);
         }
 
         private static void EnsureCreatePlanCanPersist(
@@ -212,12 +200,11 @@ namespace PartnerLedger.Plugins
             }
         }
 
-        private void ExecuteUpdate(ILocalPluginContext localPluginContext, Entity target, Guid approverTeamId)
+        private void ExecuteUpdate(ILocalPluginContext localPluginContext, Entity target)
         {
             var service = localPluginContext.SystemService;
             var current = PartnerShareSettingRepository.Retrieve(service, target.Id);
             var command = PartnerShareSettingStandardInputParser.ParseUpdate(target, current);
-            var phase = PartnerShareSettingRepository.ResolvePhase(service, current.PartnerId);
             var resolvedCaller = PartnerShareSettingAuthorizationResolver.Resolve(
                 localPluginContext.InitiatingUserService,
                 service,
@@ -241,40 +228,6 @@ namespace PartnerLedger.Plugins
                     command.Desired ?? throw new InvalidPluginExecutionException(
                         "共有設定の更新内容が解決できません。"));
             ApplyAttributes(target, derived);
-
-            if (!command.IsRevoke
-                && PartnerShareSetupCompletion.ShouldComplete(
-                    phase,
-                    current,
-                    approverTeamId))
-            {
-                CompleteInitialShareSetup(localPluginContext, current.PartnerId);
-            }
-        }
-
-        private void CompleteInitialShareSetupIfNeeded(
-            ILocalPluginContext localPluginContext,
-            PartnerSharePhase phase,
-            PartnerShareSettingInput input,
-            Guid approverTeamId)
-        {
-            if (PartnerShareSetupCompletion.ShouldComplete(phase, input, approverTeamId))
-            {
-                CompleteInitialShareSetup(localPluginContext, input.PartnerId);
-            }
-        }
-
-        private static void CompleteInitialShareSetup(
-            ILocalPluginContext localPluginContext,
-            Guid partnerId)
-        {
-            localPluginContext.SystemService.Update(new Entity(
-                PartnerStandardCreateContract.EntityName,
-                partnerId)
-            {
-                [PartnerStandardCreateContract.ShareSetupStatusAttribute] =
-                    new OptionSetValue(PartnerStandardCreateContract.ReadyShareSetupStatusCode),
-            });
         }
 
         private static Entity CreateBusinessInputEntity(PartnerShareSettingInput input)

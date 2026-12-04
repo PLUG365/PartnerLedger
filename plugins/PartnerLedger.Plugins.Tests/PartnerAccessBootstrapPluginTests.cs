@@ -12,8 +12,8 @@ namespace PartnerLedger.Plugins.Tests
 {
     /// <summary>
     /// 新規取引先の初期共有を、登録と同時に完了する（2026-09-28ユーザー決定）。
-    /// 承認者Teamの保護行と主担当の行を作り、共有し、共有設定状態を「設定完了」にする。
-    /// 旧pl_AccessGrantの互換Bootstrapは2026-09-27に削除した。
+    /// 2026-12-04（3-B）：承認者はロールで全件を読むので、承認チームへの保護された共有は作らない。
+    /// 主担当が登録者と別なら主担当の行を作って編集を共有し、共有設定状態を「設定完了」にする。
     /// </summary>
     public class PartnerAccessBootstrapPluginTests
     {
@@ -24,10 +24,9 @@ namespace PartnerLedger.Plugins.Tests
         private static readonly Guid PartnerId = Guid.Parse("10000000-0000-0000-0000-000000000001");
         private static readonly Guid RegistrantId = Guid.Parse("20000000-0000-0000-0000-000000000002");
         private static readonly Guid MainOwnerId = Guid.Parse("30000000-0000-0000-0000-000000000003");
-        private static readonly Guid ApproverTeamId = Guid.Parse("40000000-0000-0000-0000-000000000004");
 
         [Fact]
-        public void 保護行と主担当の行を作ってから共有し_最後に設定完了にする()
+        public void 主担当の行を作ってから共有し_最後に設定完了にする_承認チームには何も作らない()
         {
             var service = SeededService();
             var executedBeforeStatusUpdate = -1;
@@ -39,56 +38,23 @@ namespace PartnerLedger.Plugins.Tests
             Complete(service, MainOwnerId);
 
             var kinds = Writes(service).Select(Describe).ToList();
-            Assert.Equal(new[] { "Create:Team", "Create:User", "Grant:systemuser", "Grant:team" }, kinds);
-            // 状態の更新は、行と共有がそろった後に一度だけ行う。
-            Assert.Equal(4, executedBeforeStatusUpdate);
+            Assert.Equal(new[] { "Create:User", "Grant:systemuser" }, kinds);
+            Assert.Equal(2, executedBeforeStatusUpdate);
             Assert.Equal(
                 PartnerStandardCreateContract.ReadyShareSetupStatusCode,
                 service.Retrieve("pl_partner", PartnerId, new Microsoft.Xrm.Sdk.Query.ColumnSet(true))
                     .GetAttributeValue<OptionSetValue>(PartnerStandardCreateContract.ShareSetupStatusAttribute)!.Value);
+            Assert.DoesNotContain(service.ExecutedRequests.OfType<GrantAccessRequest>(), g => g.PrincipalAccess.Principal.LogicalName == "team");
         }
 
         [Fact]
-        public void 承認者Teamの保護行は手動の経路と同じ中身で_投影の2つのStepだけを飛ばして作る()
+        public void 主担当の行は保護しない編集の共有で_投影の2つのStepだけを飛ばして作る()
         {
             var service = SeededService();
 
             Complete(service, MainOwnerId);
 
-            var request = CreateRequests(service).Single(r => r.Target.Contains("pl_teamprincipallookup"));
-            Assert.Equal(ProjectionCreatePreStepId + "," + ProjectionCreatePostStepId, request.Parameters[BypassParameterName]);
-            var row = request.Target;
-            Assert.Equal(PartnerId, row.GetAttributeValue<EntityReference>("pl_partnerlookup")!.Id);
-            Assert.Equal(ApproverTeamId, row.GetAttributeValue<EntityReference>("pl_teamprincipallookup")!.Id);
-            Assert.Equal(PartnerShareSettingRecordFactory.PrincipalKindTeamOption, row.GetAttributeValue<OptionSetValue>("pl_principalkindcode")!.Value);
-            Assert.Equal(PartnerShareSettingRecordFactory.AccessLevelReadOption, row.GetAttributeValue<OptionSetValue>("pl_accesslevelcode")!.Value);
-            Assert.Equal(PartnerShareSettingRecordFactory.SettingStateActiveOption, row.GetAttributeValue<OptionSetValue>("pl_settingstatuscode")!.Value);
-            Assert.True(row.GetAttributeValue<bool>("pl_isprotectedmanagementpath"));
-            Assert.True(row.GetAttributeValue<bool>("pl_ismanagedprojection"));
-            AssertBootstrapKey("PartnerLedger-Bootstrap-Approver-", row.GetAttributeValue<string>("pl_requestkey"));
-            Assert.Equal(
-                PartnerShareSettingFingerprint.Compute(new PartnerShareSettingInput
-                {
-                    PartnerId = PartnerId,
-                    PrincipalKind = PartnerSharePrincipalKind.Team,
-                    TeamId = ApproverTeamId,
-                    AccessLevel = PartnerShareAccessLevel.Read,
-                    RequestKey = "any",
-                }),
-                row.GetAttributeValue<string>("pl_contenthash"));
-            // 所有者は登録者（共有設定タブで登録者が読めるようにする）。
-            Assert.Equal(RegistrantId, row.GetAttributeValue<EntityReference>("ownerid")!.Id);
-            Assert.Equal("systemuser", row.GetAttributeValue<EntityReference>("ownerid")!.LogicalName);
-        }
-
-        [Fact]
-        public void 主担当の行は保護しない編集の共有で_同じく投影の2つのStepだけを飛ばして作る()
-        {
-            var service = SeededService();
-
-            Complete(service, MainOwnerId);
-
-            var request = CreateRequests(service).Single(r => r.Target.Contains("pl_userprincipallookup"));
+            var request = CreateRequests(service).Single();
             Assert.Equal(ProjectionCreatePreStepId + "," + ProjectionCreatePostStepId, request.Parameters[BypassParameterName]);
             var row = request.Target;
             Assert.Equal(MainOwnerId, row.GetAttributeValue<EntityReference>("pl_userprincipallookup")!.Id);
@@ -99,32 +65,23 @@ namespace PartnerLedger.Plugins.Tests
             AssertBootstrapKey("PartnerLedger-Bootstrap-MainOwner-", row.GetAttributeValue<string>("pl_requestkey"));
             Assert.Equal(RegistrantId, row.GetAttributeValue<EntityReference>("ownerid")!.Id);
 
-            var grant = service.ExecutedRequests.OfType<GrantAccessRequest>().Single(g => g.PrincipalAccess.Principal.LogicalName == "systemuser");
+            var grant = service.ExecutedRequests.OfType<GrantAccessRequest>().Single();
             Assert.Equal(MainOwnerId, grant.PrincipalAccess.Principal.Id);
             Assert.Equal(AccessRights.ReadAccess | AccessRights.WriteAccess, grant.PrincipalAccess.AccessMask);
         }
 
         [Fact]
-        public void 承認者TeamへはReadだけを共有する()
-        {
-            var service = SeededService();
-
-            Complete(service, MainOwnerId);
-
-            var grant = service.ExecutedRequests.OfType<GrantAccessRequest>().Single(g => g.PrincipalAccess.Principal.LogicalName == "team");
-            Assert.Equal(PartnerId, grant.Target.Id);
-            Assert.Equal(ApproverTeamId, grant.PrincipalAccess.Principal.Id);
-            Assert.Equal(AccessRights.ReadAccess, grant.PrincipalAccess.AccessMask);
-        }
-
-        [Fact]
-        public void 主担当が登録者本人なら主担当の行と共有は作らない()
+        public void 主担当が登録者本人なら行も共有も作らず_設定完了にだけする()
         {
             var service = SeededService();
 
             Complete(service, RegistrantId);
 
-            Assert.Equal(new[] { "Create:Team", "Grant:team" }, service.ExecutedRequests.Select(Describe).ToArray());
+            Assert.Empty(Writes(service));
+            Assert.Equal(
+                PartnerStandardCreateContract.ReadyShareSetupStatusCode,
+                service.Retrieve("pl_partner", PartnerId, new Microsoft.Xrm.Sdk.Query.ColumnSet(true))
+                    .GetAttributeValue<OptionSetValue>(PartnerStandardCreateContract.ShareSetupStatusAttribute)!.Value);
         }
 
         [Fact]
@@ -139,7 +96,6 @@ namespace PartnerLedger.Plugins.Tests
 
             Complete(service, MainOwnerId);
 
-            // UpdateRequest（任意パラメータを付けられる形）を使わず、共有状態ガードに検査させる。
             Assert.DoesNotContain(service.ExecutedRequests, r => r is UpdateRequest);
             Assert.NotNull(statusUpdate);
             Assert.Equal(new[] { PartnerStandardCreateContract.ShareSetupStatusAttribute }, statusUpdate!.Attributes.Keys.ToArray());
@@ -149,8 +105,6 @@ namespace PartnerLedger.Plugins.Tests
         [Fact]
         public void 要求キーは毎回違い_他の人が先に取って登録を妨害できない()
         {
-            // 監査#1：要求キーの代替キーは環境全体で一意。固定値だと、他の人が自分の行に同じキーを
-            // 先に付けて、この取引先の登録を失敗させられた。
             var first = SeededService();
             var second = SeededService();
 
@@ -195,49 +149,26 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
-        public void 入口では環境変数を先に読み_登録者は呼び出した人_主担当は保存済みの行から取る()
+        public void 入口では承認チームの設定が無くても登録でき_登録者は呼び出した人_主担当は保存済みの行から取る()
         {
             var service = SeededService();
-            SeedApproverTeamSetting(service);
             service.Retrieve("pl_partner", PartnerId, new Microsoft.Xrm.Sdk.Query.ColumnSet(true))
                 [PartnerStandardCreateContract.MainOwnerAttribute] = new EntityReference("systemuser", MainOwnerId);
 
             Execute(service, RegistrantId, PartnerId);
 
-            var rows = CreateRequests(service).Select(r => r.Target).ToArray();
-            Assert.Equal(2, rows.Length);
-            Assert.All(rows, row => Assert.Equal(RegistrantId, row.GetAttributeValue<EntityReference>("ownerid")!.Id));
-            Assert.Equal(MainOwnerId, rows.Single(r => r.Contains("pl_userprincipallookup")).GetAttributeValue<EntityReference>("pl_userprincipallookup")!.Id);
-        }
-
-        [Fact]
-        public void 入口で環境変数が不正なら何も書かない()
-        {
-            var service = SeededService();
-
-            Assert.Throws<InvalidPluginExecutionException>(() => Execute(service, RegistrantId, PartnerId));
-
-            Assert.Empty(service.ExecutedRequests);
+            var row = CreateRequests(service).Single().Target;
+            Assert.Equal(RegistrantId, row.GetAttributeValue<EntityReference>("ownerid")!.Id);
+            Assert.Equal(MainOwnerId, row.GetAttributeValue<EntityReference>("pl_userprincipallookup")!.Id);
+            Assert.DoesNotContain(service.ExecutedRequests, r => r is RetrieveRequest req && req.Target.LogicalName == "team");
         }
 
         [Fact]
         public void 入口で作成したIDが無ければ何も書かない()
         {
             var service = SeededService();
-            SeedApproverTeamSetting(service);
 
             Assert.Throws<InvalidPluginExecutionException>(() => Execute(service, RegistrantId, partnerId: null));
-
-            Assert.Empty(service.ExecutedRequests);
-        }
-
-        [Fact]
-        public void 承認者Teamが存在しない場合は何も書かない()
-        {
-            var service = new FakeOrganizationService();
-            service.Seed(new Entity("pl_partner", PartnerId));
-
-            Assert.Throws<InvalidPluginExecutionException>(() => Complete(service, MainOwnerId));
 
             Assert.Empty(service.ExecutedRequests);
         }
@@ -246,7 +177,6 @@ namespace PartnerLedger.Plugins.Tests
         [InlineData("partner")]
         [InlineData("registrant")]
         [InlineData("mainOwner")]
-        [InlineData("team")]
         public void IDが欠けていれば何も書かない(string missing)
         {
             var service = SeededService();
@@ -255,8 +185,7 @@ namespace PartnerLedger.Plugins.Tests
                 service,
                 missing == "partner" ? Guid.Empty : PartnerId,
                 missing == "registrant" ? Guid.Empty : RegistrantId,
-                missing == "mainOwner" ? Guid.Empty : MainOwnerId,
-                missing == "team" ? Guid.Empty : ApproverTeamId));
+                missing == "mainOwner" ? Guid.Empty : MainOwnerId));
 
             Assert.Empty(service.ExecutedRequests);
         }
@@ -265,7 +194,6 @@ namespace PartnerLedger.Plugins.Tests
         public void 重複確認の照合ログIDがある取引先はPostOperationトランザクション内で作成済みPartnerId付きの監査ログを記録する()
         {
             var service = SeededService();
-            SeedApproverTeamSetting(service);
             var checkLogId = Guid.NewGuid();
             service.Seed(new Entity("pl_operationlog", checkLogId)
             {
@@ -316,7 +244,6 @@ namespace PartnerLedger.Plugins.Tests
                 [PartnerStandardCreateContract.ShareSetupStatusAttribute] =
                     new OptionSetValue(PartnerStandardCreateContract.InitialShareSetupStatusCode),
             });
-            service.Seed(new Entity("team", ApproverTeamId));
             service.Seed(new Entity("systemuser", MainOwnerId)
             {
                 ["accessmode"] = new OptionSetValue(0),
@@ -332,21 +259,6 @@ namespace PartnerLedger.Plugins.Tests
             Assert.StartsWith(fixedPart, key);
             Assert.True(key!.Length > fixedPart.Length);
             Assert.True(key.Length <= PartnerShareSettingContract.RequestKeyMaxLength);
-        }
-
-        private static void SeedApproverTeamSetting(FakeOrganizationService service)
-        {
-            var definitionId = Guid.NewGuid();
-            service.Seed(new Entity("environmentvariabledefinition", definitionId)
-            {
-                ["schemaname"] = PartnerLedgerEnvironmentVariableNames.ApproverTeamId,
-            });
-            service.Seed(new Entity("environmentvariablevalue")
-            {
-                ["environmentvariabledefinitionid"] = new EntityReference("environmentvariabledefinition", definitionId),
-                ["value"] = ApproverTeamId.ToString("D"),
-            });
-            service.Retrieve("team", ApproverTeamId, new Microsoft.Xrm.Sdk.Query.ColumnSet(true))["teamtype"] = new OptionSetValue(3);
         }
 
         private static void Execute(FakeOrganizationService service, Guid initiatingUserId, Guid? partnerId)
@@ -381,7 +293,7 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         private static void Complete(FakeOrganizationService service, Guid mainOwnerId)
-            => PartnerAccessBootstrapPlugin.CompleteInitialShareSetup(service, PartnerId, RegistrantId, mainOwnerId, ApproverTeamId);
+            => PartnerAccessBootstrapPlugin.CompleteInitialShareSetup(service, PartnerId, RegistrantId, mainOwnerId);
 
         private static CreateRequest[] CreateRequests(FakeOrganizationService service)
             => service.ExecutedRequests.OfType<CreateRequest>().ToArray();

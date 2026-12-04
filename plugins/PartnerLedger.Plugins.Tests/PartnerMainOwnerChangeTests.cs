@@ -90,7 +90,7 @@ namespace PartnerLedger.Plugins.Tests
         {
             var service = SeededService();
 
-            var plan = PartnerMainOwnerChange.Plan(service, PartnerId, PartnerOwnerId, ServerCallerId, ApproverTeamId);
+            var plan = PartnerMainOwnerChange.Plan(service, PartnerId, PartnerOwnerId, ServerCallerId);
             Assert.Equal(PartnerMainOwnerChangeError.None, plan.Error);
 
             Assert.Empty(ExecuteAndCollect(service, plan));
@@ -192,7 +192,7 @@ namespace PartnerLedger.Plugins.Tests
             var unknown = Guid.NewGuid();
 
             Assert.False(PartnerMainOwnerChange.IsShareableUser(service, unknown));
-            var plan = PartnerMainOwnerChange.Plan(service, PartnerId, unknown, ServerCallerId, ApproverTeamId);
+            var plan = PartnerMainOwnerChange.Plan(service, PartnerId, unknown, ServerCallerId);
             Assert.Equal(PartnerMainOwnerChangeError.UserNotShareable, plan.Error);
             Assert.Null(ApprovalChangeSummary.RetrieveUserName(service, unknown));
         }
@@ -283,13 +283,13 @@ namespace PartnerLedger.Plugins.Tests
         {
             var service = SeededService();
 
-            var plan = PartnerMainOwnerChange.Plan(service, PartnerId, CurrentMainOwnerId, ServerCallerId, ApproverTeamId);
+            var plan = PartnerMainOwnerChange.Plan(service, PartnerId, CurrentMainOwnerId, ServerCallerId);
 
             Assert.Equal(PartnerMainOwnerChangeError.SameAsCurrent, plan.Error);
         }
 
         private static PartnerMainOwnerChangePlan Plan(FakeOrganizationService service)
-            => PartnerMainOwnerChange.Plan(service, PartnerId, NewMainOwnerId, ServerCallerId, ApproverTeamId);
+            => PartnerMainOwnerChange.Plan(service, PartnerId, NewMainOwnerId, ServerCallerId);
 
         private static FakeOrganizationService SeededService()
         {
@@ -333,7 +333,6 @@ namespace PartnerLedger.Plugins.Tests
                     AccessLevel = level,
                     RequestKey = "existing-" + Guid.NewGuid().ToString("N"),
                 },
-                ApproverTeamId,
                 isManagedProjection: managed);
             row.Id = Guid.NewGuid();
             row["createdby"] = new EntityReference("systemuser", PartnerOwnerId);

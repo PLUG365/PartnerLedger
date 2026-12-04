@@ -24,8 +24,7 @@ namespace PartnerLedger.Plugins.Tests
                     UserId = UserId,
                     AccessLevel = PartnerShareAccessLevel.Read,
                     RequestKey = " share-1 ",
-                },
-                TeamId);
+                });
 
             Assert.Equal(PartnerShareSettingRecordFactory.EntityName, entity.LogicalName);
             Assert.Equal(PartnerId, entity.GetAttributeValue<EntityReference>(PartnerShareSettingRecordFactory.PartnerLookupAttribute)!.Id);
@@ -65,31 +64,15 @@ namespace PartnerLedger.Plugins.Tests
                     AccessLevel = PartnerShareAccessLevel.Read,
                     RequestKey = "managed-share",
                 },
-                TeamId,
                 isManagedProjection: true);
 
             Assert.True(entity.GetAttributeValue<bool>(PartnerShareSettingRecordFactory.ManagedProjectionAttribute));
         }
 
         [Fact]
-        public void 初期設定で承認者Teamが未解決なら保護フラグを推測しない()
+        public void 初期設定でもTeam共有を保護経路にしない()
         {
-            Assert.Throws<InvalidPluginExecutionException>(() => PartnerShareSettingRecordFactory.BuildCreate(
-                PartnerSharePhase.InitialSetup,
-                new PartnerShareSettingInput
-                {
-                    PartnerId = PartnerId,
-                    PrincipalKind = PartnerSharePrincipalKind.User,
-                    UserId = UserId,
-                    AccessLevel = PartnerShareAccessLevel.Read,
-                    RequestKey = "unresolved-approver-team",
-                },
-                Guid.Empty));
-        }
-
-        [Fact]
-        public void 初期設定の承認者Team共有だけが保護経路になる()
-        {
+            // 2026-12-04（3-B）：承認者Teamへの保護された共有を廃止。新しく保護行は作らない。
             var entity = PartnerShareSettingRecordFactory.BuildCreate(
                 PartnerSharePhase.InitialSetup,
                 new PartnerShareSettingInput
@@ -99,10 +82,9 @@ namespace PartnerLedger.Plugins.Tests
                     TeamId = TeamId,
                     AccessLevel = PartnerShareAccessLevel.Read,
                     RequestKey = "approver-team",
-                },
-                TeamId);
+                });
 
-            Assert.True(entity.GetAttributeValue<bool>(PartnerShareSettingRecordFactory.ProtectedPathAttribute));
+            Assert.False(entity.GetAttributeValue<bool>(PartnerShareSettingRecordFactory.ProtectedPathAttribute));
         }
 
         [Fact]
@@ -118,8 +100,7 @@ namespace PartnerLedger.Plugins.Tests
                     TeamId = otherTeamId,
                     AccessLevel = PartnerShareAccessLevel.Read,
                     RequestKey = "other-team",
-                },
-                TeamId);
+                });
 
             Assert.False(entity.GetAttributeValue<bool>(PartnerShareSettingRecordFactory.ProtectedPathAttribute));
         }
@@ -136,8 +117,7 @@ namespace PartnerLedger.Plugins.Tests
                     TeamId = TeamId,
                     AccessLevel = PartnerShareAccessLevel.Write,
                     RequestKey = "team-1",
-                },
-                TeamId);
+                });
 
             Assert.Equal(PartnerShareSettingRecordFactory.PrincipalKindTeamOption,
                 entity.GetAttributeValue<OptionSetValue>(PartnerShareSettingRecordFactory.PrincipalKindAttribute)!.Value);

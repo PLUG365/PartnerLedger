@@ -111,13 +111,11 @@ namespace PartnerLedger.Plugins
             IOrganizationService service,
             Guid partnerId,
             Guid newMainOwnerId,
-            Guid serverCallerId,
-            Guid approverTeamId)
+            Guid serverCallerId)
         {
             if (service == null) throw new ArgumentNullException(nameof(service));
             if (partnerId == Guid.Empty) throw new InvalidPluginExecutionException("主担当を変える取引先がありません。");
             if (serverCallerId == Guid.Empty) throw new InvalidPluginExecutionException("主担当の変更の実行者がありません。");
-            if (approverTeamId == Guid.Empty) throw new InvalidPluginExecutionException("承認者Teamが設定されていません。");
 
             var plan = new PartnerMainOwnerChangePlan { PartnerId = partnerId, NewMainOwnerId = newMainOwnerId };
             var partner = service.Retrieve(
@@ -181,7 +179,7 @@ namespace PartnerLedger.Plugins
                 PartnerSharePrincipalKind.User,
                 newMainOwnerId,
                 PartnerShareDirectShareProvenance.UntrackedOrExternal);
-            var createPlan = PartnerShareSettingProjection.PlanCreate(phase, caller, desired, existing, directShare, approverTeamId);
+            var createPlan = PartnerShareSettingProjection.PlanCreate(phase, caller, desired, existing, directShare);
             if (!createPlan.IsAllowed || createPlan.IsReplay) return Fail(plan, PartnerMainOwnerChangeError.ShareCannotBeArranged);
             // 行の所有者は取引先の所有者（登録者）。登録者は自分が所有する行しか読めないため、共有設定タブで見えるようにする。
             // 登録者が無効・共有設定を読めない（異動でロールを外された等）なら、新しい主担当を所有者にする（監査H-1・2026-09-29ユーザー決定）。
@@ -201,7 +199,7 @@ namespace PartnerLedger.Plugins
                 return Fail(plan, PartnerMainOwnerChangeError.RowOwnerUnavailable);
             }
 
-            var newRow = PartnerShareSettingRecordFactory.BuildCreate(phase, desired, approverTeamId, createPlan.IsManagedProjection);
+            var newRow = PartnerShareSettingRecordFactory.BuildCreate(phase, desired, createPlan.IsManagedProjection);
             newRow["ownerid"] = new EntityReference("systemuser", rowOwnerId);
             plan.RowToCreate = newRow;
             plan.ProjectionPlan = createPlan;

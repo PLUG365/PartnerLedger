@@ -33,7 +33,6 @@ namespace PartnerLedger.Plugins
         public static Entity BuildCreate(
             PartnerSharePhase phase,
             PartnerShareSettingInput input,
-            Guid resolvedApproverTeamId,
             bool isManagedProjection = false)
         {
             var validation = PartnerShareSettingContract.Validate(input);
@@ -49,10 +48,8 @@ namespace PartnerLedger.Plugins
                 [PrincipalKindAttribute] = new OptionSetValue(ToPrincipalKindOption(input.PrincipalKind!.Value)),
                 [AccessLevelAttribute] = new OptionSetValue(ToAccessLevelOption(input.AccessLevel!.Value)),
                 [SettingStateAttribute] = new OptionSetValue(SettingStateActiveOption),
-                [ProtectedPathAttribute] = PartnerShareManagementPathPolicy.IsProtected(
-                    phase,
-                    input,
-                    resolvedApproverTeamId),
+                // 2026-12-04（3-B）：新しく保護行は作らない（承認チームへの保護された共有を廃止）。
+                [ProtectedPathAttribute] = false,
                 [ManagedProjectionAttribute] = isManagedProjection,
                 [RequestKeyAttribute] = input.RequestKey.Trim(),
                 [ContentHashAttribute] = PartnerShareSettingFingerprint.Compute(input),

@@ -221,15 +221,11 @@ namespace PartnerLedger.Plugins
                 .FirstOrDefault(operation => operation.AttributeName == PartnerStandardCreateContract.MainOwnerAttribute);
             if (mainOwnerOperation != null)
             {
-                var approverTeamId = PartnerLedgerEnvironmentVariableReader.ReadRequiredActiveTeamId(
-                    service,
-                    PartnerLedgerEnvironmentVariableNames.ApproverTeamId);
                 mainOwnerPlan = PartnerMainOwnerChange.Plan(
                     service,
                     targetResult.Target.Id,
                     mainOwnerOperation.Value.UserIdValue ?? Guid.Empty,
-                    initiatingUserId,
-                    approverTeamId);
+                    initiatingUserId);
                 if (!mainOwnerPlan.IsValid)
                 {
                     return RecordReflectionFailure(service, request, version, link, initiatingUserId,

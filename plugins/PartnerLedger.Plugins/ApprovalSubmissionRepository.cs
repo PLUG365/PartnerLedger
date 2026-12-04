@@ -25,7 +25,6 @@ namespace PartnerLedger.Plugins
             public Guid? ContractId { get; set; }
             public bool ContractLookupPresent { get; set; }
             public string ContractLookupLogicalName { get; set; } = string.Empty;
-            public Guid? ApproverTeamId { get; set; }
             public string PolicyVersion { get; set; } = string.Empty;
             public DateTime? RequestedAt { get; set; }
             public string RowVersion { get; set; } = string.Empty;
@@ -57,7 +56,6 @@ namespace PartnerLedger.Plugins
                     "pl_requestinguserlookup",
                     "pl_partnerlookup",
                     "pl_contractlookup",
-                    "pl_approverteamlookup",
                     "pl_approvalpolicyversion",
                     "pl_requestedat",
                     "statecode",
@@ -77,7 +75,6 @@ namespace PartnerLedger.Plugins
                 ContractId = GetReferenceId(contractReference),
                 ContractLookupPresent = contractReference != null,
                 ContractLookupLogicalName = contractReference?.LogicalName ?? string.Empty,
-                ApproverTeamId = entity.GetAttributeValue<EntityReference>("pl_approverteamlookup")?.Id,
                 PolicyVersion = entity.GetAttributeValue<string>("pl_approvalpolicyversion") ?? string.Empty,
                 RequestedAt = entity.GetAttributeValue<DateTime?>("pl_requestedat"),
                 RowVersion = entity.RowVersion ?? string.Empty,

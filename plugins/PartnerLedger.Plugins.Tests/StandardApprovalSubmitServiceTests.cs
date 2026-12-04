@@ -27,7 +27,7 @@ namespace PartnerLedger.Plugins.Tests
             var service = SeedValid(requestStatus: status);
             service.RetrievedPrincipalAccessRights = AccessRights.ReadAccess;
             var result = StandardApprovalSubmitService.Submit(
-                service, SubmitTarget(), RequesterId, ApproverTeamId, DateTime.UtcNow);
+                service, SubmitTarget(), RequesterId, DateTime.UtcNow);
 
             Assert.Equal(StandardApprovalSubmitError.TargetWriteRequired, result.ErrorCode);
             Assert.Empty(FindSubmitLogs(service).Entities);
@@ -50,7 +50,8 @@ namespace PartnerLedger.Plugins.Tests
 
             var request = service.Retrieve("pl_request", RequestId, new ColumnSet(true));
             Assert.Equal(ApprovalRequestStatus.提出中.ToString(), request.GetAttributeValue<string>("pl_requeststatuscode"));
-            Assert.Equal(ApproverTeamId, request.GetAttributeValue<EntityReference>("pl_approverteamlookup")!.Id);
+            // 2026-12-04（3-B）：承認者はロールで決まるので、承認者Teamを申請に記録しない。
+            Assert.Null(request.GetAttributeValue<EntityReference>("pl_approverteamlookup"));
             Assert.Equal("1", request.GetAttributeValue<string>("pl_approvalpolicyversion"));
             Assert.Equal(SubmittedAtUtc, request.GetAttributeValue<DateTime>("pl_requestedat"));
 
@@ -100,7 +101,6 @@ namespace PartnerLedger.Plugins.Tests
                 service,
                 SubmitTarget(),
                 RequesterId,
-                ApproverTeamId,
                 SubmittedAtUtc.AddMinutes(1));
 
             Assert.True(first.Success);
@@ -131,7 +131,6 @@ namespace PartnerLedger.Plugins.Tests
                     SubmitTarget(),
                     repairTarget,
                     RequesterId,
-                    ApproverTeamId,
                     SubmittedAtUtc.AddMinutes(1));
                 if (result.Success)
                 {
@@ -143,7 +142,8 @@ namespace PartnerLedger.Plugins.Tests
             Assert.True(first.Success);
             Assert.True(repaired.Success);
             Assert.True(repaired.IsReplay);
-            Assert.Equal(ApproverTeamId, request.GetAttributeValue<EntityReference>("pl_approverteamlookup")!.Id);
+            // 2026-12-04（3-B）：承認者はロールで決まるので、承認者Teamを申請に記録しない。
+            Assert.Null(request.GetAttributeValue<EntityReference>("pl_approverteamlookup"));
             Assert.Equal("1", request.GetAttributeValue<string>("pl_approvalpolicyversion"));
             Assert.Equal(SubmittedAtUtc, request.GetAttributeValue<DateTime>("pl_requestedat"));
             Assert.Single(FindSubmitLogs(service).Entities);
@@ -164,7 +164,6 @@ namespace PartnerLedger.Plugins.Tests
                     validationTarget,
                     writeTarget,
                     RequesterId,
-                    ApproverTeamId,
                     SubmittedAtUtc);
                 if (submitted.Success && !submitted.IsReplay)
                 {
@@ -175,7 +174,8 @@ namespace PartnerLedger.Plugins.Tests
 
             Assert.True(result.Success);
             var request = service.Retrieve("pl_request", RequestId, new ColumnSet(true));
-            Assert.Equal(ApproverTeamId, request.GetAttributeValue<EntityReference>("pl_approverteamlookup")!.Id);
+            // 2026-12-04（3-B）：承認者はロールで決まるので、承認者Teamを申請に記録しない。
+            Assert.Null(request.GetAttributeValue<EntityReference>("pl_approverteamlookup"));
             Assert.Equal("1", request.GetAttributeValue<string>("pl_approvalpolicyversion"));
             Assert.Equal(SubmittedAtUtc, request.GetAttributeValue<DateTime>("pl_requestedat"));
         }
@@ -192,7 +192,6 @@ namespace PartnerLedger.Plugins.Tests
                 service,
                 SubmitTarget(),
                 RequesterId,
-                ApproverTeamId,
                 SubmittedAtUtc.AddMinutes(1));
 
             Assert.True(first.Success);
@@ -254,7 +253,6 @@ namespace PartnerLedger.Plugins.Tests
                 service,
                 SubmitTarget(),
                 RequesterId,
-                ApproverTeamId,
                 SubmittedAtUtc.AddMinutes(1));
 
             Assert.True(first.Success);
@@ -273,7 +271,6 @@ namespace PartnerLedger.Plugins.Tests
                 service,
                 SubmitTarget(),
                 OtherUserId,
-                ApproverTeamId,
                 SubmittedAtUtc);
 
             Assert.False(result.Success);
@@ -287,7 +284,7 @@ namespace PartnerLedger.Plugins.Tests
         {
             var service = SeedValid(mainOwnerChangeTo: NewMainOwnerId);
 
-            var result = StandardApprovalSubmitService.Submit(service, SubmitTarget(), RequesterId, ApproverTeamId, SubmittedAtUtc);
+            var result = StandardApprovalSubmitService.Submit(service, SubmitTarget(), RequesterId, SubmittedAtUtc);
 
             Assert.True(result.Success);
             var version = service.Retrieve("pl_submissionversion", SubmissionVersionId, new ColumnSet(true));
@@ -300,7 +297,7 @@ namespace PartnerLedger.Plugins.Tests
             var service = SeedValid(mainOwnerChangeTo: NewMainOwnerId);
             service.Retrieve("systemuser", NewMainOwnerId, new ColumnSet(true))["accessmode"] = new OptionSetValue(3);
 
-            var result = StandardApprovalSubmitService.Submit(service, SubmitTarget(), RequesterId, ApproverTeamId, SubmittedAtUtc);
+            var result = StandardApprovalSubmitService.Submit(service, SubmitTarget(), RequesterId, SubmittedAtUtc);
 
             Assert.False(result.Success);
             Assert.Equal(StandardApprovalSubmitError.MainOwnerUnavailable, result.ErrorCode);
@@ -313,7 +310,7 @@ namespace PartnerLedger.Plugins.Tests
             var service = SeedValid(mainOwnerChangeTo: NewMainOwnerId);
             service.UserHasPrivilege = (userId, privilege) => !(userId == NewMainOwnerId && (privilege == "prvWritepl_Partner" || privilege == "prvWritepl_Contract"));
 
-            var result = StandardApprovalSubmitService.Submit(service, SubmitTarget(), RequesterId, ApproverTeamId, SubmittedAtUtc);
+            var result = StandardApprovalSubmitService.Submit(service, SubmitTarget(), RequesterId, SubmittedAtUtc);
 
             Assert.False(result.Success);
             Assert.Equal(StandardApprovalSubmitError.MainOwnerNotAppUser, result.ErrorCode);
@@ -324,7 +321,7 @@ namespace PartnerLedger.Plugins.Tests
         {
             var service = SeedValid(mainOwnerChangeTo: CurrentMainOwnerId);
 
-            var result = StandardApprovalSubmitService.Submit(service, SubmitTarget(), RequesterId, ApproverTeamId, SubmittedAtUtc);
+            var result = StandardApprovalSubmitService.Submit(service, SubmitTarget(), RequesterId, SubmittedAtUtc);
 
             Assert.False(result.Success);
             Assert.Equal(StandardApprovalSubmitError.MainOwnerUnchanged, result.ErrorCode);
@@ -345,7 +342,6 @@ namespace PartnerLedger.Plugins.Tests
                 service,
                 SubmitTarget(),
                 RequesterId,
-                ApproverTeamId,
                 SubmittedAtUtc);
 
             Assert.True(result.Success);
@@ -363,7 +359,6 @@ namespace PartnerLedger.Plugins.Tests
                 service,
                 SubmitTarget(),
                 RequesterId,
-                ApproverTeamId,
                 SubmittedAtUtc);
 
             Assert.False(result.Success);
@@ -388,7 +383,6 @@ namespace PartnerLedger.Plugins.Tests
                 service,
                 SubmitTarget(),
                 RequesterId,
-                ApproverTeamId,
                 SubmittedAtUtc);
 
             Assert.False(result.Success);
@@ -407,7 +401,6 @@ namespace PartnerLedger.Plugins.Tests
                 service,
                 target,
                 RequesterId,
-                ApproverTeamId,
                 SubmittedAtUtc);
 
             Assert.False(result.Success);
@@ -430,7 +423,6 @@ namespace PartnerLedger.Plugins.Tests
                     service,
                     target,
                     RequesterId,
-                    ApproverTeamId,
                     SubmittedAtUtc);
                 Assert.True(result.Success);
                 service.Update(target);
@@ -453,7 +445,6 @@ namespace PartnerLedger.Plugins.Tests
                     service,
                     target,
                     RequesterId,
-                    ApproverTeamId,
                     SubmittedAtUtc);
                 if (result.Success && !result.IsReplay)
                 {

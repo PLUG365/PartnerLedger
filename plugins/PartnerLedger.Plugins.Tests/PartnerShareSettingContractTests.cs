@@ -56,13 +56,15 @@ namespace PartnerLedger.Plugins.Tests
             };
 
         [Fact]
-        public void 初期設定は承認者だけが作成できる()
+        public void 初期設定中の旧取引先でも設定完了と同じ規則で共有を管理する()
         {
+            // 2026-12-04（3-B、監査 中4）：共有の認可は共有設定状態に依存しない。
             var input = UserInput();
 
             Assert.True(PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.InitialSetup, Approver(), input).IsAllowed);
-            Assert.Equal(PartnerShareSettingError.InitialSetupApproverRequired,
-                PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.InitialSetup, Member(UserA, PartnerShareAccessLevel.Write), input).Error);
+            Assert.True(PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.InitialSetup, Member(UserA, PartnerShareAccessLevel.Write), input).IsAllowed);
+            Assert.Equal(PartnerShareSettingError.CompanyEditRequired,
+                PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.InitialSetup, Member(UserA, PartnerShareAccessLevel.Read), input).Error);
         }
 
         [Theory]
@@ -237,21 +239,23 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
-        public void 最後の保護された管理経路は承認者でも取消できない()
+        public void 保護された管理経路は承認者でも取消できない()
         {
+            // 2026-12-04（3-B）：旧・承認者Teamの初期共有は、アプリ・API からは誰も外せない（移行スクリプトだけ）。
             var current = Record(Guid.NewGuid(), UserA, UserA, protectedPath: true);
 
-            Assert.Equal(PartnerShareSettingError.LastManagementPath,
+            Assert.Equal(PartnerShareSettingError.ProtectedManagementPath,
                 PartnerShareSettingContract.AuthorizeRevoke(PartnerSharePhase.Ready, Approver(), current, new[] {current}).Error);
         }
 
         [Fact]
-        public void 保護された管理経路が別に残れば承認者は対象を取消できる()
+        public void 保護された管理経路が別に残っていても承認者は取消できない()
         {
             var current = Record(Guid.NewGuid(), UserA, UserA, protectedPath: true);
             var other = Record(Guid.NewGuid(), UserB, UserA, protectedPath: true);
 
-            Assert.True(PartnerShareSettingContract.AuthorizeRevoke(PartnerSharePhase.Ready, Approver(), current, new[] {current, other }).IsAllowed);
+            Assert.Equal(PartnerShareSettingError.ProtectedManagementPath,
+                PartnerShareSettingContract.AuthorizeRevoke(PartnerSharePhase.Ready, Approver(), current, new[] {current, other }).Error);
         }
 
         [Fact]
@@ -391,10 +395,16 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
-        public void 初期設定の段階では承認者の自分への共有の規則は効かない()
+        public void 初期設定中の旧取引先でも承認者は自分や自分のチームへ付けられない()
         {
-            // 登録時の初期共有（承認チームへの閲覧）は、登録者が承認チームに入っていても作れなければならない。
-            Assert.True(PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.InitialSetup, ReadOnlyApprover(TeamA), TeamInput(TeamA, PartnerShareAccessLevel.Read, "initial")).IsAllowed);
+            // 2026-12-04（3-B、監査 高1）：自分への付与の禁止は状態にかかわらず効く（登録時の初期共有はこの検査を通らない）。
+            Assert.Equal(PartnerShareSettingError.ApproverSelfGrant,
+                PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.InitialSetup, ReadOnlyApprover(TeamA), TeamInput(TeamA, PartnerShareAccessLevel.Read, "initial")).Error);
+            Assert.Equal(PartnerShareSettingError.ApproverSelfGrant,
+                PartnerShareSettingContract.AuthorizeCreate(PartnerSharePhase.InitialSetup, ReadOnlyApprover(), UserInput(userId: UserA, access: PartnerShareAccessLevel.Write, key: "initial-self")).Error);
+            var own = Record(Guid.NewGuid(), UserA, UserB, access: PartnerShareAccessLevel.Read);
+            Assert.Equal(PartnerShareSettingError.ApproverSelfGrant,
+                PartnerShareSettingContract.AuthorizeUpdate(PartnerSharePhase.InitialSetup, ReadOnlyApprover(), own, UserInput(userId: UserA, access: PartnerShareAccessLevel.Write, key: "initial-self-up")).Error);
         }
 
         [Fact]

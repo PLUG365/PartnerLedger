@@ -74,7 +74,6 @@ describe('承認一覧の読み取り境界', () => {
     const parsed = createApprovalInboxModel([row], []).at(0)?.request
     expect(parsed?.partnerName).toBe('注釈取引先')
     expect(parsed?.requestingUserName).toBe('注釈申請者')
-    expect(parsed?.approverTeamName).toBe('注釈承認Team')
   })
 
   it('非Activeの申請・提出版をライブ一覧へ混ぜない', () => {

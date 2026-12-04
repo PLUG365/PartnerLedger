@@ -219,14 +219,7 @@ namespace PartnerLedger.Plugins.Tests
                 [PartnerStandardCreateContract.ShareSetupStatusAttribute] = new OptionSetValue(PartnerStandardCreateContract.ReadyShareSetupStatusCode),
             });
             service.Seed(new Entity("systemuser", NewMainOwnerId) { ["accessmode"] = new OptionSetValue(0), ["isdisabled"] = false });
-            var definitionId = Guid.NewGuid();
-            service.Seed(new Entity("environmentvariabledefinition", definitionId) { ["schemaname"] = PartnerLedgerEnvironmentVariableNames.ApproverTeamId });
-            service.Seed(new Entity("environmentvariablevalue")
-            {
-                ["environmentvariabledefinitionid"] = new EntityReference("environmentvariabledefinition", definitionId),
-                ["value"] = ApproverTeamId.ToString("D"),
-            });
-            service.Seed(new Entity("team", ApproverTeamId) { ["teamtype"] = new OptionSetValue(3) });
+            service.Seed(new Entity("team") { ["teamtype"] = new OptionSetValue(3) });
             return service;
         }
 

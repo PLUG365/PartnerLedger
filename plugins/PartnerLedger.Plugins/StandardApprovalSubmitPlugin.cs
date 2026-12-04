@@ -81,16 +81,12 @@ namespace PartnerLedger.Plugins
                 return;
             }
 
-            var approverTeamId = PartnerLedgerEnvironmentVariableReader.ReadRequiredActiveTeamId(
-                localPluginContext.SystemService,
-                PartnerLedgerEnvironmentVariableNames.ApproverTeamId);
             context.SharedVariables[StandardApprovalCrudGuardPlugin.TrustedInternalWriteSharedVariable] = true;
             var result = StandardApprovalSubmitService.Submit(
                 localPluginContext.SystemService,
                 submitTarget!,
                 target!,
                 context.InitiatingUserId,
-                approverTeamId,
                 DateTime.UtcNow);
             if (!result.Success)
             {

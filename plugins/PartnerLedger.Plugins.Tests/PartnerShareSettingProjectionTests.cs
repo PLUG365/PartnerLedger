@@ -192,22 +192,6 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
-        public void 初期承認者TeamのBootstrapReadだけはPL管理対象として引き継ぐ()
-        {
-            var plan = PartnerShareSettingProjection.PlanCreate(
-                PartnerSharePhase.InitialSetup,
-                Approver(),
-                TeamInput(ApproverTeamId, PartnerShareAccessLevel.Read, "initial-approver-team"),
-                Array.Empty<PartnerShareSettingRecord>(),
-                Direct(AccessRights.ReadAccess, PartnerShareDirectShareProvenance.UntrackedOrExternal),
-                ApproverTeamId);
-
-            Assert.True(plan.IsAllowed);
-            Assert.Equal(PartnerShareProjectionOperation.None, plan.Operation);
-            Assert.True(plan.IsManagedProjection);
-        }
-
-        [Fact]
         public void 不正な既存設定を検知したら投影しない()
         {
             var invalid = Record(Guid.NewGuid(), UserId, ApproverId, PartnerShareAccessLevel.Read, "invalid-existing");

@@ -30,11 +30,11 @@ PC でもスマホでも、同じアプリをブラウザ（または Power Apps
 | 承認・通知・名刺 | Power Automate のフロー5つ（Power Automate の承認、Office 365 Outlook、AI Builder の名刺リーダー） | `solutions/PartnerLedger/Workflows` |
 | 権限 | 人向けのセキュリティロール3つ（PL 利用者・PL 承認・PL システム管理）と、取引先ごとの共有 | `solutions/PartnerLedger/Roles` |
 
-専用のアプリケーションユーザーやサービスプリンシパルは要りません。フローは、導入する人が割り当てる接続（Dataverse・承認・Office 365 Outlook・Office 365 Groups）で動きます。
+専用のアプリケーションユーザーやサービスプリンシパルは要りません。フローは、導入する人が割り当てる接続（Dataverse・承認・Office 365 Outlook）で動きます。
 
 ## 導入
 
-Dataverse のある Power Platform 環境に、PartnerLedger のマネージドソリューション（zip）をインポートして使います。zip は GitHub の [Releases](../../releases) からダウンロードします。手順は [インポート手順](docs/import-guide.md) にあります（承認グループの用意、接続、インポート、ロールの割り当て、受入の確認まで）。
+Dataverse のある Power Platform 環境に、PartnerLedger のマネージドソリューション（zip）をインポートして使います。zip は GitHub の [Releases](../../releases) からダウンロードします。手順は [インポート手順](docs/import-guide.md) にあります（運用管理者アカウント、接続、インポート、ロールの割り当て、受入の確認まで）。
 
 ## 資料
 

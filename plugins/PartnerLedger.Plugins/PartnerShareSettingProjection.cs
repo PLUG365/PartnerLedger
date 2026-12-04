@@ -170,8 +170,7 @@ namespace PartnerLedger.Plugins
             PartnerShareCaller caller,
             PartnerShareSettingInput desired,
             IEnumerable<PartnerShareSettingRecord> existing,
-            PartnerShareDirectShareState directShare,
-            Guid resolvedApproverTeamId = default)
+            PartnerShareDirectShareState directShare)
         {
             if (desired == null)
             {
@@ -213,18 +212,13 @@ namespace PartnerLedger.Plugins
             }
 
             var projectedRights = EffectiveRights(records, desired.PartnerId, desired, null);
-            var isInitialApproverPath = phase == PartnerSharePhase.InitialSetup
-                && resolvedApproverTeamId != Guid.Empty
-                && desired.PrincipalKind == PartnerSharePrincipalKind.Team
-                && desired.TeamId == resolvedApproverTeamId;
             return BuildPositivePlan(
                 directShare!,
                 settingId: Guid.Empty,
                 desired.PartnerId,
                 desired.PrincipalKind!.Value,
                 PartnerShareSettingContract.PrincipalId(desired),
-                projectedRights,
-                isInitialApproverPath: isInitialApproverPath);
+                projectedRights);
         }
 
         public static PartnerShareSettingProjectionPlan PlanUpdate(
@@ -385,8 +379,7 @@ namespace PartnerLedger.Plugins
             Guid partnerId,
             PartnerSharePrincipalKind principalKind,
             Guid principalId,
-            AccessRights projectedRights,
-            bool isInitialApproverPath = false)
+            AccessRights projectedRights)
         {
             if (projectedRights == AccessRights.None)
             {
@@ -455,11 +448,9 @@ namespace PartnerLedger.Plugins
                 principalKind,
                 principalId,
                 additiveRights,
-                // Standard pl_partner Createが先に作った、承認者TeamのRead共有だけは
-                // PartnerLedgerが同じInitialSetup経路で管理する。その他の外部共有は
-                // 従来どおり未照合として権利縮小・取消を保留する。
-                isManagedProjection: isInitialApproverPath
-                    && directShare.CurrentRights == AccessRights.ReadAccess);
+                // 外部の共有は従来どおり未照合として権利縮小・取消を保留する
+                // （承認者Teamの初期共有の特例は 2026-12-04 の 3-B で廃止）。
+                isManagedProjection: false);
         }
 
         private static AccessRights EffectiveRights(

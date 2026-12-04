@@ -11,7 +11,6 @@ namespace PartnerLedger.Plugins.Tests
     public sealed class PartnerShareSetupStatusGuardTests
     {
         private static readonly Guid PartnerId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-        private static readonly Guid TeamId = Guid.Parse("22222222-2222-4222-8222-222222222222");
 
         [Fact]
         public void Readyだけの内部Updateを許可する()
@@ -63,7 +62,6 @@ namespace PartnerLedger.Plugins.Tests
             };
             var pluginService = new FakeOrganizationService();
             pluginService.Seed(Target(PartnerStandardCreateContract.InitialShareSetupStatusCode));
-            SeedReadyEvidence(pluginService);
 
             ExecuteTrustedTransition(initiatingService, pluginService, trusted: false);
         }
@@ -73,7 +71,6 @@ namespace PartnerLedger.Plugins.Tests
         {
             var pluginService = new FakeOrganizationService();
             pluginService.Seed(Target(PartnerStandardCreateContract.InitialShareSetupStatusCode));
-            SeedReadyEvidence(pluginService);
             var target = Target(PartnerStandardCreateContract.ReadyShareSetupStatusCode);
 
             ExecutePartnerStandardUpdate(null, pluginService, target, depth: 1);
@@ -86,30 +83,27 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
-        public void 直接Ready更新は保護行がなければ拒否する()
+        public void 直接Ready更新は保護行が無くても初期設定中からなら許可する()
         {
+            // 2026-12-04（3-B）：承認者Teamの保護行を廃止。状態は「初期設定中から一度だけ」だけを守る。
             var pluginService = new FakeOrganizationService();
             pluginService.Seed(Target(PartnerStandardCreateContract.InitialShareSetupStatusCode));
-            SeedTeamSetting(pluginService);
 
-            var thrown = Assert.Throws<TargetInvocationException>(() =>
-                ExecuteTrustedTransition(
-                    new FakeOrganizationService(), pluginService,
-                    trusted: false, depth: 1));
-            Assert.IsType<InvalidPluginExecutionException>(thrown.InnerException);
+            ExecuteTrustedTransition(
+                new FakeOrganizationService(), pluginService,
+                trusted: false, depth: 1);
         }
 
         [Fact]
-        public void 標準Update側も保護行のない直接Readyを拒否する()
+        public void 標準Update側も設定完了後の直接Readyを拒否する()
         {
             var pluginService = new FakeOrganizationService();
-            pluginService.Seed(Target(PartnerStandardCreateContract.InitialShareSetupStatusCode));
-            SeedTeamSetting(pluginService);
+            pluginService.Seed(Target(PartnerStandardCreateContract.ReadyShareSetupStatusCode));
 
             var thrown = Assert.Throws<TargetInvocationException>(() =>
                 ExecutePartnerStandardUpdate(null, pluginService,
                     Target(PartnerStandardCreateContract.ReadyShareSetupStatusCode), depth: 1));
-            Assert.Contains("保護共有設定", Assert.IsType<InvalidPluginExecutionException>(thrown.InnerException).Message);
+            Assert.Contains("一度だけ", Assert.IsType<InvalidPluginExecutionException>(thrown.InnerException).Message);
         }
 
         [Fact]
@@ -117,7 +111,6 @@ namespace PartnerLedger.Plugins.Tests
         {
             var pluginService = new FakeOrganizationService();
             pluginService.Seed(Target(PartnerStandardCreateContract.InitialShareSetupStatusCode));
-            SeedReadyEvidence(pluginService);
             var parent = DispatchProxy.Create<IPluginExecutionContext, PropertyProxy>();
             ((PropertyProxy)parent).Values[nameof(IPluginExecutionContext.SharedVariables)] =
                 new ParameterCollection
@@ -148,15 +141,14 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
-        public void 保護行のないネストUpdateはマーカーがあっても拒否する()
+        public void 設定完了後のネストUpdateはマーカーがあっても拒否する()
         {
             var pluginService = new FakeOrganizationService();
-            pluginService.Seed(Target(PartnerStandardCreateContract.InitialShareSetupStatusCode));
-            SeedTeamSetting(pluginService);
+            pluginService.Seed(Target(PartnerStandardCreateContract.ReadyShareSetupStatusCode));
 
             var thrown = Assert.Throws<TargetInvocationException>(() =>
                 ExecuteTrustedTransition(new FakeOrganizationService(), pluginService, trusted: true));
-            Assert.Contains("保護共有設定", Assert.IsType<InvalidPluginExecutionException>(thrown.InnerException).Message);
+            Assert.Contains("一度だけ", Assert.IsType<InvalidPluginExecutionException>(thrown.InnerException).Message);
         }
 
         [Fact]
@@ -164,53 +156,10 @@ namespace PartnerLedger.Plugins.Tests
         {
             var pluginService = new FakeOrganizationService();
             pluginService.Seed(Target(PartnerStandardCreateContract.ReadyShareSetupStatusCode));
-            SeedReadyEvidence(pluginService);
 
             var thrown = Assert.Throws<TargetInvocationException>(() =>
                 ExecuteTrustedTransition(new FakeOrganizationService(), pluginService));
             Assert.IsType<InvalidPluginExecutionException>(thrown.InnerException);
-        }
-
-        [Fact]
-        public void 投影Pluginからの子Updateはマーカー有無に依存せず保護行とACLで両ガードを通る()
-        {
-            var parent = DispatchProxy.Create<IPluginExecutionContext, PropertyProxy>();
-            ((PropertyProxy)parent).Values[nameof(IPluginExecutionContext.SharedVariables)] =
-                new ParameterCollection();
-
-            var pluginService = new FakeOrganizationService();
-            pluginService.Seed(Target(PartnerStandardCreateContract.InitialShareSetupStatusCode));
-            SeedReadyEvidence(pluginService);
-            pluginService.BeforeUpdate = update =>
-            {
-                ExecutePartnerStandardUpdate(parent, pluginService, update);
-                ExecuteTrustedTransition(
-                    new FakeOrganizationService { CanRetrieve = (_, _) => false },
-                    pluginService,
-                    trusted: false,
-                    parentContext: parent,
-                    target: update);
-            };
-
-            var local = DispatchProxy.Create<ILocalPluginContext, PropertyProxy>();
-            var localValues = ((PropertyProxy)local).Values;
-            localValues[nameof(ILocalPluginContext.PluginExecutionContext)] = parent;
-            localValues[nameof(ILocalPluginContext.SystemService)] = pluginService;
-
-            var method = typeof(PartnerShareSettingProjectionPlugin).GetMethod(
-                "CompleteInitialShareSetup",
-                BindingFlags.Static | BindingFlags.NonPublic);
-            Assert.NotNull(method);
-            method!.Invoke(null, new object[] { local, PartnerId });
-
-            Assert.Equal(
-                PartnerStandardCreateContract.ReadyShareSetupStatusCode,
-                pluginService.Retrieve(
-                    PartnerStandardCreateContract.EntityName,
-                    PartnerId,
-                    new Microsoft.Xrm.Sdk.Query.ColumnSet(
-                        PartnerStandardCreateContract.ShareSetupStatusAttribute))
-                    .GetAttributeValue<OptionSetValue>(PartnerStandardCreateContract.ShareSetupStatusAttribute)!.Value);
         }
 
         private static void ExecutePartnerStandardUpdate(
@@ -311,50 +260,5 @@ namespace PartnerLedger.Plugins.Tests
             {
                 [PartnerStandardCreateContract.ShareSetupStatusAttribute] = new OptionSetValue(status),
             };
-
-        private static void SeedReadyEvidence(FakeOrganizationService service)
-        {
-            SeedTeamSetting(service);
-            var row = PartnerShareSettingRecordFactory.BuildCreate(
-                PartnerSharePhase.InitialSetup,
-                new PartnerShareSettingInput
-                {
-                    PartnerId = PartnerId,
-                    PrincipalKind = PartnerSharePrincipalKind.Team,
-                    TeamId = TeamId,
-                    AccessLevel = PartnerShareAccessLevel.Read,
-                    RequestKey = "ready-evidence",
-                },
-                TeamId,
-                isManagedProjection: true);
-            row["statecode"] = new OptionSetValue(0);
-            row["createdby"] = new EntityReference("systemuser", Guid.NewGuid());
-            row["createdon"] = DateTime.UtcNow;
-            service.Seed(row);
-            service.RetrievedSharedPrincipalAccesses = new[]
-            {
-                new PrincipalAccess
-                {
-                    Principal = new EntityReference("team", TeamId),
-                    AccessMask = AccessRights.ReadAccess,
-                },
-            };
-        }
-
-        private static void SeedTeamSetting(FakeOrganizationService service)
-        {
-            var definitionId = Guid.NewGuid();
-            service.Seed(new Entity("environmentvariabledefinition", definitionId)
-            {
-                ["schemaname"] = PartnerLedgerEnvironmentVariableNames.ApproverTeamId,
-            });
-            service.Seed(new Entity("environmentvariablevalue")
-            {
-                ["environmentvariabledefinitionid"] =
-                    new EntityReference("environmentvariabledefinition", definitionId),
-                ["value"] = TeamId.ToString("D"),
-            });
-            service.Seed(new Entity("team", TeamId) { ["teamtype"] = new OptionSetValue(3) });
-        }
     }
 }
