@@ -34,57 +34,12 @@ namespace PartnerLedger.Plugins.Tests
             => service.Seed(new Entity("teammembership", Guid.NewGuid()) { ["teamid"] = teamId, ["systemuserid"] = userId });
 
         [Fact]
-        public void PL承認をユーザーへ直接持つ人は承認者()
+        public void PLシステム管理をユーザーへ直接持つ人は管理者()
         {
             var service = new FakeOrganizationService();
-            AssignToUser(service, SeedRole(service, "PL 承認"), UserId);
+            AssignToUser(service, SeedRole(service, "PL システム管理"), UserId);
 
-            Assert.True(PartnerLedgerRoleMembership.IsApprover(service, UserId));
-        }
-
-        [Fact]
-        public void PL承認をチーム経由で持つ人は承認者()
-        {
-            var service = new FakeOrganizationService();
-            AssignToTeam(service, SeedRole(service, "PL 承認"), TeamId);
-            AddMember(service, TeamId, UserId);
-
-            Assert.True(PartnerLedgerRoleMembership.IsApprover(service, UserId));
-        }
-
-        [Fact]
-        public void 部署ごとのロールの写しも名前で判定する()
-        {
-            var service = new FakeOrganizationService();
-            SeedRole(service, "PL 承認");
-            AssignToTeam(service, SeedRole(service, "PL 承認"), TeamId);
-            AddMember(service, TeamId, UserId);
-
-            Assert.True(PartnerLedgerRoleMembership.IsApprover(service, UserId));
-        }
-
-        [Fact]
-        public void PL承認を持たない人や別のチームのメンバーは承認者ではない()
-        {
-            var service = new FakeOrganizationService();
-            var approver = SeedRole(service, "PL 承認");
-            AssignToUser(service, approver, OtherUserId);
-            AssignToTeam(service, approver, TeamId);
-            AddMember(service, TeamId, OtherUserId);
-            AssignToUser(service, SeedRole(service, "PL 利用者"), UserId);
-
-            Assert.False(PartnerLedgerRoleMembership.IsApprover(service, UserId));
-        }
-
-        [Fact]
-        public void ロールを読めないときは承認者ではない側に倒す()
-        {
-            var service = new FakeOrganizationService
-            {
-                BeforeRetrieveMultiple = _ => new InvalidOperationException("read failed"),
-            };
-
-            Assert.False(PartnerLedgerRoleMembership.IsApprover(service, UserId));
+            Assert.True(ApprovalCancellationService.IsAdministrator(service, UserId));
         }
 
         [Fact]
@@ -95,6 +50,28 @@ namespace PartnerLedger.Plugins.Tests
             AddMember(service, TeamId, UserId);
 
             Assert.True(ApprovalCancellationService.IsAdministrator(service, UserId));
+        }
+
+        [Fact]
+        public void 部署ごとのロールの写しも名前で判定する()
+        {
+            var service = new FakeOrganizationService();
+            SeedRole(service, "PL システム管理");
+            AssignToTeam(service, SeedRole(service, "PL システム管理"), TeamId);
+            AddMember(service, TeamId, UserId);
+
+            Assert.True(ApprovalCancellationService.IsAdministrator(service, UserId));
+        }
+
+        [Fact]
+        public void ロールを読めないときは管理者ではない側に倒す()
+        {
+            var service = new FakeOrganizationService
+            {
+                BeforeRetrieveMultiple = _ => new InvalidOperationException("read failed"),
+            };
+
+            Assert.False(ApprovalCancellationService.IsAdministrator(service, UserId));
         }
 
         [Fact]
@@ -118,10 +95,10 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
-        public void 共有設定の承認者判定はPL承認を直接持つ人に効く()
+        public void 共有設定の例外判定はPLシステム管理を直接持つ人に効く()
         {
             var execution = new FakeOrganizationService();
-            AssignToUser(execution, SeedRole(execution, "PL 承認"), UserId);
+            AssignToUser(execution, SeedRole(execution, "PL システム管理"), UserId);
             var initiating = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess };
 
             var caller = PartnerShareSettingAuthorizationResolver.Resolve(initiating, execution, UserId, PartnerId);
@@ -131,9 +108,10 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
-        public void 共有設定の承認者判定はPL承認の無いチームのメンバーには効かない()
+        public void 共有設定の例外判定はPL承認だけのユーザーには効かない()
         {
             var execution = new FakeOrganizationService();
+            AssignToUser(execution, SeedRole(execution, "PL 承認"), UserId);
             AddMember(execution, TeamId, UserId);
             var initiating = new FakeOrganizationService { RetrievedPrincipalAccessRights = AccessRights.ReadAccess };
 

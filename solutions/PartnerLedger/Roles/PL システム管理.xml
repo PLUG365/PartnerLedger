@@ -2,13 +2,18 @@
 <Role id="{0c3bf5b5-0aae-f111-aaac-e4fb1eff79c7}" name="PL システム管理" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <IsCustomizable>1</IsCustomizable>
   <IsAutoAssigned>0</IsAutoAssigned>
-  <Description>PartnerLedger専用。PL システム管理。今回の初期適用ではユーザー／チームへ割り当てない。</Description>
+  <Description>PartnerLedger専用。管理者のロール。ユーザーへ直接でもチーム経由でも付けられる。承認設定・契約種類の管理、申請の取消、担当者の復元・復職、全件閲覧と共有の管理。</Description>
   <RolePrivileges>
     <RolePrivilege name="prvAppendpl_ContractType" level="Global" />
+    <RolePrivilege name="prvAppendpl_PartnerShareSetting" level="Basic" />
     <RolePrivilege name="prvAppendpl_Settings" level="Global" />
     <RolePrivilege name="prvAppendTopl_ContractType" level="Global" />
+    <RolePrivilege name="prvAppendTopl_Partner" level="Local" />
     <RolePrivilege name="prvAppendTopl_Settings" level="Global" />
+    <RolePrivilege name="prvAppendToTeam" level="Local" />
+    <RolePrivilege name="prvAppendToUser" level="Local" />
     <RolePrivilege name="prvCreatepl_ContractType" level="Global" />
+    <RolePrivilege name="prvCreatepl_PartnerShareSetting" level="Basic" />
     <RolePrivilege name="prvCreatepl_Settings" level="Global" />
     <RolePrivilege name="prvReadpl_BulletinPost" level="Global" />
     <RolePrivilege name="prvReadpl_Contact" level="Global" />
@@ -22,6 +27,7 @@
     <RolePrivilege name="prvReadpl_Settings" level="Global" />
     <RolePrivilege name="prvReadpl_SubmissionVersion" level="Global" />
     <RolePrivilege name="prvWritepl_ContractType" level="Global" />
+    <RolePrivilege name="prvWritepl_PartnerShareSetting" level="Global" />
     <RolePrivilege name="prvWritepl_Request" level="Global" />
     <RolePrivilege name="prvWritepl_Settings" level="Global" />
   </RolePrivileges>

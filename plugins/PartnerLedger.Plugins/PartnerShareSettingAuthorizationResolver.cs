@@ -7,7 +7,7 @@ namespace PartnerLedger.Plugins
 {
     /// <summary>
     /// 標準共有設定CRUDの呼出者を、Dataverseの実際の主体・行権限から解決する。
-    /// 承認者判定は、PL 承認のロールを直接またはチーム経由で持つかをサーバーで調べる（2026-12-04 決定）。
+    /// 共有管理の例外判定は、管理者（PL システム管理または環境のシステム管理者）を直接またはチーム経由で持つかをサーバーで調べる（2026-12-05 決定）。
     /// クライアント入力は認可根拠にしない。
     /// </summary>
     public static class PartnerShareSettingAuthorizationResolver
@@ -23,16 +23,16 @@ namespace PartnerLedger.Plugins
             if (initiatingUserId == Guid.Empty) throw new InvalidPluginExecutionException("共有設定のInitiatingUserがありません。");
             if (partnerId == Guid.Empty) throw new InvalidPluginExecutionException("共有設定の取引先がありません。");
 
-            var isApprover = PartnerLedgerRoleMembership.IsApprover(executionService, initiatingUserId);
+            var isAdministrator = ApprovalCancellationService.IsAdministrator(executionService, initiatingUserId);
             var rights = RetrievePrincipalAccess(initiatingUserService, partnerId, initiatingUserId);
 
             return new PartnerShareCaller
             {
                 UserId = initiatingUserId,
-                IsApprover = isApprover,
+                IsApprover = isAdministrator,
                 EffectiveAccess = ToEffectiveAccess(rights),
-                // 承認者が自分のチームへ共有を付けるのを止めるため（2026-12-04）。読めなければ例外で保存を止める。
-                TeamIds = isApprover
+                // 管理者が自分のチームへ共有を付けるのを止めるため（2026-12-05）。読めなければ例外で保存を止める。
+                TeamIds = isAdministrator
                     ? PartnerLedgerRoleMembership.TeamIds(executionService, initiatingUserId)
                     : Array.Empty<Guid>(),
             };

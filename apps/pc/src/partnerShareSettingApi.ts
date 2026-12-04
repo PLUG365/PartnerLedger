@@ -86,13 +86,13 @@ function failureError(error: unknown): PartnerShareSettingApiError {
     return new PartnerShareSettingApiError('この共有先（Microsoftのサポート用アカウントなど）には共有できません。別の人またはグループを選んでください。入力は保持されています。', 'principal-not-shareable')
   }
   if (errorText.includes('閲覧権限では共有設定を変更できません。')) {
-    return new PartnerShareSettingApiError('閲覧権限では共有設定を変更できません。共有が必要な場合は、この取引先の主担当に依頼してください。', 'authorization-denied')
+    return new PartnerShareSettingApiError('閲覧権限では共有設定を変更できません。共有が必要な場合は、この取引先の主担当または管理者に依頼してください。', 'authorization-denied')
   }
   if (errorText.includes('この取引先の所有者にはすでにすべての権限があるため')) {
     return new PartnerShareSettingApiError('この取引先の所有者にはすでにすべての権限があるため、共有を追加する必要はありません。', 'operation-rejected')
   }
   if (errorText.includes('自分自身や自分が入っているチームに共有を付けられません')) {
-    return new PartnerShareSettingApiError('承認者は、編集できない取引先で自分自身や自分が入っているチームに共有を付けられません。この取引先を編集できる人（主担当など）に依頼してください。', 'authorization-denied')
+    return new PartnerShareSettingApiError('管理者は、編集できない取引先で自分自身や自分が入っているチームに共有を付けられません。この取引先を編集できる人（主担当など）に依頼してください。', 'authorization-denied')
   }
   const looksLikeAuthorizationDeny = /\b(?:401|403)\b|forbidden|access\s+denied|insufficient\s+privilege|does\s+not\s+have[^.]{0,120}(?:access|right|privilege)/i.test(errorText)
   if (status === 401 || status === 403 || looksLikeAuthorizationDeny) {

@@ -125,8 +125,8 @@ namespace PartnerLedger.Plugins
 
     public static class PartnerShareSettingContract
     {
-        internal const string ApproverSelfGrantMessage = "承認者は、編集できない取引先で自分自身や自分が入っているチームに共有を付けられません。この取引先を編集できる人（主担当など）に依頼してください。";
-        internal const string CompanyEditRequiredMessage = "閲覧権限では共有設定を変更できません。共有が必要な場合は、この取引先の主担当に依頼してください。";
+        internal const string ApproverSelfGrantMessage = "管理者は、編集できない取引先で自分自身や自分が入っているチームに共有を付けられません。この取引先を編集できる人（主担当など）に依頼してください。";
+        internal const string CompanyEditRequiredMessage = "閲覧権限では共有設定を変更できません。共有が必要な場合は、この取引先の主担当または管理者に依頼してください。";
         internal const string TargetIsPartnerOwnerMessage = "この取引先の所有者にはすでにすべての権限があるため、共有を追加する必要はありません。";
         internal const string PartnerEndedMessage = "取引終了した取引先の共有設定は変更できません。先に取引を再開してください。";
 

@@ -14,12 +14,6 @@ namespace PartnerLedger.Plugins
     /// </summary>
     public static class PartnerLedgerRoleMembership
     {
-        public const string ApproverRoleName = "PL 承認";
-
-        /// <summary>PL 承認を直接またはチーム経由で持つか。読めないときは持たない側に倒す。</summary>
-        public static bool IsApprover(IOrganizationService service, Guid userId)
-            => HoldsAnyRoleOrFalse(service, userId, name => string.Equals(name, ApproverRoleName, StringComparison.Ordinal));
-
         /// <summary>条件に合うロールを直接またはチーム経由で持つか。読めないときは false（認可は閉じる側に倒す）。</summary>
         public static bool HoldsAnyRoleOrFalse(IOrganizationService service, Guid userId, Func<string?, bool> isMatch)
         {

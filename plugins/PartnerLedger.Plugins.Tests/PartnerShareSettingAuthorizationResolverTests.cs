@@ -13,16 +13,16 @@ namespace PartnerLedger.Plugins.Tests
         private static readonly Guid TeamId = Guid.Parse("33333333-3333-3333-3333-333333333333");
         private static readonly Guid RoleId = Guid.Parse("55555555-5555-5555-5555-555555555555");
 
-        // 2026-12-04 決定：承認者は承認チームのメンバーではなく、PL 承認を（直接またはチーム経由で）持つ人。
+        // 2026-12-05 決定：どの取引先でも共有を管理できる例外は、管理者（PL システム管理／システム管理者）へ移管。
         [Fact]
-        public void Write権限はWriteとして解決しPL承認を持つ人を承認者とする()
+        public void Write権限はWriteとして解決しPLシステム管理を持つ人を共有管理例外とする()
         {
             var initiating = new FakeOrganizationService
             {
                 RetrievedPrincipalAccessRights = AccessRights.ReadAccess | AccessRights.WriteAccess,
             };
             var execution = new FakeOrganizationService();
-            execution.Seed(new Entity("role", RoleId) { ["roleid"] = RoleId, ["name"] = "PL 承認" });
+            execution.Seed(new Entity("role", RoleId) { ["roleid"] = RoleId, ["name"] = "PL システム管理" });
             execution.Seed(new Entity("teamroles", Guid.NewGuid()) { ["roleid"] = RoleId, ["teamid"] = TeamId });
             execution.Seed(new Entity("teammembership")
             {
@@ -38,7 +38,7 @@ namespace PartnerLedger.Plugins.Tests
 
             Assert.True(caller.IsApprover);
             Assert.Equal(PartnerShareAccessLevel.Write, caller.EffectiveAccess);
-            // 承認者のときは、自分のチームへの付与を止めるために所属チームも解決する。
+            // 管理者のときは、自分のチームへの付与を止めるために所属チームも解決する。
             Assert.Equal(new[] { TeamId }, caller.TeamIds);
             var request = Assert.IsType<RetrievePrincipalAccessRequest>(initiating.ExecutedRequests[0]);
             Assert.Equal(PartnerId, request.Target.Id);
@@ -46,16 +46,19 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
-        public void PL承認が無ければ承認者ではなくReadだけを返す()
+        public void PL承認だけでは共有管理の例外にならずReadだけを返す()
         {
             var initiating = new FakeOrganizationService
             {
                 RetrievedPrincipalAccessRights = AccessRights.ReadAccess,
             };
+            var execution = new FakeOrganizationService();
+            execution.Seed(new Entity("role", RoleId) { ["roleid"] = RoleId, ["name"] = "PL 承認" });
+            execution.Seed(new Entity("systemuserroles", Guid.NewGuid()) { ["roleid"] = RoleId, ["systemuserid"] = UserId });
 
             var caller = PartnerShareSettingAuthorizationResolver.Resolve(
                 initiating,
-                new FakeOrganizationService(),
+                execution,
                 UserId,
                 PartnerId);
 

@@ -53,9 +53,12 @@ class ContractVisibilityConfigTests(unittest.TestCase):
         admin = privileges("PL システム管理")
         for table in ("pl_Partner", "pl_Contact", "pl_Contract", "pl_BulletinPost", "pl_SubmissionVersion", "pl_PartnerShareSetting"):
             self.assertEqual("Global", admin.get(f"prvRead{table}"), table)
-        for table in ("pl_Partner", "pl_Contact", "pl_Contract", "pl_BulletinPost", "pl_SubmissionVersion", "pl_PartnerShareSetting"):
+        # 2026-12-05 決定：どの取引先でも共有を管理する例外を管理者へ移管（業務データと提出版は書かない）。
+        for table in ("pl_Partner", "pl_Contact", "pl_Contract", "pl_BulletinPost", "pl_SubmissionVersion"):
             self.assertNotIn(f"prvWrite{table}", admin, table)
             self.assertNotIn(f"prvCreate{table}", admin, table)
+        self.assertEqual("Global", admin.get("prvWritepl_PartnerShareSetting"))
+        self.assertEqual("Basic", admin.get("prvCreatepl_PartnerShareSetting"))
 
     def test_deadline_mail_goes_to_partner_main_owner_first(self):
         actions = json.loads(QUEUE_FLOW.read_text(encoding="utf-8"))["properties"]["definition"]["actions"]

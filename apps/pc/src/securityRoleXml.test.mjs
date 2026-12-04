@@ -19,27 +19,31 @@ describe('PL システム管理ロールの承認取消境界', () => {
       {name: 'prvReadpl_Request', level: 'Global'},
       {name: 'prvWritepl_Request', level: 'Global'},
     ])
-    for (const table of ['pl_Partner', 'pl_Contact', 'pl_Contract', 'pl_BulletinPost', 'pl_SubmissionVersion', 'pl_PartnerShareSetting']) {
+    for (const table of ['pl_Partner', 'pl_Contact', 'pl_Contract', 'pl_BulletinPost', 'pl_SubmissionVersion']) {
       expect(privileges).toContainEqual({name: `prvRead${table}`, level: 'Global'})
       expect(privileges.map(privilege => privilege.name)).not.toContain(`prvWrite${table}`)
       expect(privileges.map(privilege => privilege.name)).not.toContain(`prvCreate${table}`)
     }
+    // 2026-12-05 利用者決定：どの取引先でも共有を管理する例外を承認者から管理者へ移管。
+    expect(privileges).toContainEqual({name: 'prvReadpl_PartnerShareSetting', level: 'Global'})
+    expect(privileges).toContainEqual({name: 'prvCreatepl_PartnerShareSetting', level: 'Basic'})
+    expect(privileges).toContainEqual({name: 'prvWritepl_PartnerShareSetting', level: 'Global'})
   })
 })
 
 describe('PL 承認ロールの閲覧範囲', () => {
-  // 2026-12-04 利用者決定：承認者＝PL 承認を（直接またはチーム経由で）持つ人。承認グループへの保護された共有ではなく、ロールで全件を閲覧する。
-  it('取引先・担当者・契約・投稿・共有設定・申請・提出版を組織全体で読み、業務データは書かない', async () => {
+  // 2026-12-04 利用者決定：承認者＝PL 承認を（直接またはチーム経由で）持つ人。
+  // 2026-12-05 利用者決定：承認者は全件閲覧と承認判断に専念し、共有管理権限は持たない。
+  it('取引先・担当者・契約・投稿・共有設定・申請・提出版を組織全体で読み、業務データも共有設定も書かない', async () => {
     const xml = await readFile(resolve(repositoryRoot, 'solutions/PartnerLedger/Roles/PL 承認.xml'), 'utf8')
     const privileges = [...xml.matchAll(/<RolePrivilege name="([^"]+)" level="([^"]+)"\s*\/>/g)]
       .map(([, name, level]) => ({name, level}))
     for (const table of ['pl_Partner', 'pl_Contact', 'pl_Contract', 'pl_BulletinPost', 'pl_PartnerShareSetting', 'pl_Request', 'pl_SubmissionVersion']) {
       expect(privileges, table).toContainEqual({name: `prvRead${table}`, level: 'Global'})
     }
-    // 共有の管理のため共有設定は全件書ける（可否はプラグインが判定する）。業務データの書き込みは持たない。
-    expect(privileges).toContainEqual({name: 'prvWritepl_PartnerShareSetting', level: 'Global'})
-    for (const table of ['pl_Partner', 'pl_Contact', 'pl_Contract', 'pl_Request', 'pl_SubmissionVersion']) {
+    for (const table of ['pl_Partner', 'pl_Contact', 'pl_Contract', 'pl_BulletinPost', 'pl_PartnerShareSetting', 'pl_Request', 'pl_SubmissionVersion']) {
       expect(privileges.map(privilege => privilege.name)).not.toContain(`prvWrite${table}`)
+      expect(privileges.map(privilege => privilege.name)).not.toContain(`prvCreate${table}`)
     }
     expect(privileges.map(privilege => privilege.name).filter(name => name.includes('SharePoint'))).toEqual([])
   })

@@ -133,22 +133,22 @@ function SharingSection() {
         </tbody>
       </table>
     </div>
-    <Text type="supporting" color="secondary">個人への直接共有でも、グループ経由でも、この取引先で自分が持つ権限で決まります。編集が必要なときは、この取引先の主担当か承認者に依頼してください。</Text>
+    <Text type="supporting" color="secondary">個人への直接共有でも、グループ経由でも、この取引先で自分が持つ権限で決まります。編集が必要なときは、この取引先の主担当か管理者に依頼してください。</Text>
     <div className="help-grid help-grid-2">
       <Card variant="muted" padding={4}>
         <VStack gap={2}>
           <Heading level={3}>自動で付く共有と引き継ぎ</Heading>
           <ul className="help-people">
-            <li><Text><b>新規登録時</b>：登録者と別の主担当には「編集」が自動で付きます（承認者はロールで全件見られるため共有は付きません）。</Text></li>
+            <li><Text><b>新規登録時</b>：登録者と別の主担当には「編集」が自動で付きます（承認者・管理者はロールで全件見られるため共有は付きません）。</Text></li>
             <li><Text><b>主担当の交代</b>：新しい主担当に「編集」が付きます。<b>前の主担当の共有はそのまま残る</b>ので、不要なら引き継ぎ時に取り消してください。</Text></li>
           </ul>
         </VStack>
       </Card>
       <Card variant="muted" padding={4}>
         <VStack gap={2}>
-          <Heading level={3}>承認者の例外と、変えられない行</Heading>
+          <Heading level={3}>管理者の例外と、変えられない行</Heading>
           <ul className="help-people">
-            <li><Text><b>承認者（PL 承認）の例外</b>：編集できない取引先でも、他の人への共有を追加・変更・取消できます。ただし<b>自分自身や自分のいるチームへの付与はできません</b>。</Text></li>
+            <li><Text><b>管理者（PL システム管理）の例外</b>：主担当が不在のときなどの引き継ぎのため、編集できない取引先でも他の人への共有を追加・変更・取消できます。ただし<b>自分自身や自分のいるチームへの付与はできません</b>。</Text></li>
             <li><Text><b>変えられない行</b>：「初期設定」「外部で設定」の行はアプリから変更・取消できません。また、取引先の所有者本人には全権限があるため共有の追加は不要です。</Text></li>
           </ul>
         </VStack>
@@ -259,7 +259,7 @@ function PeopleList({people, empty}: {people: PersonSummary[]; empty: string}) {
 const roleRows: {task: string; user: boolean; approver: boolean; admin: boolean}[] = [
   {task: '取引先・担当者・契約・掲示板を登録・編集する（共有された範囲）', user: true, approver: false, admin: false},
   {task: 'すべての取引先・担当者・契約・掲示板・申請を見る', user: false, approver: true, admin: true},
-  {task: 'どの取引先でも共有を管理する（自分・自チーム以外）', user: false, approver: true, admin: false},
+  {task: 'どの取引先でも共有を管理する（自分・自チーム以外）', user: false, approver: false, admin: true},
   {task: '変更を申請する、自分の下書きを取り下げる', user: true, approver: false, admin: false},
   {task: '申請を承認・却下・差戻しする', user: false, approver: true, admin: false},
   {task: '承認が必要な変更・契約種類を設定する', user: false, approver: false, admin: true},
@@ -284,8 +284,8 @@ function RolesSection({peopleApi}: {peopleApi?: PeopleApi}) {
         <thead><tr><th scope="col">ロール</th><th scope="col">誰が何をするか</th></tr></thead>
         <tbody>
           <tr><th scope="row">PL 利用者</th><td>日々の台帳業務を担当する人。取引先・担当者・契約・名刺を扱い、編集できる取引先や契約の変更を申請します。</td></tr>
-          <tr><th scope="row">PL 承認</th><td>変更内容を判断する人。申請の確認・承認・却下・差戻しや取引先の共有管理を行い、すべての取引先・担当者・契約・投稿を閲覧できます（編集はしません）。</td></tr>
-          <tr><th scope="row">PL システム管理</th><td>PartnerLedgerの運用ルールを管理する人。承認設定と契約種類の管理、提出中の申請の取消、担当者の復元を行います。</td></tr>
+          <tr><th scope="row">PL 承認</th><td>変更内容を判断する人。申請の確認・承認・却下・差戻しを行い、すべての取引先・担当者・契約・投稿を閲覧できます（編集や共有の変更はしません）。</td></tr>
+          <tr><th scope="row">PL システム管理</th><td>PartnerLedgerの運用ルールと引き継ぎを管理する人。承認設定と契約種類の管理、提出中の申請の取消、担当者の復元、どの取引先でも他者への共有管理を行います。</td></tr>
         </tbody>
       </table>
     </div>

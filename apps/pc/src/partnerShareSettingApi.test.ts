@@ -99,7 +99,7 @@ describe('共有設定のPC入力境界', () => {
     })
 
     await expect(api.create({partnerId, principalKind: 'Team', principalId, accessLevel: 'Read', requestKey: 'viewer-sdk-1'}))
-      .rejects.toMatchObject({code: 'authorization-denied', message: expect.stringContaining('主担当に依頼')})
+      .rejects.toMatchObject({code: 'authorization-denied', message: expect.stringContaining('主担当または管理者に依頼')})
   })
 
   it('取引先の所有者への共有追加が拒否されたときは理由をそのまま返す', async () => {

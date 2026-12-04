@@ -22,8 +22,6 @@ import {Loading} from '../shared/components'
 import {type PartnerSharePrincipalLoadState, PartnerPrincipalCombobox} from './PartnerPrincipalCombobox'
 import {PersonName} from '../shared/PersonName'
 import {useRecordWritePermission} from '../../dataverseRecordAccess'
-import {SystemusersService} from '../../generated/services/SystemusersService'
-import {APPROVER_ROLE_NAME, roleHolderFilter} from '../../peopleDirectory'
 import {isDataverseGuid} from '../../dataverseIds'
 import {PermissionNotice} from '../shared/PermissionNotice'
 
@@ -47,7 +45,7 @@ function shareSettingErrorMessage(error: unknown) {
   return '共有設定を保存できませんでした。再読み込みしてからもう一度お試しください。'
 }
 
-export function LivePartnerShareSettingsPanel({partnerId, partnerOwnerId, partnerOwnerKind, readOnly = false, currentUserId, api, writeApi = dataversePartnerShareSettingApi, principalDirectoryApi = dataversePartnerSharePrincipalDirectoryApi}: {partnerId: string; partnerOwnerId?: string; partnerOwnerKind?: 'User' | 'Team'; readOnly?: boolean; currentUserId?: string; api: PartnerShareSettingReadApi; writeApi?: PartnerShareSettingApi; principalDirectoryApi?: PartnerSharePrincipalDirectoryApi}) {
+export function LivePartnerShareSettingsPanel({partnerId, partnerOwnerId, partnerOwnerKind, readOnly = false, isAdministrator = false, currentUserId, api, writeApi = dataversePartnerShareSettingApi, principalDirectoryApi = dataversePartnerSharePrincipalDirectoryApi}: {partnerId: string; partnerOwnerId?: string; partnerOwnerKind?: 'User' | 'Team'; readOnly?: boolean; isAdministrator?: boolean; currentUserId?: string; api: PartnerShareSettingReadApi; writeApi?: PartnerShareSettingApi; principalDirectoryApi?: PartnerSharePrincipalDirectoryApi}) {
   const [state, setState] = useState<PartnerShareSettingLoadState>({status: 'loading'})
   const [principalState, setPrincipalState] = useState<PartnerSharePrincipalLoadState>({status: 'loading'})
   const [refreshToken, setRefreshToken] = useState(0)
@@ -57,7 +55,6 @@ export function LivePartnerShareSettingsPanel({partnerId, partnerOwnerId, partne
   const [busyKey, setBusyKey] = useState<string | undefined>()
   const [messageState, setMessageState] = useState<{kind: 'success' | 'error'; text: string}>()
   const {access: companyAccess, canAppendTo, retry: retryAccess} = useRecordWritePermission(currentUserId, 'pl_partner', partnerId)
-  const [membership, setMembership] = useState<{key: string; member: boolean | undefined}>()
 
   useEffect(() => {
     let cancelled = false
@@ -69,44 +66,28 @@ export function LivePartnerShareSettingsPanel({partnerId, partnerOwnerId, partne
 
   // 取消済み行は監査・再照合のためDataverseに残すが、現在の共有先一覧には表示しない。
   const settings = state.status === 'ready' ? state.settings.filter(setting => setting.status === 'Active') : []
-  // 承認者（PL 承認を直接またはチーム経由で持つ人）は、閲覧だけの取引先でも共有を管理できる（2026-12-04 決定、サーバーと同じ判定）。
-  const membershipKey = currentUserId && isDataverseGuid(currentUserId) ? `${currentUserId}/${refreshToken}` : undefined
-  useEffect(() => {
-    if (!membershipKey || !currentUserId || companyAccess === 'write') return
-    let current = true
-    void SystemusersService.getAll({
-      select: ['systemuserid'],
-      filter: `systemuserid eq ${currentUserId} and ${roleHolderFilter([APPROVER_ROLE_NAME])}`,
-      top: 1,
-    }).then(result => {
-      if (current) setMembership({key: membershipKey, member: result.success && Array.isArray(result.data) ? result.data.some(user => user.systemuserid.toLowerCase() === currentUserId.toLowerCase()) : undefined})
-    }).catch(() => { if (current) setMembership({key: membershipKey, member: undefined}) })
-    return () => { current = false }
-  }, [membershipKey, currentUserId, companyAccess])
-  const member = membershipKey && membership?.key === membershipKey ? membership.member : undefined
-  const canManageSharing = !readOnly && (companyAccess === 'write' || member === true)
-  const isCheckingSharing = !readOnly && (companyAccess === 'checking' || state.status === 'loading'
-    || Boolean(membershipKey && membership?.key !== membershipKey))
-  const isSharingUnknown = !readOnly && (companyAccess === 'unknown' || state.status === 'error'
-    || Boolean(membershipKey && member === undefined))
+  // 管理者（PL システム管理を直接またはチーム経由で持つ人）は、閲覧だけの取引先でも共有を管理できる（2026-12-05 決定、サーバーと同じ判定）。
+  const canManageSharing = !readOnly && (companyAccess === 'write' || isAdministrator)
+  const isCheckingSharing = !readOnly && (companyAccess === 'checking' || state.status === 'loading')
+  const isSharingUnknown = !readOnly && (companyAccess === 'unknown' || state.status === 'error')
   const sharingMessage = readOnly
     ? '取引を終了した取引先の共有設定は閲覧専用です。変更するには、アーカイブから取引を再開してください。'
     : canManageSharing ? undefined
       : isCheckingSharing ? '共有を管理できるか確認しています…'
         : isSharingUnknown ? '共有を管理できるか確認できませんでした。権限を再確認してください。'
-          : '共有設定は閲覧専用です。共有が必要な場合は、この取引先の主担当に依頼してください。'
-  // 承認者の例外だけで管理しているときは、自分本人と自分が入っているチームへの共有を付けられない（サーバーと同じ。2026-12-04）。
-  const viaApproverOnly = !readOnly && companyAccess !== 'write' && member === true
+          : '共有設定は閲覧専用です。共有が必要な場合は、この取引先の主担当または管理者に依頼してください。'
+  // 管理者の例外だけで管理しているときは、自分本人と自分が入っているチームへの共有を付けられない（サーバーと同じ。2026-12-05）。
+  const viaAdminOnly = !readOnly && companyAccess !== 'write' && isAdministrator
   const [ownTeamIds, setOwnTeamIds] = useState<string[]>([])
   useEffect(() => {
-    if (!viaApproverOnly || !currentUserId || !isDataverseGuid(currentUserId)) return
+    if (!viaAdminOnly || !currentUserId || !isDataverseGuid(currentUserId)) return
     let current = true
     void TeamsService.getAll({select: ['teamid'], filter: ownTeamsFilter(currentUserId)})
       .then(result => { if (current && result.success && Array.isArray(result.data)) setOwnTeamIds(result.data.map(team => team.teamid)) })
       .catch(() => undefined)
     return () => { current = false }
-  }, [viaApproverOnly, currentUserId])
-  const isSelf = (principal: {kind: 'User' | 'Team'; id: string}) => viaApproverOnly && isApproverSelfPrincipal(principal, currentUserId, ownTeamIds)
+  }, [viaAdminOnly, currentUserId])
+  const isSelf = (principal: {kind: 'User' | 'Team'; id: string}) => viaAdminOnly && isApproverSelfPrincipal(principal, currentUserId, ownTeamIds)
   const isPartnerOwner = (principal: {kind: 'User' | 'Team'; id: string}) => Boolean(
     partnerOwnerId
     && principal.id.toLowerCase() === partnerOwnerId.toLowerCase()
