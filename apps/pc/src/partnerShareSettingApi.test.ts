@@ -102,6 +102,17 @@ describe('共有設定のPC入力境界', () => {
       .rejects.toMatchObject({code: 'authorization-denied', message: expect.stringContaining('主担当に依頼')})
   })
 
+  it('取引先の所有者への共有追加が拒否されたときは理由をそのまま返す', async () => {
+    const api = createPartnerShareSettingApi({
+      create: async () => ({success: false, data: {}, error: {status: 400, message: sdkDataverseErrorMessage('この取引先の所有者にはすでにすべての権限があるため、共有を追加する必要はありません。')}}),
+      update: async () => ({success: true, data: {SettingId: settingId}}),
+      revoke: async () => ({success: true, data: {SettingId: settingId}}),
+    })
+
+    await expect(api.create({partnerId, principalKind: 'User', principalId, accessLevel: 'Write', requestKey: 'owner-1'}))
+      .rejects.toMatchObject({code: 'operation-rejected', message: expect.stringContaining('所有者にはすでにすべての権限')})
+  })
+
   it('SDKがHTTP状態を隠してもDataverseの権限拒否文を認識する', async () => {
     const api = createPartnerShareSettingApi({
       create: async () => ({success: false, data: {}, error: new Error('The user does not have sufficient privileges to update the record.')}),

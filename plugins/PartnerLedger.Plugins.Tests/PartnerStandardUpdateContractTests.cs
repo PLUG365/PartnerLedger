@@ -208,6 +208,24 @@ namespace PartnerLedger.Plugins.Tests
             Assert.Equal(PartnerStandardUpdateValidationError.MainOwnerTypeInvalid, team.Error);
         }
 
+        [Fact]
+        public void 取引終了した取引先は取引再開以外の直接更新を拒否し再開だけ許可する()
+        {
+            var ended = ActivePartner();
+            ended["pl_tradingstatuscode"] = new OptionSetValue(PartnerStandardUpdateContract.EndedTradingStatusCode);
+            var settings = SettingsWithPolicy(companyName: false, tradingStatus: false, address: false, phone: false, mainOwner: false);
+
+            var editAddress = PartnerStandardUpdateContract.Validate(
+                new Entity("pl_partner", PartnerId) { ["pl_address"] = "東京都千代田区" },
+                ended, CallerId, settings);
+            Assert.Equal(PartnerStandardUpdateValidationError.EndedPartnerReadOnly, editAddress.Error);
+
+            var reopen = PartnerStandardUpdateContract.Validate(
+                new Entity("pl_partner", PartnerId) { ["pl_tradingstatuscode"] = new OptionSetValue(100000001) },
+                ended, CallerId, settings);
+            Assert.True(reopen.IsValid);
+        }
+
         private static FakeOrganizationService ServiceForMainOwnerChange()
         {
             var service = ServiceWithPolicy(mainOwner: false);

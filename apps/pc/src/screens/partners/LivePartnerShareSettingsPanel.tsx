@@ -47,7 +47,7 @@ function shareSettingErrorMessage(error: unknown) {
   return '共有設定を保存できませんでした。再読み込みしてからもう一度お試しください。'
 }
 
-export function LivePartnerShareSettingsPanel({partnerId, currentUserId, api, writeApi = dataversePartnerShareSettingApi, principalDirectoryApi = dataversePartnerSharePrincipalDirectoryApi}: {partnerId: string; currentUserId?: string; api: PartnerShareSettingReadApi; writeApi?: PartnerShareSettingApi; principalDirectoryApi?: PartnerSharePrincipalDirectoryApi}) {
+export function LivePartnerShareSettingsPanel({partnerId, partnerOwnerId, partnerOwnerKind, readOnly = false, currentUserId, api, writeApi = dataversePartnerShareSettingApi, principalDirectoryApi = dataversePartnerSharePrincipalDirectoryApi}: {partnerId: string; partnerOwnerId?: string; partnerOwnerKind?: 'User' | 'Team'; readOnly?: boolean; currentUserId?: string; api: PartnerShareSettingReadApi; writeApi?: PartnerShareSettingApi; principalDirectoryApi?: PartnerSharePrincipalDirectoryApi}) {
   const [state, setState] = useState<PartnerShareSettingLoadState>({status: 'loading'})
   const [principalState, setPrincipalState] = useState<PartnerSharePrincipalLoadState>({status: 'loading'})
   const [refreshToken, setRefreshToken] = useState(0)
@@ -84,17 +84,19 @@ export function LivePartnerShareSettingsPanel({partnerId, currentUserId, api, wr
     return () => { current = false }
   }, [membershipKey, currentUserId, companyAccess])
   const member = membershipKey && membership?.key === membershipKey ? membership.member : undefined
-  const canManageSharing = companyAccess === 'write' || member === true
-  const isCheckingSharing = companyAccess === 'checking' || state.status === 'loading'
-    || Boolean(membershipKey && membership?.key !== membershipKey)
-  const isSharingUnknown = companyAccess === 'unknown' || state.status === 'error'
-    || Boolean(membershipKey && member === undefined)
-  const sharingMessage = canManageSharing ? undefined
-    : isCheckingSharing ? '共有を管理できるか確認しています…'
-      : isSharingUnknown ? '共有を管理できるか確認できませんでした。権限を再確認してください。'
-        : '共有設定は閲覧専用です。共有が必要な場合は、この取引先の主担当に依頼してください。'
+  const canManageSharing = !readOnly && (companyAccess === 'write' || member === true)
+  const isCheckingSharing = !readOnly && (companyAccess === 'checking' || state.status === 'loading'
+    || Boolean(membershipKey && membership?.key !== membershipKey))
+  const isSharingUnknown = !readOnly && (companyAccess === 'unknown' || state.status === 'error'
+    || Boolean(membershipKey && member === undefined))
+  const sharingMessage = readOnly
+    ? '取引を終了した取引先の共有設定は閲覧専用です。変更するには、アーカイブから取引を再開してください。'
+    : canManageSharing ? undefined
+      : isCheckingSharing ? '共有を管理できるか確認しています…'
+        : isSharingUnknown ? '共有を管理できるか確認できませんでした。権限を再確認してください。'
+          : '共有設定は閲覧専用です。共有が必要な場合は、この取引先の主担当に依頼してください。'
   // 承認者の例外だけで管理しているときは、自分本人と自分が入っているチームへの共有を付けられない（サーバーと同じ。2026-12-04）。
-  const viaApproverOnly = companyAccess !== 'write' && member === true
+  const viaApproverOnly = !readOnly && companyAccess !== 'write' && member === true
   const [ownTeamIds, setOwnTeamIds] = useState<string[]>([])
   useEffect(() => {
     if (!viaApproverOnly || !currentUserId || !isDataverseGuid(currentUserId)) return
@@ -105,8 +107,13 @@ export function LivePartnerShareSettingsPanel({partnerId, currentUserId, api, wr
     return () => { current = false }
   }, [viaApproverOnly, currentUserId])
   const isSelf = (principal: {kind: 'User' | 'Team'; id: string}) => viaApproverOnly && isApproverSelfPrincipal(principal, currentUserId, ownTeamIds)
+  const isPartnerOwner = (principal: {kind: 'User' | 'Team'; id: string}) => Boolean(
+    partnerOwnerId
+    && principal.id.toLowerCase() === partnerOwnerId.toLowerCase()
+    && (!partnerOwnerKind || principal.kind === partnerOwnerKind),
+  )
   const visiblePrincipalState: PartnerSharePrincipalLoadState = principalState.status === 'ready'
-    ? {...principalState, principals: principalState.principals.filter(principal => !isSelf(principal))}
+    ? {...principalState, principals: principalState.principals.filter(principal => !isSelf(principal) && !isPartnerOwner(principal))}
     : principalState
   const activeCount = settings.length
   const canSelectPrincipal = canManageSharing && canAppendTo === true
@@ -168,7 +175,8 @@ export function LivePartnerShareSettingsPanel({partnerId, currentUserId, api, wr
   }
 
   const handleRevoke = async (setting: PartnerShareSettingView) => {
-    if (!canManageSharing || setting.status !== 'Active' || setting.isProtectedManagementPath || !setting.isManagedProjection || busyKey) return
+    const ownerRow = isPartnerOwner({kind: setting.principalKind, id: setting.principalId})
+    if (!canManageSharing || setting.status !== 'Active' || setting.isProtectedManagementPath || (!setting.isManagedProjection && !ownerRow) || busyKey) return
     setBusyKey(setting.settingId)
     setMessageState(undefined)
     try {
@@ -215,8 +223,10 @@ export function LivePartnerShareSettingsPanel({partnerId, currentUserId, api, wr
               const protectedPath = setting.isProtectedManagementPath
               const unmanagedPath = !setting.isManagedProjection
               const disabled = !active || protectedPath || unmanagedPath || Boolean(busyKey)
-              // 自分の共有は、承認者の例外では閲覧から編集へ上げられない（取消はできる）。
+              // 自分の共有は、承認者の例外では閲覧から編集へ上げられない（取消はできる）。所有者行も変更不可（取消のみ）。
               const selfRow = isSelf({kind: setting.principalKind, id: setting.principalId})
+              const ownerRow = isPartnerOwner({kind: setting.principalKind, id: setting.principalId})
+              const canRevokeRow = active && !protectedPath && (setting.isManagedProjection || ownerRow) && !busyKey
               const principalLabel = shareSettingPrincipalLabel(setting)
               const originLabel = protectedPath ? '初期設定' : unmanagedPath ? '外部で設定' : active ? '' : '取消済み'
               return (
@@ -236,14 +246,14 @@ export function LivePartnerShareSettingsPanel({partnerId, currentUserId, api, wr
                         {originLabel && <Badge variant="neutral" label={originLabel}/>}
                       </HStack>
                     </HStack>
-                    {canManageSharing && !protectedPath && !unmanagedPath ? <HStack hAlign="between" vAlign="end" gap={3} wrap="wrap">
+                    {canManageSharing && !protectedPath && (!unmanagedPath || ownerRow) ? <HStack hAlign="between" vAlign="end" gap={3} wrap="wrap">
                       <div style={{minWidth: 140, flex: '1 1 160px'}}>
                         <Selector
                           label="アクセスレベル"
                           aria-label={`${principalLabel}のアクセスレベル`}
                           options={accessLevelOptions}
                           value={setting.accessLevel}
-                          isDisabled={disabled || selfRow}
+                          isDisabled={disabled || selfRow || ownerRow}
                           presentation="adaptive"
                           size="sm"
                           onChange={value => void handleUpdate(setting, value as PartnerShareAccessLevel)}
@@ -253,7 +263,7 @@ export function LivePartnerShareSettingsPanel({partnerId, currentUserId, api, wr
                         variant="secondary"
                         size="sm"
                         type="button"
-                        isDisabled={disabled}
+                        isDisabled={!canRevokeRow}
                         label="取消"
                         onClick={() => void handleRevoke(setting)}
                       />

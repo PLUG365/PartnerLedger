@@ -32,6 +32,8 @@ namespace PartnerLedger.Plugins
         PhoneTooLong,
         /// <summary>主担当の値がユーザーへの参照でない（2026-09-29）。</summary>
         MainOwnerTypeInvalid,
+        /// <summary>取引終了した取引先に対する再開以外の編集（I-07）。</summary>
+        EndedPartnerReadOnly,
     }
 
     /// <summary>
@@ -52,6 +54,8 @@ namespace PartnerLedger.Plugins
         public const string NormalizedPhoneAttribute = PartnerDuplicateCheckContract.NormalizedPhoneAttribute;
         public const string DuplicateCheckLogIdAttribute = PartnerDuplicateCheckContract.DuplicateCheckLogIdAttribute;
 
+        public const int EndedTradingStatusCode = 100000003;
+        internal const string EndedPartnerReadOnlyMessage = "取引終了した取引先は編集できません。先にアーカイブから取引を再開してください。";
         private const int ActiveStateCode = 0;
         private const int TextMaxLength = 200;
 
@@ -131,6 +135,19 @@ namespace PartnerLedger.Plugins
                 .ToList();
             if (changedAttributes.Count == 0)
                 return Invalid(PartnerStandardUpdateValidationError.UpdateEmpty);
+
+            // I-07: 取引終了した取引先は閲覧専用。取引状態を再開（終了以外）に変える操作だけを許可する。
+            var currentTradingStatus = preImage.GetAttributeValue<OptionSetValue>(TradingStatusAttribute);
+            if (currentTradingStatus != null && currentTradingStatus.Value == EndedTradingStatusCode)
+            {
+                var nextTradingStatus = target!.GetAttributeValue<OptionSetValue>(TradingStatusAttribute);
+                var isReopenOnly = changedAttributes.Count == 1
+                    && string.Equals(changedAttributes[0], TradingStatusAttribute, StringComparison.Ordinal)
+                    && nextTradingStatus != null
+                    && nextTradingStatus.Value != EndedTradingStatusCode;
+                if (!isReopenOnly)
+                    return Invalid(PartnerStandardUpdateValidationError.EndedPartnerReadOnly);
+            }
 
             if (changedAttributes.Any(attributeName => IsApprovalRequired(attributeName, settings.Settings.Policy)))
                 return Invalid(PartnerStandardUpdateValidationError.ApprovalRequired);

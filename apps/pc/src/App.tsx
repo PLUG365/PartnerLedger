@@ -10,8 +10,8 @@ import {dataverseBusinessCardOcrJobContextApi} from './dataverseBusinessCardOcrJ
 import type {BusinessCardCaptureResult} from './businessCardCapture'
 import {dataverseBusinessCardFormalRegistrationApi} from './dataverseBusinessCardFormalRegistrationApi'
 import {dataverseBusinessCardBulkCaptureApi} from './dataverseBusinessCardBulkCaptureApi'
-import {dataversePartnerDirectoryApi, getActivePartner, getEndedPartnerForReopen} from './dataversePartnerDirectoryApi'
-import {type PartnerDirectoryLoadState} from './partnerDirectory'
+import {dataversePartnerDirectoryApi, getActivePartner, getEndedPartnerForReopen, getPartnerById} from './dataversePartnerDirectoryApi'
+import {type PartnerDirectoryItem, type PartnerDirectoryLoadState} from './partnerDirectory'
 import {dataverseContactDirectoryApi} from './dataverseContactDirectoryApi'
 import {type ContactDirectoryLoadState} from './contactDirectory'
 import {dataverseArchiveDirectoryApi} from './dataverseArchiveDirectoryApi'
@@ -159,6 +159,8 @@ export default function App() {
   const [liveContactDetailOpen, setLiveContactDetailOpen] = useState(false)
   const [archiveLoadSequence, setArchiveLoadSequence] = useState(0)
   const [archiveState, setArchiveState] = useState<ArchiveDirectoryLoadState>({status: 'loading'})
+  const [archivedPartnerDetail, setArchivedPartnerDetail] = useState<PartnerDirectoryItem>()
+  const [fallbackLinkedPartner, setFallbackLinkedPartner] = useState<{id: string; status: 'loading' | 'ready' | 'missing'; partner?: PartnerDirectoryItem}>()
   const [openTradeRequests, setOpenTradeRequests] = useState<OpenApprovalRequest[]>([])
   const [approvalLoadSequence, setApprovalLoadSequence] = useState(0)
   const [approvalReadState, setApprovalReadState] = useState<ApprovalReadLoadState>({status: 'loading'})
@@ -322,7 +324,7 @@ export default function App() {
     if (view !== 'trash') return
     let cancelled = false
     const isAdmin = approvalActor?.isAdministrator ?? false
-    void Promise.all([
+    void Promise.allSettled([
       dataverseArchiveDirectoryApi.listArchivedPartners(),
       dataverseArchiveDirectoryApi.listArchivedContacts(),
       // 取引を終了した取引先の担当者（在籍・休職のまま）もアーカイブに出す。
@@ -331,11 +333,27 @@ export default function App() {
         ? dataverseArchiveDirectoryApi.listDeletedContacts()
         : Promise.resolve(undefined),
     ])
-      .then(([partners, retired, ofEndedPartners, deletedContacts]) => {
+      .then(([partnersRes, retiredRes, ofEndedRes, deletedRes]) => {
+        if (cancelled) return
+        const failedLabels: string[] = []
+        const partners = partnersRes.status === 'fulfilled' ? partnersRes.value : (failedLabels.push('終了した取引先'), [])
+        const retired = retiredRes.status === 'fulfilled' ? retiredRes.value : (failedLabels.push('退職した担当者'), [])
+        const ofEndedPartners = ofEndedRes.status === 'fulfilled' ? ofEndedRes.value : (failedLabels.push('取引終了の担当者'), [])
+        const deletedContacts = deletedRes.status === 'fulfilled' ? deletedRes.value : (failedLabels.push('削除した担当者'), undefined)
+        const allFailed = partnersRes.status === 'rejected'
+          && retiredRes.status === 'rejected'
+          && ofEndedRes.status === 'rejected'
+          && (!isAdmin || deletedRes.status === 'rejected')
+        if (allFailed) {
+          setArchiveState({status: 'error', message: loadErrorMessage('アーカイブ')})
+          return
+        }
         const contacts = mergeArchivedContacts(retired, ofEndedPartners.map(toEndedPartnerArchiveContact))
-        if (!cancelled) setArchiveState({status: 'ready', partners, contacts, deletedContacts})
+        const partialWarning = failedLabels.length
+          ? `${failedLabels.join('・')}を読み込めませんでした。権限または接続を確認してください。`
+          : undefined
+        setArchiveState({status: 'ready', partners, contacts, deletedContacts, partialWarning})
       })
-      .catch(() => { if (!cancelled) setArchiveState({status: 'error', message: loadErrorMessage('アーカイブ')}) })
     return () => { cancelled = true }
   }, [archiveLoadSequence, view, approvalActor?.isAdministrator])
   useEffect(() => {
@@ -380,23 +398,51 @@ export default function App() {
     return () => { cancelled = true }
   }, [businessCardQueueLoadSequence, view])
 
-  const liveSelected = liveDirectoryState.status === 'ready' ? liveDirectoryState.partners.find(partner => partner.id.toLowerCase() === selectedId.toLowerCase()) : undefined
-  // 通知メールのリンクの取引先が一覧に無い（閲覧できない・無くなった）ときは、その旨を出す。
-  const linkedPartnerMissing = Boolean(partnerLink && liveDirectoryState.status === 'ready'
-    && !liveDirectoryState.partners.some(partner => partner.id.toLowerCase() === partnerLink.id.toLowerCase()))
+  const listedSelected = liveDirectoryState.status === 'ready' ? liveDirectoryState.partners.find(partner => partner.id.toLowerCase() === selectedId.toLowerCase()) : undefined
+  // 通知メールのリンクの取引先が通常一覧に無い（終了済み・一覧上限外など）ときは、ID で1件取得を試みる（I-07・I-09）。
+  const needsLinkedFallback = Boolean(partnerLink && (liveDirectoryState.status === 'ready' || liveDirectoryState.status === 'error') && !listedSelected)
+  useEffect(() => {
+    if (!needsLinkedFallback || !partnerLink) return
+    const targetId = partnerLink.id
+    let cancelled = false
+    void Promise.resolve().then(async () => {
+      if (cancelled) return
+      setFallbackLinkedPartner({id: targetId, status: 'loading'})
+      try {
+        const partner = await getPartnerById(targetId)
+        if (!cancelled) setFallbackLinkedPartner({id: targetId, status: 'ready', partner})
+      } catch {
+        if (!cancelled) setFallbackLinkedPartner({id: targetId, status: 'missing'})
+      }
+    })
+    return () => { cancelled = true }
+  }, [needsLinkedFallback, partnerLink])
+  const linkedFallbackPartner = partnerLink && fallbackLinkedPartner?.id.toLowerCase() === partnerLink.id.toLowerCase() && fallbackLinkedPartner.status === 'ready'
+    ? fallbackLinkedPartner.partner
+    : undefined
+  const liveSelected = listedSelected ?? (selectedId && linkedFallbackPartner?.id.toLowerCase() === selectedId.toLowerCase() ? linkedFallbackPartner : undefined)
+  const linkedPartnerMissing = Boolean(needsLinkedFallback && partnerLink && fallbackLinkedPartner?.id.toLowerCase() === partnerLink.id.toLowerCase() && fallbackLinkedPartner.status === 'missing')
+  const openArchivedPartnerDetail = (partnerId: string) => {
+    setNotice('')
+    void getPartnerById(partnerId)
+      .then(partner => setArchivedPartnerDetail(partner))
+      .catch(error => setNotice(error instanceof Error && error.message ? error.message : '取引先の詳細を読み込めませんでした。'))
+  }
   const liveSelectedContact = liveContactDirectoryState.status === 'ready' ? liveContactDirectoryState.contacts.find(contact => contact.id === selectedContactId) : undefined
   const closeDetail = () => setDetailOpen(false)
+  const closeArchivedDetail = () => setArchivedPartnerDetail(undefined)
   const closeLiveContactDetail = () => setLiveContactDetailOpen(false)
   useEffect(() => {
-    if (!detailOpen && !liveContactDetailOpen) return
+    if (!detailOpen && !liveContactDetailOpen && !archivedPartnerDetail) return
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
       closeDetail()
+      closeArchivedDetail()
       closeLiveContactDetail()
     }
     document.addEventListener('keydown', closeOnEscape)
     return () => document.removeEventListener('keydown', closeOnEscape)
-  }, [detailOpen, liveContactDetailOpen])
+  }, [detailOpen, liveContactDetailOpen, archivedPartnerDetail])
   const changeTheme = (next: ThemePreference) => { setTheme(next); saveThemePreference(next); applyThemePreference(next) }
   const searchHeader = (text: string) => searchDirectory(liveDirectoryState.status === 'ready' ? liveDirectoryState.partners : [], liveContactDirectoryState.status === 'ready' ? liveContactDirectoryState.contacts : [], text, 8, closedPartners)
   const breadcrumbItems = breadcrumbLabels[view]
@@ -407,7 +453,7 @@ export default function App() {
     <header className="prototype-toolbar">
       <a className="brand" href="#main" aria-label="PartnerLedger メインへ"><span className="brand-mark">pl<span>.</span></span><span>PartnerLedger</span></a>
       <div className="header-tools">
-        <HeaderSearch search={searchHeader} loading={liveDirectoryState.status === 'loading' || liveContactDirectoryState.status === 'loading'} onOpen={result => result.kind === 'partner' ? showPartner(result.id) : showContact(result.id)}/>
+        <HeaderSearch search={searchHeader} loading={liveDirectoryState.status === 'loading' || liveContactDirectoryState.status === 'loading'} loadFailed={liveDirectoryState.status === 'error' || liveContactDirectoryState.status === 'error'} onOpen={result => result.kind === 'partner' ? showPartner(result.id) : showContact(result.id)}/>
         <ThemeSwitcher value={theme} onChange={changeTheme}/>
         <UserMenu user={user}/>
       </div>
@@ -450,7 +496,10 @@ export default function App() {
           <LiveContactDirectory state={liveContactDirectoryState} query={liveContactQuery} selectedId={selectedContactId} onQueryChange={setLiveContactQuery} onShowDetail={id => { setSelectedContactId(id); setLiveContactDetailOpen(true) }} onRefresh={reloadContacts}/>
           {liveContactDetailOpen && liveSelectedContact && <><button className="detail-drawer-backdrop" aria-label="詳細を閉じる" onClick={closeLiveContactDetail}/><LiveContactDetail key={liveSelectedContact.id} contact={liveSelectedContact} api={dataverseContactUpdateApi} deleteApi={dataverseContactDeletionApi} bulletinBoardApi={dataverseBulletinBoardApi} currentUserId={approvalActor?.systemUserId} isAdministrator={approvalActor?.isAdministrator ?? false} onUpdated={handleLiveContactUpdated} onDeleted={handleLiveContactDeleted} onClose={closeLiveContactDetail}/></>}
         </>}
-        {view === 'trash' && <LiveArchiveView state={archiveState} currentUserId={approvalActor?.systemUserId} canRestoreDeleted={approvalActor?.isAdministrator ?? false} restoreApi={dataverseContactDeletionApi} reopenApis={archiveReopenApis} initialReopenId={reopenId} openTradeRequests={openTradeRequests} onOpenApproval={openApproval} onRestored={handleDeletedContactRestored} onPartnerReopened={handlePartnerReopened} onRefresh={reloadArchive}/>}
+        {view === 'trash' && <>
+          <LiveArchiveView state={archiveState} currentUserId={approvalActor?.systemUserId} canRestoreDeleted={approvalActor?.isAdministrator ?? false} restoreApi={dataverseContactDeletionApi} reopenApis={archiveReopenApis} initialReopenId={reopenId} openTradeRequests={openTradeRequests} onOpenApproval={openApproval} onShowPartner={openArchivedPartnerDetail} onRestored={handleDeletedContactRestored} onPartnerReopened={handlePartnerReopened} onRefresh={reloadArchive}/>
+          {archivedPartnerDetail && <><button className="detail-drawer-backdrop" aria-label="詳細を閉じる" onClick={closeArchivedDetail}/><LivePartnerDetail key={archivedPartnerDetail.id} partner={archivedPartnerDetail} readOnly currentUserId={approvalActor?.systemUserId} onOpenApproval={openApproval} contractReadApi={dataverseContractReadApi} partnerUpdateApi={dataverseStandardPartnerUpdateApi} approvalWriteApi={dataverseStandardApprovalWriteApi} bulletinBoardApi={dataverseBulletinBoardApi} owners={registrationOwners} onShowContact={contactId => { closeArchivedDetail(); showContact(contactId) }} onClose={closeArchivedDetail}/></>}
+        </>}
         {view === 'settings' && <LiveSettingsView approvalPolicyReadApi={dataverseContractApprovalPolicyReadApi} approvalSettingsWriteApi={dataverseApprovalSettingsWriteApi} canEditApprovalPolicy={approvalActor?.isAdministrator ?? false} contractTypeManagementApi={dataverseContractTypeManagementApi}/>}
         {view === 'help' && <Suspense fallback={<Loading label="ヘルプを読み込んでいます…"/>}><HelpView peopleApi={dataversePeopleApi} initialSection={showApprovalHelp ? 'roles' : undefined}/></Suspense>}
       </main>

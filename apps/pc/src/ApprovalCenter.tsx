@@ -271,6 +271,10 @@ export function ApprovalRequestCard({item, api, actor, users = [], onChanged, on
       {resubmitting && targetAccess === 'write' && changeSet && api && <ResubmitForm item={item} changeSet={changeSet} api={api} users={users} onCancel={() => setResubmitting(false)} onDone={message => { setResubmitting(false); onChanged?.(message) }}/>}
       {cancelOpen && labels && <Card variant="muted" padding={4}>
         <VStack gap={3}>
+          {cancellation?.kind === 'administrator-withdraw' && <Banner
+            status="warning"
+            title="他の利用者の作業中の申請を取り消します。申請者が不在などで継続できない場合にのみ実行してください。"
+          />}
           <TextArea
             label={labels.reason}
             isRequired={Boolean(cancellation?.reasonRequired)}

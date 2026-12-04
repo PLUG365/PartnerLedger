@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { administratorListFilter, approverListFilter, createPeopleApi, parsePerson, PeopleDirectoryError, roleHolderFilter, teamsChatLink } from './peopleDirectory'
+import { administratorListFilter, approverListFilter, createPeopleApi, parsePerson, partnerLedgerUserFilter, PeopleDirectoryError, roleHolderFilter, teamsChatLink } from './peopleDirectory'
 
 const userA = '11111111-1111-4111-8111-111111111111'
 const userB = '22222222-2222-4222-8222-222222222222'
@@ -20,6 +20,7 @@ describe('社内の人の情報（人物カード・ヘルプの一覧）', () =
     expect(roleHolderFilter(["a'b", 'c'])).toBe("(systemuserroles_association/any(r:r/name eq 'a''b' or r/name eq 'c') or teammembership_association/any(t:t/teamroles_association/any(r:r/name eq 'a''b' or r/name eq 'c')))")
     expect(administratorListFilter()).toBe(`isdisabled eq false and accessmode eq 0 and applicationid eq null and ${roleHolderFilter(['PL システム管理'])}`)
     expect(approverListFilter()).toBe(`isdisabled eq false and accessmode eq 0 and applicationid eq null and internalemailaddress ne null and not contains(domainname,'#ext#') and ${roleHolderFilter(['PL 承認'])}`)
+    expect(partnerLedgerUserFilter()).toBe(`isdisabled eq false and accessmode eq 0 and applicationid eq null and ${roleHolderFilter(['PL 利用者', 'システム管理者', 'System Administrator'])}`)
   })
 
   it('同じ人は一度だけ読み、失敗したら次は読み直す', async () => {

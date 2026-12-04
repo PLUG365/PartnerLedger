@@ -145,7 +145,7 @@ function mapReinstateFailure(error: unknown): ContactDeletionApiError {
     return new ContactDeletionApiError('退職した担当者を在籍に戻せるのはシステム管理者のみです。', 'unauthorized')
   }
   if (text.includes('取引終了または無効')) {
-    return new ContactDeletionApiError('所属の取引先が取引終了のため、在籍に戻せません。先に取引先の取引を再開してください。', 'partner-closed')
+    return new ContactDeletionApiError('所属の取引先が取引終了または無効のため、在籍に戻せません。取引終了の場合は先に取引を再開してください。', 'partner-closed')
   }
   return new ContactDeletionApiError('在籍に戻せませんでした。権限と接続を確認してもう一度お試しください。', 'transport-error')
 }

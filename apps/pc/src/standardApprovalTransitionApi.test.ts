@@ -182,6 +182,8 @@ describe('standardApprovalTransitionApi', () => {
     await expect(unavailable.submit({requestId})).rejects.toMatchObject({code: 'main-owner-unavailable', message: expect.stringContaining('通常の有効な利用者ではない')})
     const unchanged = rejectedWith('標準提出を拒否しました: MainOwnerUnchanged')
     await expect(unchanged.submit({requestId})).rejects.toMatchObject({code: 'main-owner-unchanged', message: expect.stringContaining('すでにこの取引先の主担当')})
+    const conflict = rejectedWith('標準提出を拒否しました: AuthorityConflict')
+    await expect(conflict.submit({requestId})).rejects.toMatchObject({code: 'authority-conflict', message: expect.stringContaining('承認設定の変更などにより')})
     const other = rejectedWith('標準提出を拒否しました: ChangeSetInvalid')
     await expect(other.submit({requestId})).rejects.toMatchObject({code: 'operation-rejected'})
   })

@@ -63,6 +63,7 @@ export function LiveArchiveView({
   openTradeRequests = [],
   initialReopenId,
   onOpenApproval,
+  onShowPartner,
   initialTab = 'partners',
   onRefresh,
   currentUserId,
@@ -81,6 +82,8 @@ export function LiveArchiveView({
   openTradeRequests?: readonly {id: string; partnerId: string; status: string}[]
   initialReopenId?: string
   onOpenApproval?: (requestId?: string) => void
+  /** 指定すると、終了した取引先の詳細を閲覧専用で開くボタンを出す（I-07）。 */
+  onShowPartner?: (partnerId: string) => void
   onRefresh: () => void
 }) {
   const [tab, setTab] = useState<'partners' | 'contacts' | 'deleted'>(initialTab)
@@ -126,7 +129,13 @@ export function LiveArchiveView({
     try {
       await restoreApi.restoreContact({contactId: contact.id})
       setConfirmRestoreId(undefined)
-      setRestoreFeedback({kind: 'success', text: `「${contact.name}」を在籍状態へ復元しました。`})
+      const parentEnded = archivedPartnerIds.has(contact.partnerId.toLowerCase())
+      setRestoreFeedback({
+        kind: 'success',
+        text: parentEnded
+          ? `「${contact.name}」を復元しました。所属の取引先が取引終了のため、アーカイブの「退職・取引終了の担当者」に表示されます。`
+          : `「${contact.name}」を在籍状態へ復元しました。`,
+      })
       onRestored(contact.id)
     } catch (error) {
       setRestoreFeedback({
@@ -186,6 +195,9 @@ export function LiveArchiveView({
         {canRestoreDeleted && <Tab value="deleted" label="削除した担当者" endContent={<Badge label={deletedContacts.length} variant="neutral"/>}/>}
       </TabList>
     </VStack>
+    {state.partialWarning && <VStack paddingInline={5} paddingBlockStart={3}>
+      <Banner status="warning" role="status" title={state.partialWarning}/>
+    </VStack>}
     {restoreFeedback && <VStack paddingInline={5} paddingBlockStart={3}>
       <Banner
         status={restoreFeedback.kind === 'error' ? 'error' : 'success'}
@@ -214,7 +226,7 @@ export function LiveArchiveView({
           <thead>
             <tr>
               {archivePartnerColumns.map(column => <ColumnHeader key={column.key} column={column} rows={partners} state={partnerTable.state} onSort={partnerTable.toggleSort} onFilter={partnerTable.setFilter}/>)}
-              {reopenApis && <th>操作</th>}
+              {(reopenApis || onShowPartner) && <th>操作</th>}
             </tr>
           </thead>
           <tbody>
@@ -225,20 +237,29 @@ export function LiveArchiveView({
               <td><span className="company-link"><span className="company-symbol">{nameInitial(partner.name)}</span><span><b>{partner.name}</b><small>{partner.state === 'Inactive' ? '無効' : partner.tradingStatus}</small></span></span></td>
               <td>{partner.mainOwnerName ?? '—'}</td>
               <td>{partner.registeredBy ?? '—'}<small className="live-directory-date">{formatDirectoryDate(partner.registeredAt)}</small></td>
-              {reopenApis && <td>
-                {/* 無効（非アクティブ）の取引先は、承認の反映でも扱えないため再開の対象にしない。 */}
-                {partner.state === 'Active' && request && onOpenApproval && <HStack gap={2} wrap="wrap" vAlign="center">
-                  <Badge label={request.status === '提出中' || request.status === '承認済み' || request.status === '反映待ち' ? '申請中' : request.status} variant="info"/>
-                  <Button type="button" variant="secondary" size="sm" label="申請を開く" className="archive-approval-link" onClick={() => onOpenApproval(request.id)}/>
-                </HStack>}
-                {partner.state === 'Active' && !request && <WriteGate userId={currentUserId} entity="pl_partner" recordId={partner.id} requireAppendTo deniedText="再開には、この取引先の編集権限が必要です。主担当に依頼してください。"><Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  label="取引を再開"
-                  isDisabled={openTarget?.id === partner.id}
-                  onClick={() => { setReopenTarget({id: partner.id, name: partner.name}); setRestoreFeedback(undefined) }}
-                /></WriteGate>}
+              {(reopenApis || onShowPartner) && <td>
+                <HStack gap={2} wrap="wrap" vAlign="center">
+                  {onShowPartner && <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    label="詳細を見る"
+                    onClick={() => onShowPartner(partner.id)}
+                  />}
+                  {/* 無効（非アクティブ）の取引先は、承認の反映でも扱えないため再開の対象にしない。 */}
+                  {reopenApis && partner.state === 'Active' && request && onOpenApproval && <>
+                    <Badge label={request.status === '提出中' || request.status === '承認済み' || request.status === '反映待ち' ? '申請中' : request.status} variant="info"/>
+                    <Button type="button" variant="secondary" size="sm" label="申請を開く" className="archive-approval-link" onClick={() => onOpenApproval(request.id)}/>
+                  </>}
+                  {reopenApis && partner.state === 'Active' && !request && <WriteGate userId={currentUserId} entity="pl_partner" recordId={partner.id} requireAppendTo deniedText="再開には、この取引先の編集権限が必要です。主担当に依頼してください。"><Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    label="取引を再開"
+                    isDisabled={openTarget?.id === partner.id}
+                    onClick={() => { setReopenTarget({id: partner.id, name: partner.name}); setRestoreFeedback(undefined) }}
+                  /></WriteGate>}
+                </HStack>
               </td>}
             </tr>})}
           </tbody>

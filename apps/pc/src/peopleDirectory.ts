@@ -32,6 +32,8 @@ export class PeopleDirectoryError extends Error {
 
 export const ADMINISTRATOR_ROLE_NAME = 'PL システム管理'
 export const APPROVER_ROLE_NAME = 'PL 承認'
+export const USER_ROLE_NAME = 'PL 利用者'
+export const SYSTEM_ADMIN_ROLE_NAMES = ['システム管理者', 'System Administrator'] as const
 export const PERSON_SELECT = ['systemuserid', 'fullname', 'internalemailaddress', 'jobtitle']
 
 const odataText = (text: string) => `'${text.replace(/'/g, "''")}'`
@@ -59,6 +61,14 @@ export function administratorListFilter(): string {
  */
 export function approverListFilter(): string {
   return `${activeHumanFilter} and internalemailaddress ne null and not contains(domainname,'#ext#') and ${roleHolderFilter([APPROVER_ROLE_NAME])}`
+}
+
+/**
+ * 主担当に選べる PartnerLedger の利用者（I-12）。
+ * PL 利用者または環境のシステム管理者（直接・チーム経由）に絞る。最終判定はサーバーが行う。
+ */
+export function partnerLedgerUserFilter(): string {
+  return `${activeHumanFilter} and ${roleHolderFilter([USER_ROLE_NAME, ...SYSTEM_ADMIN_ROLE_NAMES])}`
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

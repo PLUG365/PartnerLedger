@@ -67,10 +67,14 @@ namespace PartnerLedger.Plugins
         {
             if (service == null) throw new ArgumentNullException(nameof(service));
             var settings = ApprovalSettingsRepository.RetrieveActive(service);
-            var validation = PartnerStandardUpdateContract.Validate(target, preImage, initiatingUserId, settings);
+            var effectivePreImage = EnrichPreImageTradingStatus(service, preImage);
+            var validation = PartnerStandardUpdateContract.Validate(target, effectivePreImage, initiatingUserId, settings);
             if (!validation.IsValid)
             {
-                throw new InvalidPluginExecutionException("標準取引先Updateの入力契約違反です: " + validation.Error);
+                throw new InvalidPluginExecutionException(
+                    validation.Error == PartnerStandardUpdateValidationError.EndedPartnerReadOnly
+                        ? PartnerStandardUpdateContract.EndedPartnerReadOnlyMessage
+                        : "標準取引先Updateの入力契約違反です: " + validation.Error);
             }
 
             if (validation.ChangedAttributes.Contains(PartnerStandardUpdateContract.MainOwnerAttribute))
@@ -114,6 +118,41 @@ namespace PartnerLedger.Plugins
                 PartnerMainOwnerChangeError.RowOwnerUnavailable => "取引先の登録者も新しい主担当も共有設定を使える状態でない（PartnerLedgerのロールが無い、など）ため、主担当を変えられません。新しい主担当にロールを割り当ててください。",
                 _ => "主担当に選んだユーザーには共有できません（無効なユーザーや、Microsoftのサポート用アカウントなど）。主担当には通常の利用者を選んでください。",
             };
+
+        private static Entity? EnrichPreImageTradingStatus(IOrganizationService service, Entity? preImage)
+        {
+            if (preImage == null
+                || preImage.Id == Guid.Empty
+                || !string.Equals(preImage.LogicalName, PartnerStandardUpdateContract.EntityName, StringComparison.Ordinal)
+                || preImage.Attributes.Contains(PartnerStandardUpdateContract.TradingStatusAttribute))
+            {
+                return preImage;
+            }
+
+            Entity? current;
+            try
+            {
+                current = service.Retrieve(
+                    PartnerStandardUpdateContract.EntityName,
+                    preImage.Id,
+                    new Microsoft.Xrm.Sdk.Query.ColumnSet(PartnerStandardUpdateContract.TradingStatusAttribute));
+            }
+            catch
+            {
+                return preImage;
+            }
+
+            var status = current?.GetAttributeValue<OptionSetValue>(PartnerStandardUpdateContract.TradingStatusAttribute);
+            if (status == null) return preImage;
+
+            var copy = new Entity(preImage.LogicalName, preImage.Id);
+            foreach (var attribute in preImage.Attributes)
+            {
+                copy[attribute.Key] = attribute.Value;
+            }
+            copy[PartnerStandardUpdateContract.TradingStatusAttribute] = status;
+            return copy;
+        }
 
         private static bool HasTrustedMarker(IPluginExecutionContext context, string markerName)
         {

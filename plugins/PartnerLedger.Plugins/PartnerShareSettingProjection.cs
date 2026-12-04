@@ -170,14 +170,16 @@ namespace PartnerLedger.Plugins
             PartnerShareCaller caller,
             PartnerShareSettingInput desired,
             IEnumerable<PartnerShareSettingRecord> existing,
-            PartnerShareDirectShareState directShare)
+            PartnerShareDirectShareState directShare,
+            bool isTargetPartnerOwner = false,
+            bool isPartnerEnded = false)
         {
             if (desired == null)
             {
                 return PartnerShareSettingProjectionPlan.Deny(PartnerShareProjectionError.ContractDenied);
             }
 
-            var authorization = PartnerShareSettingContract.AuthorizeCreate(phase, caller, desired);
+            var authorization = PartnerShareSettingContract.AuthorizeCreate(phase, caller, desired, isTargetPartnerOwner, isPartnerEnded);
             if (!authorization.IsAllowed)
             {
                 return DenyContract(authorization.Error, desired);
@@ -227,14 +229,16 @@ namespace PartnerLedger.Plugins
             PartnerShareSettingRecord current,
             PartnerShareSettingInput desired,
             IEnumerable<PartnerShareSettingRecord> existing,
-            PartnerShareDirectShareState directShare)
+            PartnerShareDirectShareState directShare,
+            bool isTargetPartnerOwner = false,
+            bool isPartnerEnded = false)
         {
             if (current == null || desired == null)
             {
                 return PartnerShareSettingProjectionPlan.Deny(PartnerShareProjectionError.ContractDenied);
             }
 
-            var authorization = PartnerShareSettingContract.AuthorizeUpdate(phase, caller, current, desired);
+            var authorization = PartnerShareSettingContract.AuthorizeUpdate(phase, caller, current, desired, isTargetPartnerOwner, isPartnerEnded);
             if (!authorization.IsAllowed)
             {
                 return DenyContract(authorization.Error, desired, current.Id);
@@ -284,7 +288,8 @@ namespace PartnerLedger.Plugins
             PartnerShareCaller caller,
             PartnerShareSettingRecord target,
             IEnumerable<PartnerShareSettingRecord> existing,
-            PartnerShareDirectShareState directShare)
+            PartnerShareDirectShareState directShare,
+            bool isTargetPartnerOwner = false)
         {
             if (target == null)
             {
@@ -316,6 +321,19 @@ namespace PartnerLedger.Plugins
                     partnerId: target.PartnerId,
                     principalKind: target.PrincipalKind,
                     principalId: target.PrincipalId);
+            }
+
+            // I-13: 取引先の所有者に対して Dataverse は RevokeAccess を拒否するため、
+            // 実共有の取消を呼ばず共有設定行だけ取消済みにする（所有者はもともと全権限を持つ）。
+            if (isTargetPartnerOwner)
+            {
+                return PartnerShareSettingProjectionPlan.Allow(
+                    PartnerShareProjectionOperation.None,
+                    target.Id,
+                    target.PartnerId,
+                    target.PrincipalKind,
+                    target.PrincipalId,
+                    AccessRights.None);
             }
 
             var contextError = ValidateDirectShareState(directShare);

@@ -58,7 +58,7 @@ namespace PartnerLedger.Plugins
             Entity parent;
             try
             {
-                parent = service.Retrieve("pl_partner", partnerId, new ColumnSet("statecode"));
+                parent = service.Retrieve("pl_partner", partnerId, new ColumnSet("statecode", "pl_tradingstatuscode"));
             }
             catch (Exception exception)
             {
@@ -69,6 +69,12 @@ namespace PartnerLedger.Plugins
             if (state == null || state.Value != 0)
             {
                 throw new InvalidPluginExecutionException("非アクティブな取引先へ契約を登録できません。");
+            }
+
+            var tradingStatus = parent.GetAttributeValue<OptionSetValue>("pl_tradingstatuscode");
+            if (tradingStatus != null && tradingStatus.Value == PartnerStandardUpdateContract.EndedTradingStatusCode)
+            {
+                throw new InvalidPluginExecutionException("取引終了した取引先へ契約を登録できません。先に取引を再開してください。");
             }
         }
 

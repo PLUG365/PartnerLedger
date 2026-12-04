@@ -26,24 +26,28 @@ namespace PartnerLedger.Plugins
         {
             RequireResolvedCaller(initiatingUserId, resolvedCaller);
             var input = PartnerShareSettingStandardInputParser.ParseCreate(target);
-            var phase = PartnerShareSettingRepository.ResolvePhase(service, input.PartnerId);
+            var partnerContext = PartnerShareSettingRepository.ResolvePartnerContext(service, input.PartnerId);
             var existing = PartnerShareSettingRepository.RetrieveByPartner(service, input.PartnerId);
             if (excludedSettingId != Guid.Empty)
             {
                 existing = existing.Where(record => record.Id != excludedSettingId).ToList();
             }
+            var principalId = PartnerShareSettingContract.PrincipalId(input);
+            var isTargetPartnerOwner = partnerContext.IsOwner(input.PrincipalKind!.Value, principalId);
             var directShare = PartnerShareSettingRepository.RetrieveDirectShareState(
                 service,
                 input.PartnerId,
                 input.PrincipalKind!.Value,
-                PartnerShareSettingContract.PrincipalId(input),
+                principalId,
                 directShareProvenance);
             return PartnerShareSettingProjection.PlanCreate(
-                phase,
+                partnerContext.Phase,
                 resolvedCaller,
                 input,
                 existing,
-                directShare);
+                directShare,
+                isTargetPartnerOwner,
+                partnerContext.IsEnded);
         }
 
         public static PartnerShareSettingProjectionPlan Update(
@@ -61,7 +65,8 @@ namespace PartnerLedger.Plugins
             }
             var current = PartnerShareSettingRepository.Retrieve(service, target.Id);
             var command = PartnerShareSettingStandardInputParser.ParseUpdate(target, current);
-            var phase = PartnerShareSettingRepository.ResolvePhase(service, current.PartnerId);
+            var partnerContext = PartnerShareSettingRepository.ResolvePartnerContext(service, current.PartnerId);
+            var isTargetPartnerOwner = partnerContext.IsOwner(current.PrincipalKind, current.PrincipalId);
             var existing = PartnerShareSettingRepository.RetrieveByPartner(service, current.PartnerId);
             var directShare = PartnerShareSettingRepository.RetrieveDirectShareState(
                 service,
@@ -72,18 +77,21 @@ namespace PartnerLedger.Plugins
 
             return command.IsRevoke
                 ? PartnerShareSettingProjection.PlanRevoke(
-                    phase,
+                    partnerContext.Phase,
                     resolvedCaller,
                     current,
                     existing,
-                    directShare)
+                    directShare,
+                    isTargetPartnerOwner)
                 : PartnerShareSettingProjection.PlanUpdate(
-                    phase,
+                    partnerContext.Phase,
                     resolvedCaller,
                     current,
                     command.Desired!,
                     existing,
-                    directShare);
+                    directShare,
+                    isTargetPartnerOwner,
+                    partnerContext.IsEnded);
         }
 
         public static void Execute(

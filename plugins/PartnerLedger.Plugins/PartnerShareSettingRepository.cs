@@ -72,11 +72,26 @@ namespace PartnerLedger.Plugins
                     SettingColumns));
         }
 
+        public sealed class PartnerContext
+        {
+            public PartnerSharePhase Phase { get; set; }
+            public EntityReference? Owner { get; set; }
+            public bool IsEnded { get; set; }
+
+            public bool IsOwner(PartnerSharePrincipalKind principalKind, Guid principalId)
+            {
+                if (Owner == null || Owner.Id == Guid.Empty || principalId == Guid.Empty) return false;
+                var expectedLogicalName = principalKind == PartnerSharePrincipalKind.Team ? "team" : "systemuser";
+                return string.Equals(Owner.LogicalName, expectedLogicalName, StringComparison.OrdinalIgnoreCase)
+                    && Owner.Id == principalId;
+            }
+        }
+
         /// <summary>
-        /// pl_partnerの共有設定状態はクライアントやTargetから採用せず、保存済み行から解決する。
+        /// pl_partnerの共有設定状態・所有者・取引終了状態を保存済み行から解決する。
         /// 未設定・未知のChoiceは初期設定／設定完了のどちらにも倒さず拒否する。
         /// </summary>
-        public static PartnerSharePhase ResolvePhase(
+        public static PartnerContext ResolvePartnerContext(
             IOrganizationService service,
             Guid partnerId)
         {
@@ -86,7 +101,7 @@ namespace PartnerLedger.Plugins
             var partner = service.Retrieve(
                 PartnerStandardCreateContract.EntityName,
                 partnerId,
-                new ColumnSet(PartnerStandardCreateContract.ShareSetupStatusAttribute));
+                new ColumnSet(PartnerStandardCreateContract.ShareSetupStatusAttribute, "ownerid", "statecode", PartnerStandardUpdateContract.TradingStatusAttribute));
             var status = partner.GetAttributeValue<OptionSetValue>(
                 PartnerStandardCreateContract.ShareSetupStatusAttribute);
             if (status == null)
@@ -95,14 +110,31 @@ namespace PartnerLedger.Plugins
                     "取引先の共有設定状態が未設定です。");
             }
 
-            return status.Value switch
+            var phase = status.Value switch
             {
                 PartnerStandardCreateContract.InitialShareSetupStatusCode => PartnerSharePhase.InitialSetup,
                 PartnerStandardCreateContract.ReadyShareSetupStatusCode => PartnerSharePhase.Ready,
                 _ => throw new InvalidPluginExecutionException(
                     "取引先の共有設定状態が不正です。"),
             };
+
+            var state = partner.GetAttributeValue<OptionSetValue>("statecode");
+            var tradingStatus = partner.GetAttributeValue<OptionSetValue>(PartnerStandardUpdateContract.TradingStatusAttribute);
+            var isEnded = (state != null && state.Value != 0)
+                || (tradingStatus != null && tradingStatus.Value == PartnerStandardUpdateContract.EndedTradingStatusCode);
+
+            return new PartnerContext
+            {
+                Phase = phase,
+                Owner = partner.GetAttributeValue<EntityReference>("ownerid"),
+                IsEnded = isEnded,
+            };
         }
+
+        public static PartnerSharePhase ResolvePhase(
+            IOrganizationService service,
+            Guid partnerId)
+            => ResolvePartnerContext(service, partnerId).Phase;
 
         /// <summary>
         /// Dataverseが返すprincipalの直接共有権を標準メッセージで取得する。

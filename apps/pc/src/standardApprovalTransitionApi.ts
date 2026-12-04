@@ -89,6 +89,7 @@ const submitRejections: {pattern: RegExp; code: string; message: string}[] = [
   {pattern: /標準提出を拒否しました:\s*MainOwnerUnavailable\b/, code: 'main-owner-unavailable', message: '選んだ主担当は、通常の有効な利用者ではないため選べません（無効になったユーザーや、Microsoftのサポート用アカウントなど）。'},
   {pattern: /標準提出を拒否しました:\s*MainOwnerUnchanged\b/, code: 'main-owner-unchanged', message: '選んだ人は、すでにこの取引先の主担当です。'},
   {pattern: /標準提出を拒否しました:\s*MainOwnerNotAppUser\b/, code: 'main-owner-not-app-user', message: '選んだ人は PartnerLedger の利用者ではありません（PL 利用者のロールが無い、など）。主担当には PartnerLedger を使える人を選んでください。'},
+  {pattern: /標準提出を拒否しました:\s*AuthorityConflict\b/, code: 'authority-conflict', message: '承認設定の変更などにより、この申請は提出できません。申請を取り下げて作り直してください。'},
 ]
 
 function requireText(value: string | undefined, fieldName: string): string {

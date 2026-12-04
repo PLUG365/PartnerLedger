@@ -203,8 +203,8 @@ namespace PartnerLedger.Plugins
                 var result = StandardApprovalCrudContract.ValidateRequestCreate(target);
                 EnsureValid(result, "申請Create");
                 var partnerReference = target!.GetAttributeValue<EntityReference>("pl_partnerlookup");
-                EnsureActivePartner(initiatingUserService, partnerReference);
                 var requestTypeCode = target.GetAttributeValue<string>("pl_requesttypecode");
+                EnsureActivePartner(initiatingUserService, partnerReference, requestTypeCode);
                 var contractReference = target.GetAttributeValue<EntityReference>("pl_contractlookup");
                 EnsureTargetWrite(initiatingUserService, contractReference ?? partnerReference, initiatingUserId);
                 var targetEntityName = contractReference == null
@@ -435,7 +435,10 @@ namespace PartnerLedger.Plugins
             }
         }
 
-        private static void EnsureActivePartner(IOrganizationService service, EntityReference? partnerReference)
+        private static void EnsureActivePartner(
+            IOrganizationService service,
+            EntityReference? partnerReference,
+            string? requestTypeCode = null)
         {
             if (partnerReference == null
                 || partnerReference.Id == Guid.Empty
@@ -450,7 +453,7 @@ namespace PartnerLedger.Plugins
                 partner = service.Retrieve(
                     StandardApprovalCrudContract.PartnerEntityName,
                     partnerReference.Id,
-                    new ColumnSet("statecode"));
+                    new ColumnSet("statecode", "pl_tradingstatuscode"));
             }
             catch (Exception exception)
             {
@@ -462,6 +465,12 @@ namespace PartnerLedger.Plugins
             if (GetOptionValue(partner, "statecode") != 0)
             {
                 throw new InvalidPluginExecutionException("非アクティブな取引先へ申請できません。");
+            }
+
+            if (GetOptionValue(partner, "pl_tradingstatuscode") == PartnerStandardUpdateContract.EndedTradingStatusCode
+                && !string.Equals(requestTypeCode?.Trim(), "partner.trading-status", StringComparison.Ordinal))
+            {
+                throw new InvalidPluginExecutionException("取引終了した取引先へは取引状態の再開以外の申請を作成できません。先に取引を再開してください。");
             }
         }
 

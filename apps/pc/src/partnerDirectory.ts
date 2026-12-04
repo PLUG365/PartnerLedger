@@ -16,7 +16,13 @@ export type PartnerDirectoryItem = {
   /** 今の主担当のsystemuserid（主担当の変更フォームで使う、2026-09-29）。 */
   mainOwnerId?: string
   mainOwnerName?: string
+  /** 取引先の所有者ID（共有設定で所有者本人への追加候補を除くため、I-13）。 */
+  ownerId?: string
+  /** 取引先の所有者の種別（User / Team）。 */
+  ownerKind?: 'User' | 'Team'
   ownerName?: string
+  /** Dataverse 上で非アクティブ（statecode !== 0）か。通知リンク等で閲覧専用にするため。 */
+  isInactive?: boolean
   registeredBy?: string
   registeredAt?: string
   aclVersion: number
@@ -93,7 +99,7 @@ function requireAclVersion(value: unknown): number {
   return version
 }
 
-function parseItem(value: unknown, index: number): PartnerDirectoryItem {
+function parseItem(value: unknown, index: number, allowInactive = false): PartnerDirectoryItem {
   if (!isRecord(value)) throw new PartnerDirectoryError(`取引先一覧の${index + 1}件目が不正です。`, 'invalid-response')
 
   const id = requireString(value.pl_partnerid, 'PartnerId')
@@ -102,7 +108,7 @@ function parseItem(value: unknown, index: number): PartnerDirectoryItem {
 
   // The server query filters active rows. Reject a contradictory response instead of
   // showing an inactive record as if the filter had been applied.
-  if (value.statecode !== undefined && value.statecode !== 0 && value.statecode !== '0') {
+  if (!allowInactive && value.statecode !== undefined && value.statecode !== 0 && value.statecode !== '0') {
     throw new PartnerDirectoryError(`取引先一覧の${index + 1}件目の状態が不正です。`, 'invalid-response')
   }
 
@@ -122,8 +128,13 @@ function parseItem(value: unknown, index: number): PartnerDirectoryItem {
     mainOwnerId: typeof value._pl_mainownerlookup_value === 'string' && isDataverseGuid(value._pl_mainownerlookup_value) ? value._pl_mainownerlookup_value.toLowerCase() : undefined,
     mainOwnerName: optionalString(value.pl_mainownerlookupname, '主担当')
       ?? optionalString(value[formattedMainOwnerName], '主担当'),
+    ownerId: typeof value._ownerid_value === 'string' && isDataverseGuid(value._ownerid_value) ? value._ownerid_value.toLowerCase() : undefined,
+    ownerKind: typeof value._ownerid_value === 'string' && isDataverseGuid(value._ownerid_value)
+      ? (value['_ownerid_value@Microsoft.Dynamics.CRM.lookuplogicalname'] === 'team' ? 'Team' : 'User')
+      : undefined,
     ownerName: optionalString(value.owneridname, '所有者')
       ?? optionalString(value[formattedOwnerName], '所有者'),
+    ...(value.statecode === 1 || value.statecode === '1' ? {isInactive: true} : {}),
     registeredBy: optionalString(value.pl_registeredbylookupname, '登録者')
       ?? optionalString(value[formattedRegisteredByName], '登録者')
       ?? optionalString(value.createdbyname, '登録者')
@@ -133,9 +144,9 @@ function parseItem(value: unknown, index: number): PartnerDirectoryItem {
   }
 }
 
-export function parsePartnerDirectory(data: unknown): PartnerDirectoryItem[] {
+export function parsePartnerDirectory(data: unknown, options?: {allowInactive?: boolean}): PartnerDirectoryItem[] {
   if (!Array.isArray(data)) throw new PartnerDirectoryError('取引先一覧の配列応答がありません。', 'invalid-response')
-  const partners = data.map(parseItem)
+  const partners = data.map((value, index) => parseItem(value, index, options?.allowInactive ?? false))
   const ids = new Set(partners.map(partner => partner.id))
   if (ids.size !== partners.length) throw new PartnerDirectoryError('取引先一覧に重複したIDがあります。', 'invalid-response')
   return partners

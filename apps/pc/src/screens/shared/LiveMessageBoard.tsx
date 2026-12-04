@@ -29,10 +29,11 @@ function formatBulletinPostDate(value: string) {
     : new Intl.DateTimeFormat('ja-JP', {dateStyle: 'short', timeStyle: 'short'}).format(date)
 }
 
-export function LiveMessageBoard({scope, writeAccess, retryWriteAccess, api = dataverseBulletinBoardApi}: {
+export function LiveMessageBoard({scope, writeAccess, retryWriteAccess, readOnlyMessage, api = dataverseBulletinBoardApi}: {
   scope: BulletinBoardScope
   writeAccess: RecordWriteAccess | 'checking'
   retryWriteAccess: () => void
+  readOnlyMessage?: string
   api?: BulletinBoardApi
 }) {
   const [state, setState] = useState<LiveBulletinBoardLoadState>({status: 'loading'})
@@ -117,7 +118,7 @@ export function LiveMessageBoard({scope, writeAccess, retryWriteAccess, api = da
       </VStack>
     </form> : <PermissionNotice
       message={writeAccess === 'checking' ? '掲示板に投稿できるか確認しています…'
-        : writeAccess === 'read-only' ? 'この掲示板は閲覧専用です。投稿が必要な場合は取引先の主担当に依頼してください。'
+        : writeAccess === 'read-only' ? (readOnlyMessage ?? 'この掲示板は閲覧専用です。投稿が必要な場合は取引先の主担当に依頼してください。')
           : '掲示板に投稿できるか確認できませんでした。'}
       onRetry={writeAccess === 'unknown' ? retryWriteAccess : undefined}
     />}
@@ -173,7 +174,7 @@ export function LiveMessageBoard({scope, writeAccess, retryWriteAccess, api = da
         <EmptyState
           isCompact
           icon={<MessageSquare size={24} aria-hidden="true" strokeWidth={1.8}/>}
-          title="投稿はありません。"
+          title="表示できる投稿はありません。"
         />
       )
     )}

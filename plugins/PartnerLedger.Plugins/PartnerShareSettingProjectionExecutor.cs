@@ -19,7 +19,11 @@ namespace PartnerLedger.Plugins
                     ? PartnerShareSettingContract.CompanyEditRequiredMessage
                     : plan.ContractError == PartnerShareSettingError.ApproverSelfGrant
                         ? PartnerShareSettingContract.ApproverSelfGrantMessage
-                        : "共有設定の投影計画が許可されていません: " + plan.Error);
+                        : plan.ContractError == PartnerShareSettingError.TargetIsPartnerOwner
+                            ? PartnerShareSettingContract.TargetIsPartnerOwnerMessage
+                            : plan.ContractError == PartnerShareSettingError.PartnerEnded
+                                ? PartnerShareSettingContract.PartnerEndedMessage
+                                : "共有設定の投影計画が許可されていません: " + plan.Error);
         }
 
         public static void Execute(

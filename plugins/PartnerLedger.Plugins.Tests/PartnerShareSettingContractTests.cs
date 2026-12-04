@@ -417,6 +417,74 @@ namespace PartnerLedger.Plugins.Tests
                 PartnerShareSettingContract.AuthorizeUpdate(PartnerSharePhase.Ready, Approver(), current, UserInput(userId: UserB, access: PartnerShareAccessLevel.Write, key: "protected-up")).Error);
         }
 
+        [Fact]
+        public void 取引先の所有者への共有の追加と変更は拒否する()
+        {
+            // I-13: 所有者への共有は Dataverse が RevokeAccess を拒否するため、新規追加・変更を止める。
+            var editor = Member(UserA, PartnerShareAccessLevel.Write);
+            Assert.Equal(PartnerShareSettingError.TargetIsPartnerOwner,
+                PartnerShareSettingContract.AuthorizeCreate(
+                    PartnerSharePhase.Ready,
+                    editor,
+                    UserInput(userId: UserB, access: PartnerShareAccessLevel.Write, key: "owner-create"),
+                    isTargetPartnerOwner: true).Error);
+
+            var existing = Record(Guid.NewGuid(), UserB, UserA, access: PartnerShareAccessLevel.Read);
+            Assert.Equal(PartnerShareSettingError.TargetIsPartnerOwner,
+                PartnerShareSettingContract.AuthorizeUpdate(
+                    PartnerSharePhase.Ready,
+                    editor,
+                    existing,
+                    UserInput(userId: UserB, access: PartnerShareAccessLevel.Write, key: "owner-update"),
+                    isTargetPartnerOwner: true).Error);
+        }
+
+        [Fact]
+        public void 取引先の所有者への既存共有の取消は許可する()
+        {
+            var editor = Member(UserA, PartnerShareAccessLevel.Write);
+            var existing = Record(Guid.NewGuid(), UserB, UserA, access: PartnerShareAccessLevel.Read);
+            Assert.True(PartnerShareSettingContract.AuthorizeRevoke(
+                PartnerSharePhase.Ready,
+                editor,
+                existing,
+                new[] { existing }).IsAllowed);
+        }
+
+        [Fact]
+        public void 取引終了した取引先では共有の追加と変更を拒否する()
+        {
+            var editor = Member(UserA, PartnerShareAccessLevel.Write);
+            Assert.Equal(PartnerShareSettingError.PartnerEnded,
+                PartnerShareSettingContract.AuthorizeCreate(
+                    PartnerSharePhase.Ready,
+                    editor,
+                    UserInput(userId: UserB, access: PartnerShareAccessLevel.Read, key: "ended-create"),
+                    isPartnerEnded: true).Error);
+
+            var existing = Record(Guid.NewGuid(), UserB, UserA, access: PartnerShareAccessLevel.Read);
+            Assert.Equal(PartnerShareSettingError.PartnerEnded,
+                PartnerShareSettingContract.AuthorizeUpdate(
+                    PartnerSharePhase.Ready,
+                    editor,
+                    existing,
+                    UserInput(userId: UserB, access: PartnerShareAccessLevel.Write, key: "ended-update"),
+                    isPartnerEnded: true).Error);
+        }
+
+        [Fact]
+        public void 所有者判定は種別とIDの両方が一致するときだけ真になる()
+        {
+            var ctx = new PartnerShareSettingRepository.PartnerContext
+            {
+                Phase = PartnerSharePhase.Ready,
+                Owner = new Microsoft.Xrm.Sdk.EntityReference("team", TeamA),
+            };
+            Assert.True(ctx.IsOwner(PartnerSharePrincipalKind.Team, TeamA));
+            Assert.False(ctx.IsOwner(PartnerSharePrincipalKind.User, TeamA));
+            Assert.False(ctx.IsOwner(PartnerSharePrincipalKind.Team, UserA));
+        }
+
         private static PartnerShareCaller Member(Guid userId, PartnerShareAccessLevel? access)
             => new PartnerShareCaller { UserId = userId, EffectiveAccess = access };
     }

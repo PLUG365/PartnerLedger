@@ -9,7 +9,7 @@ import type { ThemePreference } from './theme'
 export type HeaderUser = {fullName?: string; userPrincipalName?: string}
 
 /** 取引先・担当者をまとめて探し、選ぶと詳細を開く。一覧を読み込み済みのデータだけで検索する。 */
-export function HeaderSearch({search, onOpen, loading}: {search: (query: string) => HeaderSearchResult[]; onOpen: (result: HeaderSearchResult) => void; loading?: boolean}) {
+export function HeaderSearch({search, onOpen, loading, loadFailed}: {search: (query: string) => HeaderSearchResult[]; onOpen: (result: HeaderSearchResult) => void; loading?: boolean; loadFailed?: boolean}) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [highlighted, setHighlighted] = useState(0)
@@ -38,7 +38,7 @@ export function HeaderSearch({search, onOpen, loading}: {search: (query: string)
       {results.length ? results.map((result, index) => <button id={`${listboxId}-${index}`} key={`${result.kind}-${result.id}`} type="button" role="option" aria-selected={index === highlighted} className={index === highlighted ? 'is-highlighted' : ''} onMouseDown={event => event.preventDefault()} onMouseEnter={() => setHighlighted(index)} onClick={() => choose(result)}>
         <span className="header-search-kind">{result.kind === 'partner' ? <Building2 aria-hidden="true" strokeWidth={1.8}/> : <User aria-hidden="true" strokeWidth={1.8}/>}</span>
         <span><b>{result.title}</b><small>{result.detail}</small></span>
-      </button>) : <p className="header-search-empty" role="status">{loading ? '一覧を読み込んでいます…' : '該当する取引先・担当者がありません。'}</p>}
+      </button>) : <p className="header-search-empty" role="status">{loading ? '一覧を読み込んでいます…' : loadFailed ? '一覧を読み込めなかったため検索できません。' : '該当する取引先・担当者がありません（取引終了した取引先はアーカイブにあります）。'}</p>}
     </div>}
   </div>
 }

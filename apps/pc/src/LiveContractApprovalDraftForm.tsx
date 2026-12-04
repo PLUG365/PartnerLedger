@@ -101,9 +101,12 @@ export function LiveContractApprovalDraftForm({partner, contract, api, onCancel,
         const matches = await listOpenApprovalRequests('contract.update', partner.id, contract.id).catch(() => [])
         const original = error.original
         if (matches.length === 1 || (original instanceof StandardApprovalWriteError && original.code === 'existing-request')) {
-          setRequestId(matches.length === 1 ? matches[0].id : undefined)
+          const foundId = matches.length === 1 ? matches[0].id : undefined
+          setRequestId(foundId)
           setExistingRequest(true)
-          setMessage('同じ契約の申請がすでに進行中です。承認申請で状態を確認してください。')
+          setMessage(foundId
+            ? '同じ契約の申請がすでに進行中です。承認申請で状態を確認してください。'
+            : '同じ契約の申請がすでに進行中です（他の利用者の申請の可能性があります）。閲覧できない場合は、管理者または承認者に確認を依頼してください。')
         } else setMessage(original instanceof ContractApprovalDraftError || original instanceof StandardApprovalWriteError ? original.message : error.message)
       } else {
         setMessage(error instanceof ContractApprovalDraftError || error instanceof StandardApprovalWriteError
@@ -139,7 +142,7 @@ export function LiveContractApprovalDraftForm({partner, contract, api, onCancel,
         <Divider/>
         <HStack hAlign="end" gap={2} wrap="wrap">
           <Button label="契約一覧へ戻る" variant="secondary" onClick={onCancel} isDisabled={status === 'saving'}/>
-          {onOpenApproval && (requestId || existingRequest || submissionUncertain) && <Button label="承認申請を開く" type="button" variant="secondary" onClick={() => onOpenApproval(requestId)} isDisabled={status === 'saving'}/>}
+          {onOpenApproval && (requestId || submissionUncertain) && <Button label="承認申請を開く" type="button" variant="secondary" onClick={() => onOpenApproval(requestId)} isDisabled={status === 'saving'}/>}
           {!locked && <Button label="下書きに保存" type="button" variant="secondary" onClick={() => void save(false)}/>}
           <Button label={status === 'saving' ? '保存中…' : status === 'saved' ? (submitted ? '申請済み' : '下書き保存済み') : '申請する'} type="submit" variant="primary" isDisabled={locked} isLoading={status === 'saving'}/>
         </HStack>

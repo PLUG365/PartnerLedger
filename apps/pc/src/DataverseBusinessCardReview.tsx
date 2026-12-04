@@ -421,7 +421,7 @@ function FormalRegistrationForm({
       <HStack gap={2} vAlign="center" wrap="wrap">
         {searchStatus === 'ready' && (
           <Text type="supporting" color="secondary">
-            見られる取引先に同じ会社は見つかりませんでした。新しい取引先として登録します。
+            自分が閲覧できる取引先に同じ会社は見つかりませんでした。新しい取引先として登録します（閲覧できない取引先と完全に同じ会社名の場合は登録時に停止します）。
           </Text>
         )}
         <Button

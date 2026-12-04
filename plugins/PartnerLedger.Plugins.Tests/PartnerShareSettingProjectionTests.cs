@@ -239,6 +239,51 @@ namespace PartnerLedger.Plugins.Tests
             Assert.Equal(PartnerShareProjectionError.DirectShareStateRequired, plan.Error);
         }
 
+        [Fact]
+        public void 取引先の所有者への共有の追加と変更は計画で拒否する()
+        {
+            var createPlan = PartnerShareSettingProjection.PlanCreate(
+                PartnerSharePhase.Ready,
+                Member(PartnerShareAccessLevel.Write),
+                Input(UserId, PartnerShareAccessLevel.Read, "owner-create"),
+                Array.Empty<PartnerShareSettingRecord>(),
+                Direct(AccessRights.None),
+                isTargetPartnerOwner: true);
+            Assert.False(createPlan.IsAllowed);
+            Assert.Equal(PartnerShareProjectionError.ContractDenied, createPlan.Error);
+            Assert.Equal(PartnerShareSettingError.TargetIsPartnerOwner, createPlan.ContractError);
+
+            var current = Record(Guid.NewGuid(), UserId, ApproverId, PartnerShareAccessLevel.Read, "owner-existing");
+            var updatePlan = PartnerShareSettingProjection.PlanUpdate(
+                PartnerSharePhase.Ready,
+                Member(PartnerShareAccessLevel.Write),
+                current,
+                Input(UserId, PartnerShareAccessLevel.Write, "owner-update"),
+                new[] { current },
+                Direct(AccessRights.ReadAccess),
+                isTargetPartnerOwner: true);
+            Assert.False(updatePlan.IsAllowed);
+            Assert.Equal(PartnerShareProjectionError.ContractDenied, updatePlan.Error);
+            Assert.Equal(PartnerShareSettingError.TargetIsPartnerOwner, updatePlan.ContractError);
+        }
+
+        [Fact]
+        public void 取引先の所有者への既存共有を取り消すときはRevokeAccessを呼ばず行だけ取り消す()
+        {
+            // I-13: Dataverse は所有者への RevokeAccess を拒否するため、共有設定行だけ取消済みにする。
+            var current = Record(Guid.NewGuid(), UserId, ApproverId, PartnerShareAccessLevel.Write, "owner-existing");
+            var plan = PartnerShareSettingProjection.PlanRevoke(
+                PartnerSharePhase.Ready,
+                Member(PartnerShareAccessLevel.Write),
+                current,
+                new[] { current },
+                Direct(AccessRights.ReadAccess | AccessRights.WriteAccess, PartnerShareDirectShareProvenance.UntrackedOrExternal),
+                isTargetPartnerOwner: true);
+
+            Assert.True(plan.IsAllowed);
+            Assert.Equal(PartnerShareProjectionOperation.None, plan.Operation);
+        }
+
         private static PartnerShareCaller Approver()
             => new PartnerShareCaller { UserId = ApproverId, IsApprover = true };
 

@@ -48,6 +48,23 @@ export async function getActivePartner(partnerId: string): Promise<PartnerDirect
   return partners[0]
 }
 
+/**
+ * アーカイブからの閲覧専用表示や、通知リンクの個別取得で使う（I-07・I-09）。
+ * 終了・無効の取引先も、Dataverse の閲覧権限があれば返す。
+ */
+export async function getPartnerById(partnerId: string): Promise<PartnerDirectoryItem> {
+  if (!isDataverseGuid(partnerId)) throw new Error('取引先の指定が不正です。')
+  const result = await Pl_partnersService.getAll({
+    select: partnerDirectorySelect,
+    filter: `pl_partnerid eq ${partnerId}`,
+    top: 2,
+  })
+  if (!result.success) throw new Error('取引先を読み込めませんでした。')
+  const partners = parsePartnerDirectory(result.data ?? [], {allowInactive: true})
+  if (partners.length !== 1) throw new Error('取引先が見つからないか、閲覧できる権限がありません。')
+  return partners[0]
+}
+
 export async function getEndedPartnerForReopen(partnerId: string): Promise<PartnerDirectoryItem> {
   const partner = await getActivePartner(partnerId)
   if (partner.tradingStatus !== '終了') throw new Error('この取引先はすでに取引が再開されています。アーカイブを再読み込みしてください。')

@@ -80,7 +80,7 @@ export type ArchiveDirectoryApi = {
 export type ArchiveDirectoryLoadState =
   | {status: 'idle'}
   | {status: 'loading'}
-  | {status: 'ready'; partners: ArchivePartnerItem[]; contacts: ArchiveContactItem[]; deletedContacts?: DeletedContactItem[]}
+  | {status: 'ready'; partners: ArchivePartnerItem[]; contacts: ArchiveContactItem[]; deletedContacts?: DeletedContactItem[]; partialWarning?: string}
   | {status: 'error'; message: string}
 
 export class ArchiveDirectoryError extends Error {
