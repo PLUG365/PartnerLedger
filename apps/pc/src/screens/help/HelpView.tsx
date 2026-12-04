@@ -15,14 +15,14 @@ import {PersonName} from '../shared/PersonName'
 // ヘルプ画面（2026-11-29、利用者の依頼）。正本は docs/user-manual.md と docs/import-guide.md。
 // 文章を減らし、流れ図・表・状態の色で見せる。図は外部の画像を使わず、部品と CSS で描く。
 
-type SectionId = 'basics' | 'sharing' | 'contracts' | 'board' | 'roles' | 'change' | 'requests' | 'import'
+type SectionId = 'basics' | 'roles' | 'sharing' | 'contracts' | 'board' | 'change' | 'requests' | 'import'
 
 const sections: {id: SectionId; title: string; summary: string}[] = [
   {id: 'basics', title: '基本の使い方', summary: '登録から探す・変える・片付けるまで'},
-  {id: 'sharing', title: '取引先の共有', summary: '誰が共有できるか、閲覧と編集の違い'},
+  {id: 'roles', title: '承認者と管理者', summary: '今の担当と、役割ごとにできること'},
+  {id: 'sharing', title: '取引先の共有', summary: '閲覧と編集の違い、連動範囲と注意点'},
   {id: 'contracts', title: '契約と期限', summary: '登録・更新・終了の判断と、3つの期限'},
   {id: 'board', title: '掲示板と通知メール', summary: '連絡事項の書き込みと、毎朝のお知らせ'},
-  {id: 'roles', title: '承認者と管理者', summary: '今の担当と、役割ごとにできること'},
   {id: 'change', title: '承認者・管理者の変え方', summary: 'どこで・何をするか'},
   {id: 'requests', title: '申請の流れ', summary: '下書きから反映まで'},
   {id: 'import', title: 'インポート後にやること', summary: '導入する管理者向けのチェックリスト'},
@@ -34,7 +34,7 @@ const basicMenus: {menu: string; icon: NavIconName; text: string}[] = [
   {menu: '新規登録', icon: 'add', text: '取引先・担当者・名刺の登録'},
   {menu: '取引先リスト', icon: 'building', text: '取引中の会社と詳細'},
   {menu: '担当者リスト', icon: 'users', text: '在籍・休職中の人と詳細'},
-  {menu: 'アーカイブ', icon: 'archive', text: '取引を終えた会社、退職した人。ここから再開・在籍に戻す'},
+  {menu: 'アーカイブ', icon: 'archive', text: '取引を終えた会社（閲覧専用で詳細を確認・再開）、退職した人（在籍に戻す）'},
   {menu: '設定', icon: 'settings', text: '承認が必要な変更と契約種類。変更できるのは管理者だけ'},
 ]
 
@@ -99,23 +99,71 @@ function BasicsSection() {
   </Section>
 }
 
+const sharingCapabilityRows: {task: string; read: boolean; write: boolean}[] = [
+  {task: '取引先・担当者・契約・掲示板を見る', read: true, write: true},
+  {task: '取引先や契約を編集・変更申請する', read: false, write: true},
+  {task: '担当者（名刺を含む）・契約を追加する', read: false, write: true},
+  {task: '掲示板に書き込む', read: false, write: true},
+  {task: '共有を追加・変更・取消する', read: false, write: true},
+]
+
 function SharingSection() {
-  return <Section id="sharing" number={2} title="取引先の共有">
-    <Text as="p">「取引先リスト」で会社の詳細を開き、「共有設定」を選びます。個人やグループを検索して選び、「閲覧」か「編集」で追加します。</Text>
-    <table className="help-table help-table-sharing">
-      <caption className="sr-only">取引先の共有を設定できる人</caption>
-      <thead><tr><th scope="col">この取引先での立場</th><th scope="col">できること</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">編集できる人（登録者・主担当など）</th><td>閲覧・編集の共有を追加、変更、取消できます。</td></tr>
-        <tr><th scope="row">閲覧だけの人</th><td>共有設定を参照できます。追加・変更・取消には、対象の取引先の編集権限か、承認者（PL 承認）のロールが必要です。共有が必要なときは主担当に依頼してください。</td></tr>
-        <tr><th scope="row">承認者（PL 承認を持つ人）</th><td>どの取引先でも、閲覧・編集の共有を追加、変更、取消できます。ただし、編集できない取引先で、自分自身や自分が入っているチームに共有を付けることはできません。</td></tr>
-      </tbody>
-    </table>
-    <Text as="p">個人への直接共有でも、グループ経由でも、この取引先で自分が持つ権限で決まります。編集の共有が必要なときは、この取引先を編集できる人か承認者に頼んでください。</Text>
-    <Text as="p">手入力や名刺から既存の取引先に担当者を追加するには、その会社の編集権限と、担当者を登録して会社に紐づける権限が必要です。名刺の読み取り結果は「処理待ち」から確認できます。登録の権限が不足している場合は、主担当かシステム管理者に確認してください。</Text>
-    <Text as="p">登録時に、登録者と別の主担当には編集が自動で付きます（承認者はロールですべての取引先を見られるので、承認者への共有は付けません）。「初期設定」（以前の版で承認グループへ付いた共有。管理者が移行で外します）や「外部で設定」と表示された共有は、この画面では変更・取消できません。</Text>
-    <Text as="p">変更申請には対象の取引先や契約の編集権限が必要です。掲示板も、対象の取引先や担当者が閲覧のみの場合は読むだけです。</Text>
-    <Text as="p">主担当を変えると、新しい主担当に編集の共有が付きます。前の主担当の共有は残るので、引き継ぎ時に見直してください。担当者・契約・掲示板は、取引先の共有に合わせて見られます（閲覧なら見るだけ、編集なら変更もできます）。</Text>
+  return <Section id="sharing" number={3} title="取引先の共有">
+    <FlowDiagram label="共有の手順" steps={[
+      {title: '取引先を開く', detail: '取引先リストから詳細へ', tone: 'accent'},
+      {title: '共有設定タブ', detail: '現在の共有先を確認'},
+      {title: '相手を選ぶ', detail: '個人またはグループを検索'},
+      {title: '閲覧／編集で追加', detail: '担当者・契約・掲示板も連動', tone: 'success'},
+    ]}/>
+    <Heading level={3}>「閲覧」と「編集」の違い（担当者・契約・掲示板も連動します）</Heading>
+    <div className="table-scroll">
+      <table className="help-table help-table-sharing">
+        <caption className="sr-only">閲覧共有と編集共有でできることの違い</caption>
+        <thead><tr>
+          <th scope="col">できること</th>
+          <th scope="col">閲覧</th>
+          <th scope="col">編集</th>
+        </tr></thead>
+        <tbody>
+          {sharingCapabilityRows.map(row => <tr key={row.task}>
+            <th scope="row">{row.task}</th>
+            <td><Mark on={row.read} role="閲覧"/></td>
+            <td><Mark on={row.write} role="編集"/></td>
+          </tr>)}
+        </tbody>
+      </table>
+    </div>
+    <Text type="supporting" color="secondary">個人への直接共有でも、グループ経由でも、この取引先で自分が持つ権限で決まります。編集が必要なときは、この取引先の主担当か承認者に依頼してください。</Text>
+    <div className="help-grid help-grid-2">
+      <Card variant="muted" padding={4}>
+        <VStack gap={2}>
+          <Heading level={3}>自動で付く共有と引き継ぎ</Heading>
+          <ul className="help-people">
+            <li><Text><b>新規登録時</b>：登録者と別の主担当には「編集」が自動で付きます（承認者はロールで全件見られるため共有は付きません）。</Text></li>
+            <li><Text><b>主担当の交代</b>：新しい主担当に「編集」が付きます。<b>前の主担当の共有はそのまま残る</b>ので、不要なら引き継ぎ時に取り消してください。</Text></li>
+          </ul>
+        </VStack>
+      </Card>
+      <Card variant="muted" padding={4}>
+        <VStack gap={2}>
+          <Heading level={3}>承認者の例外と、変えられない行</Heading>
+          <ul className="help-people">
+            <li><Text><b>承認者（PL 承認）の例外</b>：編集できない取引先でも、他の人への共有を追加・変更・取消できます。ただし<b>自分自身や自分のいるチームへの付与はできません</b>。</Text></li>
+            <li><Text><b>変えられない行</b>：「初期設定」「外部で設定」の行はアプリから変更・取消できません。また、取引先の所有者本人には全権限があるため共有の追加は不要です。</Text></li>
+          </ul>
+        </VStack>
+      </Card>
+    </div>
+    <Banner
+      status="info"
+      title="「ロール」と「取引先の共有」は別です"
+      description="「PL 利用者」を持っていても、共有されていない取引先は一覧に出ません。また、取引を終了した取引先はアーカイブから閲覧専用で開けますが、編集・追加・共有変更は「取引を再開」してから行います。"
+    />
+    <Banner
+      status="info"
+      title="既存の取引先に担当者や契約を追加できないとき"
+      description="その会社の「編集」権限に加えて、会社へ紐づける権限（同じ部署など）が必要です。名刺の読み取り結果は「処理待ち」から再開できるため、権限が足りないときは主担当か管理者に相談してください。"
+    />
   </Section>
 }
 
@@ -126,7 +174,7 @@ const contractDeadlines: {field: string; meaning: string; mail: string}[] = [
 ]
 
 function ContractsSection() {
-  return <Section id="contracts" number={3} title="契約と期限">
+  return <Section id="contracts" number={4} title="契約と期限">
     <Text as="p">「取引先リスト」で会社の詳細を開き、「契約・期限」を選びます。その会社で自分が見られる契約が並びます。</Text>
     <FlowDiagram label="契約の流れ" steps={[
       {title: '契約を登録', detail: '契約名・種類・3つの期限', tone: 'accent'},
@@ -164,7 +212,7 @@ function ContractsSection() {
 }
 
 function BoardSection() {
-  return <Section id="board" number={4} title="掲示板と通知メール">
+  return <Section id="board" number={5} title="掲示板と通知メール">
     <Heading level={3}>掲示板</Heading>
     <Text as="p">取引先と担当者の詳細にある「掲示板」タブで、連絡事項を残せます。1回200文字までです。</Text>
     <Text as="p">書き込めるのは、その取引先や担当者を編集できる人です。閲覧だけの人は読むことができます。</Text>
@@ -227,7 +275,7 @@ function Mark({on, role}: {on: boolean; role: string}) {
 function RolesSection({peopleApi}: {peopleApi?: PeopleApi}) {
   const approvers = usePeople<PersonSummary[]>(peopleApi?.listApprovers)
   const admins = usePeople<PersonSummary[]>(peopleApi?.listAdministrators)
-  return <Section id="roles" number={5} title="承認者と管理者">
+  return <Section id="roles" number={2} title="承認者と管理者">
     <Heading level={3}>3つのセキュリティロール</Heading>
     <div className="table-scroll">
       <table className="help-table help-table-roles">
@@ -417,10 +465,10 @@ export function HelpView({peopleApi, initialSection}: {peopleApi?: PeopleApi; in
       </VStack>
     </Card>
     <BasicsSection/>
+    <RolesSection peopleApi={peopleApi}/>
     <SharingSection/>
     <ContractsSection/>
     <BoardSection/>
-    <RolesSection peopleApi={peopleApi}/>
     <ChangeSection/>
     <RequestsSection/>
     <ImportSection/>

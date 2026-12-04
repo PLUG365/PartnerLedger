@@ -20,11 +20,19 @@ import * as dataverseRecordAccess from './dataverseRecordAccess'
 afterEach(() => vi.restoreAllMocks())
 
 describe('ヘルプ画面', () => {
-  it('6つの節と目次を出し、内部の用語を出さない', () => {
+  it('8つの節と目次を指定順に出し、内部の用語を出さない', () => {
     const html = renderToStaticMarkup(<HelpView/>)
-    for (const text of ['基本の使い方', '取引先の共有', '承認者と管理者', '承認者・管理者の変え方', '申請の流れ', 'インポート後にやること', 'ヘルプの目次', 'PL システム管理', '反映失敗']) expect(html).toContain(text)
-    expect(html).toContain('共有設定を参照できます。追加・変更・取消には、対象の取引先の編集権限か、承認者（PL 承認）のロールが必要です。')
-    expect(html).toContain('掲示板も、対象の取引先や担当者が閲覧のみの場合は読むだけです。')
+    const orderedHeadings = ['基本の使い方', '承認者と管理者', '取引先の共有', '契約と期限', '掲示板と通知メール', '承認者・管理者の変え方', '申請の流れ', 'インポート後にやること']
+    for (const text of [...orderedHeadings, 'ヘルプの目次', 'PL システム管理', '反映失敗']) expect(html).toContain(text)
+    let cursor = -1
+    for (const id of ['help-basics', 'help-roles', 'help-sharing', 'help-contracts', 'help-board', 'help-change', 'help-requests', 'help-import']) {
+      const pos = html.indexOf(`id="${id}"`)
+      expect(pos).toBeGreaterThan(cursor)
+      cursor = pos
+    }
+    expect(html).toContain('「閲覧」と「編集」の違い')
+    expect(html).toContain('「ロール」と「取引先の共有」は別です')
+    expect(html).toContain('自分自身や自分のいるチームへの付与はできません')
     for (const name of ['PL 利用者', 'PL 承認', 'PL システム管理']) expect(html).toContain(name)
     expect(html).not.toContain('PL システム保守')
     expect(html).not.toContain('`')
