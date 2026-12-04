@@ -116,6 +116,7 @@ namespace PartnerLedger.Plugins
             => error switch
             {
                 PartnerMainOwnerChangeError.SameAsCurrent => "主担当はすでにその人です。",
+                PartnerMainOwnerChangeError.UserNotAppUser => "主担当に選んだ人は PartnerLedger の利用者ではありません（PL 利用者のロールが無い、など）。主担当には PartnerLedger を使える人を選んでください。",
                 PartnerMainOwnerChangeError.ShareCannotBeArranged => "新しい主担当の共有を整えられないため、主担当を変えられません。共有設定を確認してください。",
                 PartnerMainOwnerChangeError.RowOwnerUnavailable => "取引先の登録者も新しい主担当も共有設定を使える状態でない（PartnerLedgerのロールが無い、など）ため、主担当を変えられません。新しい主担当にロールを割り当ててください。",
                 _ => "主担当に選んだユーザーには共有できません（無効なユーザーや、Microsoftのサポート用アカウントなど）。主担当には通常の利用者を選んでください。",

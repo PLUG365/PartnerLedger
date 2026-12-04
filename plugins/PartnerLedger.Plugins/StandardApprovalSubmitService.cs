@@ -42,6 +42,8 @@ namespace PartnerLedger.Plugins
         VersionNumberInvalid,
         /// <summary>新しい主担当が通常の有効な利用者でない（2026-09-29）。</summary>
         MainOwnerUnavailable,
+        /// <summary>主担当にする人が PartnerLedger の利用者でない（2026-12-04）。</summary>
+        MainOwnerNotAppUser,
         /// <summary>新しい主担当が今の主担当と同じ（2026-09-29）。</summary>
         MainOwnerUnchanged,
     }
@@ -308,6 +310,8 @@ namespace PartnerLedger.Plugins
                     return StandardApprovalSubmitResult.Failure(requestId, StandardApprovalSubmitError.MainOwnerUnchanged);
                 if (!PartnerMainOwnerChange.IsShareableUser(service, newMainOwnerId))
                     return StandardApprovalSubmitResult.Failure(requestId, StandardApprovalSubmitError.MainOwnerUnavailable);
+                if (!PartnerMainOwnerChange.IsPartnerLedgerUser(service, newMainOwnerId))
+                    return StandardApprovalSubmitResult.Failure(requestId, StandardApprovalSubmitError.MainOwnerNotAppUser);
             }
             // 反映時の衝突判定に使う、変更する項目だけの提出時点の値の指紋（設計A）。
             var targetBaseline = ApprovalTargetBaseline.Compute(

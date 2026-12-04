@@ -14,6 +14,8 @@ namespace PartnerLedger.Plugins
         UserNotShareable,
         /// <summary>今の主担当と同じ人。</summary>
         SameAsCurrent,
+        /// <summary>PartnerLedger の利用者でない（取引先と契約を書ける権限が無い。PL 利用者のロールが無い、など。2026-12-04）。</summary>
+        UserNotAppUser,
         /// <summary>既存の共有を縮めずに編集の共有を整えられない（投影の計画が保留・拒否）。</summary>
         ShareCannotBeArranged,
         /// <summary>新しく作る行の所有者にできる人がいない（登録者も新しい主担当も共有設定を読めない）。</summary>
@@ -42,6 +44,7 @@ namespace PartnerLedger.Plugins
     {
         public const string RequestKeyPrefix = "PartnerLedger-MainOwner-";
         public const string ShareSettingReadPrivilege = "prvReadpl_PartnerShareSetting";
+        public const string NotAppUserMessage = "主担当に選んだ人は PartnerLedger の利用者ではありません（PL 利用者のロールが無い、など）。主担当には PartnerLedger を使える人を選んでください。";
 
         /// <summary>
         /// 主担当にできる通常の有効な利用者か（アクセスモード0・無効でない・アプリケーションユーザーでない）。
@@ -77,15 +80,29 @@ namespace PartnerLedger.Plugins
             return service.RetrieveMultiple(query).Entities.FirstOrDefault();
         }
 
+        /// <summary>
+        /// PartnerLedger の利用者として主担当にできるか（2026-12-04 利用者決定：主担当の候補は PL 利用者を持つ人だけ）。
+        /// 取引先と契約の両方を書ける権限（深さは問わない。チーム経由のロールも含む）を持つかで判定する。
+        /// </summary>
+        public static bool IsPartnerLedgerUser(IOrganizationService service, Guid userId)
+        {
+            if (service == null) throw new ArgumentNullException(nameof(service));
+            if (userId == Guid.Empty) return false;
+            return HasPrivilege(service, userId, "prvWritepl_Partner") && HasPrivilege(service, userId, "prvWritepl_Contract");
+        }
+
         /// <summary>共有設定の行の所有者にできるか。行を読めない人を所有者にすると、Dataverseは作成を拒否する（2026-09-29 開発環境で確認：Read Privilege Check For Owner failed）。</summary>
         public static bool CanOwnShareSettingRow(IOrganizationService service, Guid userId)
+            => HasPrivilege(service, userId, ShareSettingReadPrivilege);
+
+        private static bool HasPrivilege(IOrganizationService service, Guid userId, string privilegeName)
         {
             if (service == null) throw new ArgumentNullException(nameof(service));
             // チーム経由のロールも含めて調べる（RetrieveUserPrivilegesはチーム経由の深さを正しく返さないため使わない）。
             var response = (RetrieveUserPrivilegeByPrivilegeNameResponse)service.Execute(new RetrieveUserPrivilegeByPrivilegeNameRequest
             {
                 UserId = userId,
-                PrivilegeName = ShareSettingReadPrivilege,
+                PrivilegeName = privilegeName,
             });
             return response.RolePrivileges != null && response.RolePrivileges.Length > 0;
         }
@@ -110,6 +127,7 @@ namespace PartnerLedger.Plugins
             var current = partner.GetAttributeValue<EntityReference>(PartnerStandardCreateContract.MainOwnerAttribute);
             if (current != null && current.Id == newMainOwnerId) return Fail(plan, PartnerMainOwnerChangeError.SameAsCurrent);
             if (!IsShareableUser(service, newMainOwnerId)) return Fail(plan, PartnerMainOwnerChangeError.UserNotShareable);
+            if (!IsPartnerLedgerUser(service, newMainOwnerId)) return Fail(plan, PartnerMainOwnerChangeError.UserNotAppUser);
 
             // 取引先の所有者なら共有は要らない。ロール・チーム経由で編集できる人には行を作る（監査M-1・2026-09-29ユーザー決定）。
             var partnerOwner = partner.GetAttributeValue<EntityReference>("ownerid");

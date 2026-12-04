@@ -422,6 +422,17 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
+        public void 新しい主担当がPartnerLedgerの利用者でなくなっていたら_何も書かずに反映失敗にする()
+        {
+            var service = SeedMainOwnerApply();
+            service.UserHasPrivilege = (userId, privilege) => !(userId == NewMainOwnerId && (privilege == "prvWritepl_Partner" || privilege == "prvWritepl_Contract"));
+
+            var result = ApprovalReflectionApplyService.ApplyStandardApproved(service, ApprovalLinkId, RequesterId, DateTime.UtcNow);
+
+            AssertReflectionFailureRecorded(service, result, ApprovalReflectionApplyError.MainOwnerNotAppUser, "現行会社");
+        }
+
+        [Fact]
         public void 今と同じ主担当への変更は_何も書かずに反映失敗にする()
         {
             var service = SeedMainOwnerApply(newOwner: CurrentMainOwnerId);
@@ -466,7 +477,7 @@ namespace PartnerLedger.Plugins.Tests
         {
             // 監査H-1。登録者も新しい主担当も共有設定を読めない。最初の書き込みの前に決める。
             var service = SeedMainOwnerApply();
-            service.UserHasPrivilege = (_, _) => false;
+            service.UserHasPrivilege = (_, privilege) => privilege != "prvReadpl_PartnerShareSetting";  // 共有設定を読めないだけ
 
             var result = ApprovalReflectionApplyService.ApplyStandardApproved(service, ApprovalLinkId, RequesterId, DateTime.UtcNow);
 

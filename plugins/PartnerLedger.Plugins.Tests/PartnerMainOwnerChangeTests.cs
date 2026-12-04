@@ -141,7 +141,7 @@ namespace PartnerLedger.Plugins.Tests
         {
             // 異動でロールを外された登録者。行の所有者にするとDataverseが作成を拒否する（2026-09-29 開発環境で確認）。
             var service = SeededService();
-            service.UserHasPrivilege = (userId, _) => userId != PartnerOwnerId;
+            service.UserHasPrivilege = (userId, privilege) => userId != PartnerOwnerId || privilege != "prvReadpl_PartnerShareSetting";
 
             var plan = Plan(service);
             Assert.Equal(PartnerMainOwnerChangeError.None, plan.Error);
@@ -155,7 +155,7 @@ namespace PartnerLedger.Plugins.Tests
         public void 登録者も新しい主担当も共有設定を読めなければ_何も書かずに拒否する()
         {
             var service = SeededService();
-            service.UserHasPrivilege = (_, _) => false;
+            service.UserHasPrivilege = (_, privilege) => privilege != "prvReadpl_PartnerShareSetting";  // 共有設定を読めないだけ（PartnerLedger の利用者ではある）
 
             var plan = Plan(service);
 
@@ -168,7 +168,7 @@ namespace PartnerLedger.Plugins.Tests
         public void 閲覧の行を上げるだけなら_登録者が使えなくても行の所有者は変えない()
         {
             var service = SeededService();
-            service.UserHasPrivilege = (_, _) => false;
+            service.UserHasPrivilege = (_, privilege) => privilege != "prvReadpl_PartnerShareSetting";  // 共有設定を読めないだけ（PartnerLedger の利用者ではある）
             SeedUserRow(service, PartnerShareAccessLevel.Read, managed: true);
             service.RetrievedSharedPrincipalAccesses = new[] { UserShare(AccessRights.ReadAccess) };
 
@@ -244,6 +244,38 @@ namespace PartnerLedger.Plugins.Tests
             if (application) user["applicationid"] = Guid.NewGuid();
 
             Assert.Equal(PartnerMainOwnerChangeError.UserNotShareable, Plan(service).Error);
+        }
+
+        [Theory]
+        [InlineData("prvWritepl_Partner")]
+        [InlineData("prvWritepl_Contract")]
+        public void 取引先か契約の書き込み権限が片方でも無い人は_主担当にできない(string missingPrivilege)
+        {
+            var service = SeededService();
+            service.UserHasPrivilege = (userId, privilege) => !(userId == NewMainOwnerId && privilege == missingPrivilege);
+
+            var plan = Plan(service);
+            Assert.Equal(PartnerMainOwnerChangeError.UserNotAppUser, plan.Error);
+            Assert.Empty(ExecuteOrNothing(service, plan));
+        }
+
+        private static System.Collections.Generic.List<OrganizationRequest> ExecuteOrNothing(FakeOrganizationService service, PartnerMainOwnerChangePlan plan)
+        {
+            var before = service.ExecutedRequests.Count;
+            try { PartnerMainOwnerChange.Execute(service, plan); } catch (InvalidPluginExecutionException) { }
+            return service.ExecutedRequests.Skip(before).ToList();
+        }
+
+        [Fact]
+        public void PartnerLedgerの利用者でない人を主担当にする変更は_何も書かずに拒否する()
+        {
+            // 2026-12-04 利用者決定：主担当の候補は PL 利用者を持つ人だけ（取引先と契約を書ける人）。
+            var service = SeededService();
+            service.UserHasPrivilege = (userId, privilege) => !(userId == NewMainOwnerId && (privilege == "prvWritepl_Partner" || privilege == "prvWritepl_Contract"));
+
+            var plan = Plan(service);
+            Assert.Equal(PartnerMainOwnerChangeError.UserNotAppUser, plan.Error);
+            Assert.Null(plan.RowToCreate);
         }
 
         [Fact]

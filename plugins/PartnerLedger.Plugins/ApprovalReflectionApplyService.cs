@@ -27,6 +27,7 @@ namespace PartnerLedger.Plugins
         public const string MainOwnerUnchanged = "main-owner-unchanged";
         public const string MainOwnerShareUnavailable = "main-owner-share-unavailable";
         public const string MainOwnerRowOwnerUnavailable = "main-owner-row-owner-unavailable";
+        public const string MainOwnerNotAppUser = "main-owner-not-app-user";
     }
 
     public sealed class ApprovalReflectionApplyResult
@@ -379,6 +380,8 @@ namespace PartnerLedger.Plugins
                     => "新しい主担当が通常の利用者ではない（無効になった、など）ため、反映しませんでした。別の人を選んで申請し直してください。",
                 ApprovalReflectionApplyError.MainOwnerUnchanged
                     => "主担当がすでに申請した人になっているため、反映しませんでした。",
+                ApprovalReflectionApplyError.MainOwnerNotAppUser
+                    => "新しい主担当が PartnerLedger の利用者ではない（PL 利用者のロールが無い、など）ため、反映しませんでした。PartnerLedger を使える人を選んで申請し直してください。",
                 ApprovalReflectionApplyError.MainOwnerShareUnavailable
                     => "新しい主担当の共有を整えられなかったため、反映しませんでした。共有設定を確認し、管理者に相談してください。",
                 ApprovalReflectionApplyError.MainOwnerRowOwnerUnavailable
@@ -390,6 +393,7 @@ namespace PartnerLedger.Plugins
             => error switch
             {
                 PartnerMainOwnerChangeError.SameAsCurrent => ApprovalReflectionApplyError.MainOwnerUnchanged,
+                PartnerMainOwnerChangeError.UserNotAppUser => ApprovalReflectionApplyError.MainOwnerNotAppUser,
                 PartnerMainOwnerChangeError.ShareCannotBeArranged => ApprovalReflectionApplyError.MainOwnerShareUnavailable,
                 PartnerMainOwnerChangeError.RowOwnerUnavailable => ApprovalReflectionApplyError.MainOwnerRowOwnerUnavailable,
                 _ => ApprovalReflectionApplyError.MainOwnerUnavailable,

@@ -1,3 +1,4 @@
+import { dataverseErrorSearchText } from './dataverseErrorMessage'
 import { isDataverseGuid } from './dataverseIds'
 import type { PartnerDirectoryItem } from './partnerDirectory'
 
@@ -83,6 +84,15 @@ export function buildPartnerDirectUpdateFields(input: PartnerDirectUpdateInput):
   }
 }
 
+// 主担当の直接の変更でサーバー（PartnerStandardUpdatePlugin）が断った理由。利用者が直せるので、そのまま見せる（2026-12-04）。
+const mainOwnerRejections = [
+  '主担当はすでにその人です。',
+  '主担当に選んだ人は PartnerLedger の利用者ではありません（PL 利用者のロールが無い、など）。主担当には PartnerLedger を使える人を選んでください。',
+  '新しい主担当の共有を整えられないため、主担当を変えられません。共有設定を確認してください。',
+  '取引先の登録者も新しい主担当も共有設定を使える状態でない（PartnerLedgerのロールが無い、など）ため、主担当を変えられません。新しい主担当にロールを割り当ててください。',
+  '主担当に選んだユーザーには共有できません（無効なユーザーや、Microsoftのサポート用アカウントなど）。主担当には通常の利用者を選んでください。',
+]
+
 export function createPartnerDirectUpdateApi(service: PartnerDirectUpdateService): PartnerDirectUpdateApi {
   return {
     updatePartner: async input => {
@@ -96,7 +106,11 @@ export function createPartnerDirectUpdateApi(service: PartnerDirectUpdateService
       if (!result.success && typeof navigator !== 'undefined' && navigator.onLine === false) {
         throw new PartnerDirectUpdateError('通信が切れています。接続が戻ったら保存結果を確認してください。', 'transport-error')
       }
-      if (!result.success) throw new PartnerDirectUpdateError('取引先を更新できませんでした。承認設定と権限を確認してください。', 'operation-rejected')
+      if (!result.success) {
+        const text = dataverseErrorSearchText(result.error)
+        const reason = mainOwnerRejections.find(message => text.includes(message))
+        throw new PartnerDirectUpdateError(reason ?? '取引先を更新できませんでした。承認設定と権限を確認してください。', 'operation-rejected')
+      }
       return {partnerId}
     },
   }

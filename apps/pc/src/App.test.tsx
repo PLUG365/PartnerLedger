@@ -536,6 +536,7 @@ describe('担当者の論理削除と管理者復元UI', () => {
   const createdContact = {...contact, createdById: creatorId}
 
   it('登録本人とシステム管理者にのみ削除ボタンを表示し、それ以外には表示しない', () => {
+    vi.spyOn(dataverseRecordAccess, 'useRecordWritePermission').mockReturnValue({access: 'write', canAppendTo: true, retry: vi.fn()})
     const creatorHtml = renderToStaticMarkup(<LiveContactDetail contact={createdContact} currentUserId={creatorId} isAdministrator={false} onClose={() => {}}/>)
     expect(creatorHtml).toContain('この担当者を削除')
     expectPlainLanguage(creatorHtml)
@@ -545,6 +546,11 @@ describe('担当者の論理削除と管理者復元UI', () => {
 
     const otherHtml = renderToStaticMarkup(<LiveContactDetail contact={createdContact} currentUserId={otherId} isAdministrator={false} onClose={() => {}}/>)
     expect(otherHtml).not.toContain('この担当者を削除')
+
+    // 2026-12-04：登録本人や管理者でも、この担当者を編集できなければ削除ボタンを出さない（保存で失敗するため）。
+    vi.spyOn(dataverseRecordAccess, 'useRecordWritePermission').mockReturnValue({access: 'read-only', canAppendTo: true, retry: vi.fn()})
+    const readOnlyHtml = renderToStaticMarkup(<LiveContactDetail contact={createdContact} currentUserId={otherId} isAdministrator={true} onClose={() => {}}/>)
+    expect(readOnlyHtml).not.toContain('この担当者を削除')
   })
 
   it('アーカイブの削除した担当者タブはシステム管理者にのみ表示する', () => {
@@ -574,6 +580,7 @@ describe('担当者の論理削除と管理者復元UI', () => {
   })
 
   it('終了した取引先には「取引を再開」を出し、無効（非アクティブ）の取引先には出さない', () => {
+    vi.spyOn(dataverseRecordAccess, 'useRecordWritePermission').mockReturnValue({access: 'write', canAppendTo: true, retry: vi.fn()})
     const reopenApis = {
       loadEndedPartner: async () => { throw new Error('unused') },
       policyReadApi: {getActivePolicy: async () => { throw new Error('unused') }},
@@ -593,9 +600,16 @@ describe('担当者の論理削除と管理者復元UI', () => {
     expect(html).toContain('無効')
     // 再開の操作を渡さない画面では、操作の列も出さない
     expect(renderToStaticMarkup(<LiveArchiveView state={state} onRefresh={() => {}}/>)).not.toContain('取引を再開')
+
+    // 2026-12-04：取引先を編集できない人（閲覧共有・承認グループ）には、ボタンの代わりに理由と相談先を出す。
+    vi.spyOn(dataverseRecordAccess, 'useRecordWritePermission').mockReturnValue({access: 'read-only', canAppendTo: true, retry: vi.fn()})
+    const readOnlyHtml = renderToStaticMarkup(<LiveArchiveView state={state} reopenApis={reopenApis} onRefresh={() => {}}/>)
+    expect(readOnlyHtml).not.toContain('>取引を再開<')
+    expect(readOnlyHtml).toContain('再開には、この取引先の編集権限が必要です。主担当に依頼してください。')
   })
 
   it('退職した担当者の「在籍に戻す」はシステム管理者にだけ、退職の行にだけ出す', () => {
+    vi.spyOn(dataverseRecordAccess, 'useRecordWritePermission').mockReturnValue({access: 'write', canAppendTo: true, retry: vi.fn()})
     const base = {partnerId: partner.id, partnerName: partner.name}
     const state = {
       status: 'ready' as const,
@@ -619,6 +633,12 @@ describe('担当者の論理削除と管理者復元UI', () => {
     const endedHtml = renderToStaticMarkup(<LiveArchiveView state={{...state, partners: [endedPartner]}} canRestoreDeleted={true} initialTab="contacts" onRefresh={() => {}}/>)
     expect(endedHtml).not.toContain('>在籍に戻す<')
     expect(endedHtml).toContain('取引先の取引を再開すると戻せます')
+
+    // 2026-12-04：管理者でも、その担当者を編集できなければ戻すボタンを出さない。
+    vi.spyOn(dataverseRecordAccess, 'useRecordWritePermission').mockReturnValue({access: 'read-only', canAppendTo: true, retry: vi.fn()})
+    const readOnlyHtml = renderToStaticMarkup(<LiveArchiveView state={state} canRestoreDeleted={true} initialTab="contacts" onRefresh={() => {}}/>)
+    expect(readOnlyHtml).not.toContain('>在籍に戻す<')
+    expect(readOnlyHtml).toContain('この担当者を編集できないため戻せません。この担当者を編集できる管理者')
   })
 })
 

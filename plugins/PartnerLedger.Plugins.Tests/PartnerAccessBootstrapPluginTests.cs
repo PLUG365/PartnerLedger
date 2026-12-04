@@ -33,12 +33,12 @@ namespace PartnerLedger.Plugins.Tests
             var executedBeforeStatusUpdate = -1;
             service.BeforeUpdate = entity =>
             {
-                if (entity.LogicalName == "pl_partner") executedBeforeStatusUpdate = service.ExecutedRequests.Count;
+                if (entity.LogicalName == "pl_partner") executedBeforeStatusUpdate = Writes(service).Count;
             };
 
             Complete(service, MainOwnerId);
 
-            var kinds = service.ExecutedRequests.Select(Describe).ToList();
+            var kinds = Writes(service).Select(Describe).ToList();
             Assert.Equal(new[] { "Create:Team", "Create:User", "Grant:systemuser", "Grant:team" }, kinds);
             // 状態の更新は、行と共有がそろった後に一度だけ行う。
             Assert.Equal(4, executedBeforeStatusUpdate);
@@ -180,6 +180,18 @@ namespace PartnerLedger.Plugins.Tests
 
             Assert.Contains("主担当", error.Message);
             Assert.Empty(service.ExecutedRequests);
+        }
+
+        [Fact]
+        public void 主担当がPartnerLedgerの利用者でなければ_何も書かずに分かる文言で拒否する()
+        {
+            var service = SeededService();
+            service.UserHasPrivilege = (userId, privilege) => !(userId == MainOwnerId && (privilege == "prvWritepl_Partner" || privilege == "prvWritepl_Contract"));
+
+            var error = Assert.Throws<InvalidPluginExecutionException>(() => Complete(service, MainOwnerId));
+
+            Assert.Contains("PartnerLedger", error.Message);
+            Assert.DoesNotContain(service.ExecutedRequests, r => r is Microsoft.Xrm.Sdk.Messages.CreateRequest || r is Microsoft.Crm.Sdk.Messages.GrantAccessRequest);
         }
 
         [Fact]
@@ -391,5 +403,9 @@ namespace PartnerLedger.Plugins.Tests
 
             return directory?.FullName ?? throw new InvalidOperationException("リポジトリのルートが見つからない。");
         }
+
+        // 権限の読み取り（主担当が PartnerLedger の利用者か）は書き込みの順番に数えない（2026-12-04）。
+        private static System.Collections.Generic.List<OrganizationRequest> Writes(FakeOrganizationService service)
+            => service.ExecutedRequests.Where(request => !(request is Microsoft.Crm.Sdk.Messages.RetrieveUserPrivilegeByPrivilegeNameRequest)).ToList();
     }
 }

@@ -159,6 +159,10 @@ namespace PartnerLedger.Plugins
                 throw new InvalidPluginExecutionException(
                     "主担当に選んだユーザーには共有できません（無効なユーザーや、Microsoftのサポート用アカウントなど）。主担当には通常の利用者を選んでください。");
             }
+            if (!PartnerMainOwnerChange.IsPartnerLedgerUser(service, mainOwnerId))
+            {
+                throw new InvalidPluginExecutionException("主担当に選んだ人は PartnerLedger の利用者ではありません（PL 利用者のロールが無い、など）。主担当には PartnerLedger を使える人を選んでください。");
+            }
         }
 
         private static void CreateBootstrapSetting(

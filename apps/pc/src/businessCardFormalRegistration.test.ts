@@ -66,6 +66,16 @@ describe('確認確定済み名刺の標準Partner／Contact正式登録境界',
     expect(service.updateCaptureStatus).not.toHaveBeenCalled()
   })
 
+  it('主担当が PartnerLedger の利用者でないと拒否されたら、その理由を返し担当者を作らない（2026-12-04）', async () => {
+    const message = '主担当に選んだ人は PartnerLedger の利用者ではありません（PL 利用者のロールが無い、など）。主担当には PartnerLedger を使える人を選んでください。'
+    const service = invoker({registerPartner: vi.fn().mockRejectedValue(new PartnerRegistrationApiError(message, 'main-owner-not-app-user'))})
+
+    await expect(createBusinessCardFormalRegistrationApi(service).register({item: item(), mainOwnerId: ownerId}))
+      .resolves.toMatchObject({success: false, kind: 'operation-failed', message})
+    expect(service.registerContact).not.toHaveBeenCalled()
+    expect(service.updateCaptureStatus).not.toHaveBeenCalled()
+  })
+
   it('既存会社への追加が権限不足で拒否されたら理由と相談先を返し、名刺を処理待ちに残す', async () => {
     const service = invoker({registerContact: vi.fn().mockRejectedValue(new ContactRegistrationApiError('内部情報', 'authorization-denied'))})
     const result = await createBusinessCardFormalRegistrationApi(service).register({item: item(), existingPartnerId: partnerId})

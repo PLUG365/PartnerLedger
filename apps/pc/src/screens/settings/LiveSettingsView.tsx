@@ -7,6 +7,6 @@ import {LiveContractTypeSettings} from './LiveContractTypeSettings'
 export function LiveSettingsView({approvalPolicyReadApi, approvalSettingsWriteApi, canEditApprovalPolicy = false, contractTypeManagementApi}: {approvalPolicyReadApi: ContractApprovalPolicyReadApi; approvalSettingsWriteApi?: ApprovalSettingsWriteApi; canEditApprovalPolicy?: boolean; contractTypeManagementApi: ContractTypeManagementApi}) {
   return <section className="settings-grid" aria-label="設定">
     <LiveApprovalPolicySettings api={approvalPolicyReadApi} writeApi={approvalSettingsWriteApi} canEdit={canEditApprovalPolicy}/>
-    <LiveContractTypeSettings api={contractTypeManagementApi}/>
+    <LiveContractTypeSettings api={contractTypeManagementApi} canEdit={canEditApprovalPolicy}/>
   </section>
 }

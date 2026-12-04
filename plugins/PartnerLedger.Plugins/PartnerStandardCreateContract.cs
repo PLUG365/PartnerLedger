@@ -281,6 +281,11 @@ namespace PartnerLedger.Plugins
             if (systemService != null)
             {
                 RejectExistingName(systemService, result.Value.Registration.Name);
+                // 2026-12-04：主担当は PartnerLedger の利用者だけ。登録者本人を主担当にする場合も、取引先を書き込む前に判定する。
+                if (!PartnerMainOwnerChange.IsPartnerLedgerUser(systemService, result.Value.Registration.MainOwnerId))
+                {
+                    throw new InvalidPluginExecutionException(PartnerMainOwnerChange.NotAppUserMessage);
+                }
             }
             ApplyServerDerivedAttributes(target!, result.Value);
         }

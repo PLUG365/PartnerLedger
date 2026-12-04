@@ -76,7 +76,8 @@ export function LiveContactDetail({
   const [departmentRole, setDepartmentRole] = useState(contact.departmentRole ?? '')
   const [email, setEmail] = useState(contact.email ?? '')
   const [phone, setPhone] = useState(contact.phone ?? '')
-  const deletable = canDeleteContact(contact, currentUserId, isAdministrator)
+  // 削除は登録した本人か管理者で、かつこの担当者を編集できる人だけ（2026-12-04：ボタンが出るのに失敗する状態をなくす）。
+  const deletable = canDeleteContact(contact, currentUserId, isAdministrator) && writeAccess === 'write'
 
   const openEdit = () => {
     setName(contact.name)
@@ -202,6 +203,7 @@ export function LiveContactDetail({
           <div className="contact-detail-section">
             <VStack gap={3} hAlign="start">
               <HStack gap={2} wrap="wrap">
+                {writeAccess === 'checking' && <Text type="supporting" role="status">編集の権限を確認しています…</Text>}
                 {writeAccess === 'read-only' && <Text type="supporting" color="secondary">この担当者情報は閲覧専用です。</Text>}
                 {writeAccess === 'unknown' && <PermissionNotice message="この担当者の編集権限を確認できませんでした。" onRetry={retryWriteAccess}/>}
                 {writeAccess === 'write' && <Button variant="secondary" label="担当者を編集" isDisabled={deleting} onClick={openEdit}/>}

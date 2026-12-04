@@ -132,7 +132,7 @@ const submitFailureFallback = '申請を保存しましたが、提出できま�
 
 /** サーバーが提出を断った理由が分かっているか（主担当の変更）。 */
 export function isReasonedSubmitFailure(error: unknown): error is StandardApprovalWriteError {
-  return error instanceof StandardApprovalWriteError && (error.code === 'main-owner-unavailable' || error.code === 'main-owner-unchanged')
+  return error instanceof StandardApprovalWriteError && (error.code === 'main-owner-unavailable' || error.code === 'main-owner-unchanged' || error.code === 'main-owner-not-app-user')
 }
 
 /** 申請を保存した後、提出が失敗したときの文言。サーバーが理由を返したら、それを出して取り下げを案内する（2026-09-30）。 */

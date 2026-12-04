@@ -43,4 +43,10 @@ describe('partnerDirectUpdate', () => {
     const transport = createPartnerDirectUpdateApi({update: vi.fn(async () => { throw new Error('network') })})
     await expect(transport.updatePartner({partner, target: 'phone', value: '変更'})).rejects.toMatchObject({code: 'transport-error'})
   })
+
+  it('主担当の変更をサーバーが断った理由を、そのまま利用者に見せる（2026-12-04）', async () => {
+    const reason = '主担当に選んだ人は PartnerLedger の利用者ではありません（PL 利用者のロールが無い、など）。主担当には PartnerLedger を使える人を選んでください。'
+    const rejected = createPartnerDirectUpdateApi({update: vi.fn(async () => ({success: false, data: null, error: {message: JSON.stringify({error: {message: reason}})}}))})
+    await expect(rejected.updatePartner({partner, target: 'mainOwner', value: '22222222-2222-4222-8222-222222222222'})).rejects.toMatchObject({code: 'operation-rejected', message: reason})
+  })
 })

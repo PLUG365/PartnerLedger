@@ -247,7 +247,8 @@ async function resolvePartner(
       throw new BusinessCardFormalRegistrationError('取引先登録の結果を確認できません。', 'result-unknown', error)
     }
     if (afterCreate) return {id: partnerMatches(afterCreate, {key, fields, mainOwnerId}), replay: true}
-    if (error instanceof PartnerRegistrationApiError && error.code === 'duplicate-exact-name') {
+    // 利用者が直せる拒否（完全同名、主担当が利用者でない・使えない）は理由をそのまま見せる（2026-12-04）。
+    if (error instanceof PartnerRegistrationApiError && (error.code === 'duplicate-exact-name' || error.code === 'main-owner-not-app-user' || error.code === 'main-owner-unavailable')) {
       throw new BusinessCardFormalRegistrationError(error.message, 'operation-failed', error)
     }
     throw new BusinessCardFormalRegistrationError('取引先を登録できませんでした。入力を保持したまま再試行してください。', 'operation-failed', error)

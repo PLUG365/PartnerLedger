@@ -308,6 +308,18 @@ namespace PartnerLedger.Plugins.Tests
         }
 
         [Fact]
+        public void PartnerLedgerの利用者でない人を主担当にする申請は提出できない()
+        {
+            var service = SeedValid(mainOwnerChangeTo: NewMainOwnerId);
+            service.UserHasPrivilege = (userId, privilege) => !(userId == NewMainOwnerId && (privilege == "prvWritepl_Partner" || privilege == "prvWritepl_Contract"));
+
+            var result = StandardApprovalSubmitService.Submit(service, SubmitTarget(), RequesterId, ApproverTeamId, SubmittedAtUtc);
+
+            Assert.False(result.Success);
+            Assert.Equal(StandardApprovalSubmitError.MainOwnerNotAppUser, result.ErrorCode);
+        }
+
+        [Fact]
         public void 今と同じ人を主担当にする申請は提出できない()
         {
             var service = SeedValid(mainOwnerChangeTo: CurrentMainOwnerId);

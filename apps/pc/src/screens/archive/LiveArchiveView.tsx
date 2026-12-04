@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {WriteGate} from '../shared/WriteGate'
 import {Badge} from '@astryxdesign/core/Badge'
 import {Banner} from '@astryxdesign/core/Banner'
 import {Button} from '@astryxdesign/core/Button'
@@ -50,6 +51,8 @@ function archiveMatches(query: string, values: (string | undefined)[]) {
   return !needle || values.some(value => value?.toLocaleLowerCase('ja-JP').includes(needle))
 }
 
+const contactWriteDenied = 'この担当者を編集できないため戻せません。この担当者を編集できる管理者か、環境のシステム管理者に依頼してください。'
+
 export function LiveArchiveView({
   state,
   canRestoreDeleted = false,
@@ -62,7 +65,10 @@ export function LiveArchiveView({
   onOpenApproval,
   initialTab = 'partners',
   onRefresh,
+  currentUserId,
 }: {
+  /** 今の利用者。再開・在籍に戻す・復元のボタンを、対象を編集できる人にだけ出す。 */
+  currentUserId?: string
   initialTab?: 'partners' | 'contacts' | 'deleted'
   state: ArchiveDirectoryLoadState
   /** システム管理者か。削除した担当者の復元と、退職した担当者を在籍に戻す操作を出す（実際の判定はサーバー）。 */
@@ -189,6 +195,8 @@ export function LiveArchiveView({
     </VStack>}
     {activeTab === 'partners' ? <>
       {openTarget && reopenApis && <VStack paddingInline={5} paddingBlockStart={3}>
+        {/* 行のボタンでも承認申請のリンクからでも、同じ権限の確認を通す（2026-12-04 監査） */}
+        <WriteGate userId={currentUserId} entity="pl_partner" recordId={openTarget.id} requireAppendTo deniedText="再開には、この取引先の編集権限が必要です。主担当に依頼してください。">
         <ReopenPartnerPanel
           key={openTarget.id}
           partnerId={openTarget.id}
@@ -199,6 +207,7 @@ export function LiveArchiveView({
           onOpenApproval={onOpenApproval}
           onApprovalSaved={({requestId, submitted}) => setSavedRequests(current => new Map(current).set(openTarget.id.toLowerCase(), {id: requestId, status: submitted === undefined ? '提出結果を確認' : submitted ? '提出中' : '下書き'}))}
         />
+        </WriteGate>
       </VStack>}
       <div className="table-scroll">
         <table>
@@ -222,14 +231,14 @@ export function LiveArchiveView({
                   <Badge label={request.status === '提出中' || request.status === '承認済み' || request.status === '反映待ち' ? '申請中' : request.status} variant="info"/>
                   <Button type="button" variant="secondary" size="sm" label="申請を開く" className="archive-approval-link" onClick={() => onOpenApproval(request.id)}/>
                 </HStack>}
-                {partner.state === 'Active' && !request && <Button
+                {partner.state === 'Active' && !request && <WriteGate userId={currentUserId} entity="pl_partner" recordId={partner.id} requireAppendTo deniedText="再開には、この取引先の編集権限が必要です。主担当に依頼してください。"><Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   label="取引を再開"
                   isDisabled={openTarget?.id === partner.id}
                   onClick={() => { setReopenTarget({id: partner.id, name: partner.name}); setRestoreFeedback(undefined) }}
-                />}
+                /></WriteGate>}
               </td>}
             </tr>})}
           </tbody>
@@ -274,14 +283,14 @@ export function LiveArchiveView({
                       onClick={() => void reinstateContact(contact)}
                     />
                     <Button type="button" variant="secondary" size="sm" label="やめる" isDisabled={busy} onClick={() => setConfirmRestoreId(undefined)}/>
-                  </HStack> : <Button
+                  </HStack> : <WriteGate userId={currentUserId} entity="pl_contact" recordId={contact.id} deniedText={contactWriteDenied}><Button
                     type="button"
                     variant="secondary"
                     size="sm"
                     label="在籍に戻す"
                     isDisabled={Boolean(restoringId)}
                     onClick={() => { setConfirmRestoreId(contact.id); setRestoreFeedback(undefined) }}
-                  />)}
+                  /></WriteGate>)}
                 </td>}
               </tr>
             })}
@@ -330,14 +339,14 @@ export function LiveArchiveView({
                       isDisabled={busy}
                       onClick={() => setConfirmRestoreId(undefined)}
                     />
-                  </HStack> : <Button
+                  </HStack> : <WriteGate userId={currentUserId} entity="pl_contact" recordId={contact.id} deniedText={contactWriteDenied}><Button
                     type="button"
                     variant="secondary"
                     size="sm"
                     label="復元する"
                     isDisabled={Boolean(restoringId)}
                     onClick={() => { setConfirmRestoreId(contact.id); setRestoreFeedback(undefined) }}
-                  />}
+                  /></WriteGate>}
                 </td>
               </tr>
             })}

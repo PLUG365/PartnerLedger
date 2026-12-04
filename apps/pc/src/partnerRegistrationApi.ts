@@ -86,6 +86,9 @@ function normalizeResponse(result: PartnerRegistrationOperationResult): PartnerR
   if (!result.success && errorText(result.error).includes('主担当に選んだユーザーには共有できません')) {
     throw new PartnerRegistrationApiError('選択した主担当を利用できないため、登録できません。', 'main-owner-unavailable')
   }
+  if (!result.success && errorText(result.error).includes('主担当に選んだ人は PartnerLedger の利用者ではありません')) {
+    throw new PartnerRegistrationApiError('主担当に選んだ人は PartnerLedger の利用者ではありません（PL 利用者のロールが無い、など）。主担当には PartnerLedger を使える人を選んでください。', 'main-owner-not-app-user')
+  }
   if (!result.success && errorText(result.error).includes('同じ会社名の取引先がすでに登録されています')) {
     throw new PartnerRegistrationApiError('同じ会社名の取引先がすでに登録されています。既存の取引先を確認してください。担当者を追加できないときは主担当に編集権限を依頼してください。', 'duplicate-exact-name')
   }

@@ -30,6 +30,26 @@ namespace PartnerLedger.Plugins.Tests
             Assert.False(target.Contains("ownerid"));
         }
 
+        [Theory]
+        [InlineData(true, "prvWritepl_Partner")]
+        [InlineData(true, "prvWritepl_Contract")]
+        [InlineData(false, "prvWritepl_Partner")]
+        [InlineData(false, "prvWritepl_Contract")]
+        public void 主担当がPartnerLedgerの利用者でなければ_登録者本人でも作成前に拒否する(bool registrantIsMainOwner, string missingPrivilege)
+        {
+            // 2026-12-04 監査：登録者本人を主担当にする場合も、作成前（取引先を書き込む前）に同じ条件で判定する。
+            var service = new FakeOrganizationService();
+            var mainOwner = registrantIsMainOwner ? RegistrantId : MainOwnerId;
+            service.UserHasPrivilege = (userId, privilege) => !(userId == mainOwner && privilege == missingPrivilege);
+            var target = ValidTarget();
+            target["pl_mainownerlookup"] = new EntityReference("systemuser", mainOwner);
+
+            var failure = Assert.Throws<InvalidPluginExecutionException>(() =>
+                PartnerStandardCreateContract.ValidateAndApply(target, RegistrantId, DateTime.UtcNow, service));
+            Assert.Contains("PartnerLedger の利用者ではありません", failure.Message);
+            Assert.False(target.Contains("ownerid"));
+        }
+
         [Fact]
         public void 表記が異なる名前は完全同名としては拒否しない()
         {

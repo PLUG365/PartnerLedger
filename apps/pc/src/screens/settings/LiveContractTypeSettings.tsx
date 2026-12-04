@@ -22,7 +22,7 @@ import {
 } from '../../contractTypeManagement'
 import {RefreshButton} from '../../TableControls'
 
-export function LiveContractTypeSettings({api}: {api: ContractTypeManagementApi}) {
+export function LiveContractTypeSettings({api, canEdit = false}: {api: ContractTypeManagementApi; /** 管理者だけ。そうでなければ一覧だけ見せる（2026-12-04） */ canEdit?: boolean}) {
   const [state, setState] = useState<{status: 'idle' | 'loading' | 'ready' | 'error'; items: ContractTypeAdminItem[]; message?: string; messageKind?: 'success' | 'error'}>({status: 'idle', items: []})
   const [newName, setNewName] = useState('')
   const [editingId, setEditingId] = useState<string>()
@@ -132,9 +132,12 @@ export function LiveContractTypeSettings({api}: {api: ContractTypeManagementApi}
             <Text color="secondary">読み込み中…</Text>
           </HStack>
         )}
+        {state.status !== 'error' && !canEdit && (
+          <Text type="supporting" color="secondary" as="p" role="note">一覧を見られます。追加・名前の変更・並べ替え・廃止はシステム管理者が行います。変更が必要なときは、システム管理者に依頼してください。</Text>
+        )}
         {state.status !== 'error' && (
           <VStack gap={4}>
-            <form onSubmit={add}>
+            {canEdit && <form onSubmit={add}>
               <HStack gap={3} vAlign="end" wrap="wrap">
                 <div style={{flex: '2 1 180px', minWidth: 0}}>
                   <TextInput
@@ -149,7 +152,7 @@ export function LiveContractTypeSettings({api}: {api: ContractTypeManagementApi}
                 </div>
                 <Button variant="primary" type="submit" label={busy ? '保存中…' : '追加'} isDisabled={busy || state.status !== 'ready'} isLoading={busy}/>
               </HStack>
-            </form>
+            </form>}
             <Text type="supporting" color="secondary" as="p">
               有効 {activeCount}件 ／ 全{state.items.length}件。契約の登録では、この並び順で選択肢に出ます（矢印で並べ替え）。廃止しても、登録済みの契約はそのまま残ります。廃止した種類は「有効に戻す」で戻せます。
             </Text>
@@ -186,7 +189,7 @@ export function LiveContractTypeSettings({api}: {api: ContractTypeManagementApi}
                           />
                         </VStack>
                         <HStack gap={2} wrap="wrap" vAlign="center">
-                          {item.state === 'Active' && activeItems.length > 1 && (
+                          {canEdit && item.state === 'Active' && activeItems.length > 1 && (
                             <HStack gap={1}>
                               <IconButton
                                 label={`${item.name}を上へ`}
@@ -206,13 +209,13 @@ export function LiveContractTypeSettings({api}: {api: ContractTypeManagementApi}
                               />
                             </HStack>
                           )}
-                          <Button variant="secondary" size="sm" type="button" label="名称変更" onClick={() => {setEditingId(item.id); setEditingName(item.name)}} isDisabled={busy}/>
-                          {item.state === 'Active'
+                          {canEdit && <Button variant="secondary" size="sm" type="button" label="名称変更" onClick={() => {setEditingId(item.id); setEditingName(item.name)}} isDisabled={busy}/>}
+                          {canEdit && (item.state === 'Active'
                             ? <>
                               <Button variant="destructive" size="sm" type="button" label={confirmRetireId === item.id ? 'もう一度押すと廃止します' : '廃止'} onClick={() => void retire(item)} isDisabled={busy}/>
                               {confirmRetireId === item.id && <Button variant="secondary" size="sm" type="button" label="やめる" onClick={() => setConfirmRetireId(undefined)} isDisabled={busy}/>}
                             </>
-                            : <Button variant="secondary" size="sm" type="button" label="有効に戻す" onClick={() => void restore(item)} isDisabled={busy}/>}
+                            : <Button variant="secondary" size="sm" type="button" label="有効に戻す" onClick={() => void restore(item)} isDisabled={busy}/>)}
                         </HStack>
                       </HStack>
                     )}
