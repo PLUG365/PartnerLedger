@@ -3,11 +3,23 @@ import { isDataverseGuid } from './dataverseIds'
 export type BulletinPost = {
   id: string
   author: string
+  authorId?: string
   createdAt: string
   body: string
   partnerId: string
   contactId?: string
   requestKey: string
+}
+
+/** 掲示板投稿を削除できるか（投稿した本人、または管理者。最終判定はサーバーが行う）。 */
+export function canDeleteBulletinPost(
+  post: Pick<BulletinPost, 'authorId'>,
+  currentUserId?: string,
+  isAdministrator = false,
+): boolean {
+  if (isAdministrator) return true
+  if (!currentUserId || !post.authorId) return false
+  return currentUserId.trim().toLowerCase() === post.authorId.trim().toLowerCase()
 }
 
 export type BulletinBoardScope = {

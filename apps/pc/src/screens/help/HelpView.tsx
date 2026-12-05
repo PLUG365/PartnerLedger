@@ -216,7 +216,7 @@ function BoardSection() {
     <Heading level={3}>掲示板</Heading>
     <Text as="p">取引先と担当者の詳細にある「掲示板」タブで、連絡事項を残せます。1回200文字までです。</Text>
     <Text as="p">書き込めるのは、その取引先や担当者を編集できる人です。閲覧だけの人は読むことができます。</Text>
-    <Banner status="warning" title="書き込んだ後は、編集も削除もできません" description="送る前に読み直してください。"/>
+    <Banner status="info" title="投稿した本文は編集できません（削除のみ可能）" description="誤って投稿した場合は、投稿した本人または管理者が削除ボタン（2回押し）で消せます。削除した投稿は元に戻せません。"/>
     <Heading level={3}>通知メール</Heading>
     <Text as="p">毎朝、次のことをメールで知らせます。契約の通知は取引先の主担当に届きます（主担当が無効なら、契約の所有者。ふつうは契約を登録した人）。「締結済み」の契約だけで、「終了」にした契約には届きません。処理されていない名刺の通知は、名刺を受け付けた人に届きます。</Text>
     <table className="help-table help-table-sharing">

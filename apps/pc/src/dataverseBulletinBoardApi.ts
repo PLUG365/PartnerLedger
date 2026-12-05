@@ -25,11 +25,13 @@ export const bulletinPostSelect = [
 export type StandardBulletinBoardService = {
   list: (options: Record<string, unknown>) => Promise<IOperationResult<Pl_bulletinposts[]>>
   create: (record: Record<string, unknown>) => Promise<IOperationResult<Pl_bulletinposts>>
+  update?: (id: string, fields: Record<string, unknown>) => Promise<IOperationResult<Pl_bulletinposts>>
 }
 
 export type BulletinBoardApi = {
   list: (scope: BulletinBoardScope) => Promise<BulletinPost[]>
   create: (request: BulletinPostCreateRequest) => Promise<BulletinPost>
+  deletePost?: (postId: string) => Promise<void>
 }
 
 function recordGuid(value: unknown, fieldName: string): string {
@@ -61,6 +63,9 @@ function parseRecord(value: Pl_bulletinposts): BulletinPost {
       : typeof raw[formattedCreatedByName] === 'string' && String(raw[formattedCreatedByName]).trim()
         ? String(raw[formattedCreatedByName]).trim()
         : '登録者未取得',
+    authorId: typeof raw._createdby_value === 'string' && isDataverseGuid(raw._createdby_value)
+      ? raw._createdby_value.toLowerCase()
+      : undefined,
     createdAt,
     body,
     partnerId,
@@ -143,12 +148,32 @@ export function createDataverseBulletinBoardApi(service: StandardBulletinBoardSe
       }
       throw new BulletinBoardApiError('投稿できたか確認できませんでした。入力内容はそのままなので、もう一度お試しください。', 'transport-error')
     },
+    deletePost: async postId => {
+      const normalizedId = recordGuid(postId, '投稿ID')
+      if (!service.update) throw new BulletinBoardApiError('投稿の削除に対応していません。', 'operation-rejected')
+      let result: IOperationResult<Pl_bulletinposts>
+      try {
+        result = await service.update(normalizedId, {statecode: 1, statuscode: 2})
+      } catch (error) {
+        if (isDataverseWritePermissionDenied(error, '投稿した本人またはシステム管理者のみ')) {
+          throw new BulletinBoardApiError('掲示板投稿を削除できるのは投稿した本人またはシステム管理者のみです。', 'permission-denied')
+        }
+        throw new BulletinBoardApiError('投稿を削除できませんでした。通信状態を確認して、もう一度お試しください。', 'transport-error')
+      }
+      if (!result.success) {
+        if (isDataverseWritePermissionDenied(result.error, '投稿した本人またはシステム管理者のみ')) {
+          throw new BulletinBoardApiError('掲示板投稿を削除できるのは投稿した本人またはシステム管理者のみです。', 'permission-denied')
+        }
+        throw new BulletinBoardApiError('投稿を削除できませんでした。権限と状態を確認して、もう一度お試しください。', 'operation-rejected')
+      }
+    },
   }
 }
 
 const generatedStandardBulletinBoardService: StandardBulletinBoardService = {
   list: options => Pl_bulletinpostsService.getAll(options as Parameters<typeof Pl_bulletinpostsService.getAll>[0]),
   create: record => Pl_bulletinpostsService.create(record as Parameters<typeof Pl_bulletinpostsService.create>[0]),
+  update: (id, fields) => Pl_bulletinpostsService.update(id, fields as Parameters<typeof Pl_bulletinpostsService.update>[1]),
 }
 
 export const dataverseBulletinBoardApi = createDataverseBulletinBoardApi(generatedStandardBulletinBoardService)

@@ -26,6 +26,7 @@
     <RolePrivilege name="prvReadpl_Request" level="Global" />
     <RolePrivilege name="prvReadpl_Settings" level="Global" />
     <RolePrivilege name="prvReadpl_SubmissionVersion" level="Global" />
+    <RolePrivilege name="prvWritepl_BulletinPost" level="Global" />
     <RolePrivilege name="prvWritepl_ContractType" level="Global" />
     <RolePrivilege name="prvWritepl_PartnerShareSetting" level="Global" />
     <RolePrivilege name="prvWritepl_Request" level="Global" />

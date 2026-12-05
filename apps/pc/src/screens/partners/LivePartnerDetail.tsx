@@ -312,7 +312,7 @@ export function LivePartnerDetail({partner, readOnly = false, isAdministrator = 
         {!isEndedReadOnly && onAddContact && <PermissionNotice message={contactRegistrationAccess.message} onRetry={contactRegistrationAccess.access === 'checking' ? undefined : contactRegistrationAccess.retry}/>}
         <PartnerContactsTab partnerId={partner.id} isEnded={isEndedReadOnly} api={contactDirectoryApi} onAddContact={!isEndedReadOnly && contactRegistrationAccess.access === 'allowed' ? onAddContact : undefined} onShowContact={onShowContact}/>
       </>}
-      {tab === '掲示板' && <LiveMessageBoard api={bulletinBoardApi} scope={{partnerId: partner.id}} writeAccess={isEndedReadOnly ? 'read-only' : writeAccess} retryWriteAccess={retryWriteAccess} readOnlyMessage={isEndedReadOnly ? '取引を終了した取引先の掲示板は閲覧専用です。投稿するには、アーカイブから取引を再開してください。' : undefined}/>}
+      {tab === '掲示板' && <LiveMessageBoard api={bulletinBoardApi} scope={{partnerId: partner.id}} writeAccess={isEndedReadOnly ? 'read-only' : writeAccess} retryWriteAccess={retryWriteAccess} readOnly={isEndedReadOnly} currentUserId={currentUserId} isAdministrator={isAdministrator} readOnlyMessage={isEndedReadOnly ? '取引を終了した取引先の掲示板は閲覧専用です。投稿するには、アーカイブから取引を再開してください。' : undefined}/>}
       {tab === '共有設定' && <LivePartnerShareSettingsPanel key={partner.id} partnerId={partner.id} partnerOwnerId={partner.ownerId} partnerOwnerKind={partner.ownerKind} readOnly={isEndedReadOnly} isAdministrator={isAdministrator} currentUserId={currentUserId} api={shareSettingReadApi} writeApi={shareSettingWriteApi} principalDirectoryApi={sharePrincipalDirectoryApi}/>}
     </div>
   </aside>

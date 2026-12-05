@@ -260,7 +260,7 @@ export function LiveContactDetail({
             </VStack>
           </div>
         </>}
-        {tab === '掲示板' && <LiveMessageBoard api={bulletinBoardApi} scope={{partnerId: contact.partnerId, contactId: contact.id}} writeAccess={writeAccess} retryWriteAccess={retryWriteAccess}/>}
+        {tab === '掲示板' && <LiveMessageBoard api={bulletinBoardApi} scope={{partnerId: contact.partnerId, contactId: contact.id}} writeAccess={writeAccess} retryWriteAccess={retryWriteAccess} currentUserId={currentUserId} isAdministrator={isAdministrator}/>}
       </div>
     </>}
   </Card>

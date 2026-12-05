@@ -19,11 +19,15 @@ describe('PL システム管理ロールの承認取消境界', () => {
       {name: 'prvReadpl_Request', level: 'Global'},
       {name: 'prvWritepl_Request', level: 'Global'},
     ])
-    for (const table of ['pl_Partner', 'pl_Contact', 'pl_Contract', 'pl_BulletinPost', 'pl_SubmissionVersion']) {
+    for (const table of ['pl_Partner', 'pl_Contact', 'pl_Contract', 'pl_SubmissionVersion']) {
       expect(privileges).toContainEqual({name: `prvRead${table}`, level: 'Global'})
       expect(privileges.map(privilege => privilege.name)).not.toContain(`prvWrite${table}`)
       expect(privileges.map(privilege => privilege.name)).not.toContain(`prvCreate${table}`)
     }
+    // 2026-12-05 利用者決定：掲示板投稿の論理削除を管理者にも許可（本文編集はプラグインで拒否）。
+    expect(privileges).toContainEqual({name: 'prvReadpl_BulletinPost', level: 'Global'})
+    expect(privileges).toContainEqual({name: 'prvWritepl_BulletinPost', level: 'Global'})
+    expect(privileges.map(privilege => privilege.name)).not.toContain('prvCreatepl_BulletinPost')
     // 2026-12-05 利用者決定：どの取引先でも共有を管理する例外を承認者から管理者へ移管。
     expect(privileges).toContainEqual({name: 'prvReadpl_PartnerShareSetting', level: 'Global'})
     expect(privileges).toContainEqual({name: 'prvCreatepl_PartnerShareSetting', level: 'Basic'})

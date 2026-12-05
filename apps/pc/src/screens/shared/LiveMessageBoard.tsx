@@ -1,5 +1,5 @@
-import {useEffect, useState, type FormEvent} from 'react'
-import {MessageSquare} from 'lucide-react'
+import {useEffect, useRef, useState, type FormEvent} from 'react'
+import {MessageSquare, Trash2} from 'lucide-react'
 import {Badge} from '@astryxdesign/core/Badge'
 import {Banner} from '@astryxdesign/core/Banner'
 import {Button} from '@astryxdesign/core/Button'
@@ -11,7 +11,7 @@ import {HStack} from '@astryxdesign/core/HStack'
 import {Text} from '@astryxdesign/core/Text'
 import {TextArea} from '@astryxdesign/core/TextArea'
 import {VStack} from '@astryxdesign/core/VStack'
-import {BulletinBoardApiError, createBulletinPostRequestKey, type BulletinBoardScope, type BulletinPost} from '../../bulletinBoard'
+import {BulletinBoardApiError, canDeleteBulletinPost, createBulletinPostRequestKey, type BulletinBoardScope, type BulletinPost} from '../../bulletinBoard'
 import {dataverseBulletinBoardApi, type BulletinBoardApi} from '../../dataverseBulletinBoardApi'
 import {Loading} from './components'
 import {PermissionNotice} from './PermissionNotice'
@@ -29,11 +29,14 @@ function formatBulletinPostDate(value: string) {
     : new Intl.DateTimeFormat('ja-JP', {dateStyle: 'short', timeStyle: 'short'}).format(date)
 }
 
-export function LiveMessageBoard({scope, writeAccess, retryWriteAccess, readOnlyMessage, api = dataverseBulletinBoardApi}: {
+export function LiveMessageBoard({scope, writeAccess, retryWriteAccess, readOnlyMessage, readOnly = false, currentUserId, isAdministrator = false, api = dataverseBulletinBoardApi}: {
   scope: BulletinBoardScope
   writeAccess: RecordWriteAccess | 'checking'
   retryWriteAccess: () => void
   readOnlyMessage?: string
+  readOnly?: boolean
+  currentUserId?: string
+  isAdministrator?: boolean
   api?: BulletinBoardApi
 }) {
   const [state, setState] = useState<LiveBulletinBoardLoadState>({status: 'loading'})
@@ -41,9 +44,40 @@ export function LiveMessageBoard({scope, writeAccess, retryWriteAccess, readOnly
   const [requestKey, setRequestKey] = useState(createBulletinPostRequestKey)
   const [refreshToken, setRefreshToken] = useState(0)
   const [saving, setSaving] = useState(false)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string>()
+  const [deletingId, setDeletingId] = useState<string>()
+  const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [messageState, setMessageState] = useState<{kind: 'success' | 'error'; text: string}>()
   const partnerId = scope.partnerId
   const contactId = scope.contactId
+
+  useEffect(() => () => { if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current) }, [])
+
+  const armDelete = (postId: string) => {
+    if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current)
+    setConfirmDeleteId(postId)
+    confirmTimerRef.current = setTimeout(() => setConfirmDeleteId(current => current === postId ? undefined : current), 3000)
+  }
+
+  const executeDelete = async (post: BulletinPost) => {
+    if (!api.deletePost || deletingId) return
+    if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current)
+    setConfirmDeleteId(undefined)
+    setDeletingId(post.id)
+    setMessageState(undefined)
+    try {
+      await api.deletePost(post.id)
+      setMessageState({kind: 'success', text: '投稿を削除しました。'})
+      setRefreshToken(current => current + 1)
+    } catch (error) {
+      setMessageState({
+        kind: 'error',
+        text: error instanceof BulletinBoardApiError ? error.message : '投稿を削除できませんでした。もう一度お試しください。',
+      })
+    } finally {
+      setDeletingId(undefined)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -153,9 +187,33 @@ export function LiveMessageBoard({scope, writeAccess, retryWriteAccess, readOnly
                 <VStack gap={1.5} style={{minWidth: 0}}>
                   <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap" style={{minWidth: 0}}>
                     <Text weight="semibold" style={{minWidth: 0, overflowWrap: 'anywhere'}}>{post.author}</Text>
-                    <Text as="span" type="supporting" color="secondary" style={{whiteSpace: 'nowrap'}}>
-                      <time>{formatBulletinPostDate(post.createdAt)}</time>
-                    </Text>
+                    <HStack gap={2} vAlign="center" wrap="wrap">
+                      <Text as="span" type="supporting" color="secondary" style={{whiteSpace: 'nowrap'}}>
+                        <time>{formatBulletinPostDate(post.createdAt)}</time>
+                      </Text>
+                      {!readOnly && api.deletePost && canDeleteBulletinPost(post, currentUserId, isAdministrator) && (
+                        confirmDeleteId === post.id
+                          ? <Button
+                              variant="destructive"
+                              size="sm"
+                              type="button"
+                              icon={<Trash2 size={14} aria-hidden="true" strokeWidth={1.8}/>}
+                              label={deletingId === post.id ? '削除中…' : 'もう一度押して削除'}
+                              isLoading={deletingId === post.id}
+                              isDisabled={Boolean(deletingId)}
+                              onClick={() => void executeDelete(post)}
+                            />
+                          : <Button
+                              variant="ghost"
+                              size="sm"
+                              type="button"
+                              icon={<Trash2 size={14} aria-hidden="true" strokeWidth={1.8}/>}
+                              label="削除"
+                              isDisabled={Boolean(deletingId)}
+                              onClick={() => armDelete(post.id)}
+                            />
+                      )}
+                    </HStack>
                   </HStack>
                   <Text
                     as="p"

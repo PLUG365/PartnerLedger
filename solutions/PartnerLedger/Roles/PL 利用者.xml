@@ -52,6 +52,7 @@
     <RolePrivilege name="prvReadpl_Request" level="Basic" />
     <RolePrivilege name="prvReadpl_Settings" level="Global" />
     <RolePrivilege name="prvReadpl_SubmissionVersion" level="Basic" />
+    <RolePrivilege name="prvWritepl_BulletinPost" level="Basic" />
     <RolePrivilege name="prvWritepl_BusinessCardReview" level="Basic" />
     <RolePrivilege name="prvWritepl_CaptureBatch" level="Basic" />
     <RolePrivilege name="prvWritepl_CardCapture" level="Basic" />

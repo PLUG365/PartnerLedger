@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createBulletinPostRequestKey, BulletinBoardApiError, normalizeBulletinPostRequest } from './bulletinBoard'
+import { canDeleteBulletinPost, createBulletinPostRequestKey, BulletinBoardApiError, normalizeBulletinPostRequest } from './bulletinBoard'
 import { createDataverseBulletinBoardApi } from './dataverseBulletinBoardApi'
 
 const partnerId = '22222222-2222-4222-8222-222222222222'
@@ -108,5 +108,23 @@ describe('bulletinBoard', () => {
     })
     await expect(api.create({partnerId, body: '連絡事項', requestKey: 'no-post-access'}))
       .rejects.toMatchObject({code: 'permission-denied', message: expect.stringContaining('システム管理者')})
+  })
+
+  it('投稿者本人または管理者だけ削除可能と判定し、論理削除はstatecode=1・statuscode=2を送る', async () => {
+    const authorId = '33333333-3333-4333-8333-333333333333'
+    const otherId = '44444444-4444-4444-8444-444444444444'
+    expect(canDeleteBulletinPost({authorId}, authorId, false)).toBe(true)
+    expect(canDeleteBulletinPost({authorId}, otherId, false)).toBe(false)
+    expect(canDeleteBulletinPost({authorId}, otherId, true)).toBe(true)
+    expect(canDeleteBulletinPost({authorId: undefined}, otherId, false)).toBe(false)
+
+    const update = vi.fn().mockResolvedValue({success: true, data: {}})
+    const api = createDataverseBulletinBoardApi({
+      list: vi.fn(),
+      create: vi.fn(),
+      update,
+    })
+    await api.deletePost?.(postId)
+    expect(update).toHaveBeenCalledWith(postId, {statecode: 1, statuscode: 2})
   })
 })
