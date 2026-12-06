@@ -8,6 +8,7 @@ Codex、Claude Code、GitHub Copilot の共通指示は本書を正典とする�
   - 製品の要件は `docs/requirements.md`、データ・権限の設計は `docs/data-model-design.md`・`docs/security-role-matrix.md`、導入と運用は `docs/import-guide.md`・`docs/notification-deployment.md`、利用者向けは `docs/user-manual.md` を正とする。
   - 開発記録（実装計画 `docs/implementation-plan.md`、現在地 `docs/HANDOFF.md`、技術検証 `docs/technical-validation.md`、進め方 `docs/START-HERE.md`、UIレビュー `docs/ui-review.md`）と `docs/archive/` は**Git管理外**で、開発者の端末にだけある。ある場合は、設計判断の経緯・現在地の正典として読む。無いクローンでは上の資料を正とする。
   - 環境固有の指示（開発環境・移送先の環境、Dataverse MCPの接続名、環境ごとの承認の範囲など）は、Git管理外の `AGENTS.local.md` にある。ある場合は本書と同じ重みで従う。環境のURL・ID・資格情報・人の名前はリポジトリに書かない。
+  - 保守担当のデザインガイド・AIツールの運用手順・判断記録・未解決事項は、ローカルの `design-guide.md`、`docs/AI_DEVELOPMENT_TOOLING.md`、`docs/decisions.md`、`docs/open-issues.md` に残す。公開クローンでは既存のスタイル、製品資料、コード、テストを参照する。
   - Code App ソースは `apps/pc`。環境固有の `power.config.json`・生成サービスはGit管理外で、導入手順に従って作る。
   - DecisionFlow 本体（別リポジトリ・マネージドソリューション）: https://github.com/PLUG365/DecisionFlow 。**このプロジェクトから一切改修しない。** PartnerLedger は DecisionFlow に依存せず、DecisionFlow 未導入の環境へも import できる状態を保つ。
 - **検証**: ルートで `npm ci`、`npm run check`（公開前の検査・型・lint・テスト・ビルド）。起動は `npm run dev`。クラウド・実端末での確認は、開発記録がある場合はその手順に従う。モック成功を本番の認可・同期成功として報告しない。

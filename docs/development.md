@@ -105,7 +105,7 @@ dotnet test
 python scripts/sync-solution-from-cloud.py
 ```
 
-この台本は、`pac` で選んでいる環境から PartnerLedger をアンマネージドで書き出し、`solutions/PartnerLedger` へ展開します。環境固有の値（環境変数の値、プラグインの実行ユーザー名）は取り込みません。人向けの4つのロールの XML はリポジトリ側を正とし、上書きしません。
+このスクリプトは、`pac` で選んでいる環境から PartnerLedger をアンマネージドで書き出し、`solutions/PartnerLedger` へ展開します。環境固有の値（環境変数の値、プラグインの実行ユーザー名）は取り込みません。セキュリティロールの XML はリポジトリ側を正とし、上書きしません。
 
 取り込んだら、構造検査を通します。フローの形（承認の宛先、失敗時の扱いなど）や、フローにメールアドレスを直接書いていないことも確かめます。
 
@@ -135,4 +135,4 @@ python scripts/export-managed-solution.py --out <出力フォルダ> --version 0
 
 ## 9. AI と一緒に開発する
 
-AI（Codex・Claude Code・GitHub Copilot）への共通の指示は [AGENTS.md](../AGENTS.md) にあります。環境固有の指示は、Git 管理外の `AGENTS.local.md` に書くと、AI がそれも読みます。使う AI ツールと MCP は [AI 開発ツール](AI_DEVELOPMENT_TOOLING.md) にあります。
+AI（Codex・Claude Code・GitHub Copilot）で開発する場合は、[リポジトリ共通の指示](../AGENTS.md) を参照してください。開発環境固有の補足は、ローカルの `AGENTS.local.md` に記録できます。

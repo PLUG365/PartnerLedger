@@ -1,5 +1,7 @@
 # PartnerLedger データモデル設計
 
+取引先・担当者・契約の共有範囲や、承認者と管理者の現行の権限は [権限の概要](access.md) を参照してください。環境に入っているテーブル・列・ロールの構成は、導入した版のソリューションで確認できます。以下には設計時の案と変更の経緯も含みます。
+
 現行の承認は Power Automate の承認フローと Dataverse のプラグインで処理する。承認フローはソリューションの `Workflows` に収録し、運用手順は[インポート手順書](import-guide.md)に記載する。本文中の DecisionFlow 連携や承認基盤の旧 Custom API は設計時の記録。
 
 2026-09-27：旧アクセス付与`pl_AccessGrant`テーブルと`pl_OperationLog.pl_TargetGrantLookup`列を削除した（旧Custom API経路の名残で、どこからも使われていなかった。経緯は実装計画（開発記録、非公開））。取引先の共有は共有設定（`pl_PartnerShareSetting`）と承認者Teamへの初期Read共有だけで扱う。以下の`pl_AccessGrant`に関する節は経緯として残している。

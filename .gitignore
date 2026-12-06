@@ -52,3 +52,9 @@ docs/START-HERE.md
 docs/ui-review.md
 AGENTS.local.md
 .claude/
+
+# Maintainer notes and local development conventions
+/design-guide.md
+/docs/AI_DEVELOPMENT_TOOLING.md
+/docs/decisions.md
+/docs/open-issues.md

@@ -12,4 +12,4 @@
 
 ## Design Guide
 
-UIの色、タイポグラフィ、余白、コンポーネント、ナビゲーションはルートの[`design-guide.md`](../design-guide.md)を参照すること。実装では`apps/pc/src/styles/design-tokens.css`のCSS変数を使用し、新しい色・余白・影をコンポーネントへ直接埋め込まないこと。見た目の判断が業務要件や認可ルールと衝突する場合は、`AGENTS.md`と正本ドキュメントを優先すること。
+UIを変更する場合は、既存のコンポーネントと `apps/pc/src/styles/design-tokens.css` のCSS変数を使うこと。ローカルに `design-guide.md` がある場合は、色・文字・余白・ナビゲーションの判断に参照すること。業務要件や認可ルールは `AGENTS.md` と正本ドキュメントに従うこと。
