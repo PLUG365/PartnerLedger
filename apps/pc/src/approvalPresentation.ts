@@ -57,12 +57,6 @@ export function formatChangeValue(attribute: string, value: ChangeValue, userNam
   return String(value)
 }
 
-export function approvalStatusClass(status: string) {
-  if (status === '承認済み' || status === '反映済み') return 'active'
-  if (status === '却下' || status === '取消' || status === '反映失敗') return 'ended'
-  return 'unconfirmed'
-}
-
 /** 申請に保存された理由の見出し。取消は取消の理由、反映失敗は反映できなかった理由。 */
 export function statusReasonLabel(status: string) {
   return status === '反映失敗' ? '反映できなかった理由' : '取消の理由'

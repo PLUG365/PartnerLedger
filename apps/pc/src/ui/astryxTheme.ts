@@ -1,4 +1,4 @@
-// astryx の neutral テーマに、UIデザイン基準（DADS準拠）の数値を当てる。値を変えるときは docs/astryx-conventions.md も直す。
+// astryx の neutral テーマに、UIデザイン基準（DADS準拠）の数値を当てる。
 // 色は [ライト, ダーク] の組で指定する。フォントは外部フォントを読み込まず、端末のシステムフォントにする。
 import { defineTheme } from '@astryxdesign/core/theme'
 import { neutralTheme } from '@astryxdesign/theme-neutral'

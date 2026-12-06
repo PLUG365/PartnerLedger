@@ -11,6 +11,13 @@ PartnerLedger の画面です。Power Apps の Code App（React＋TypeScript＋V
 
 初期画面の見本データは架空のものです。実際の名刺や個人情報を見本に入れないでください。
 
+## 画面のコンポーネントを変更する
+
+- Astryx のテーマと日本語辞書は [AstryxRoot.tsx](src/ui/AstryxRoot.tsx) で設定しています。色や文字サイズは [astryxTheme.ts](src/ui/astryxTheme.ts) と [design-tokens.css](src/styles/design-tokens.css) を参照してください。タッチ端末の入力欄は [App.css](src/App.css) で 16px 以上にしています。
+- `TextInput`、`TextArea`、`Selector` の `onChange` は入力値を受け取ります。無効な `Button` のテストでは `aria-disabled` を確認します。
+- エラーの `Banner` には `role="alert"` を付け、操作ボタンはバナーの外に置きます。カード全体を押せるようにする場合は、`HomeView` と同じように `Card` を `button` で包みます。
+- ブラウザ操作や撮影スクリプトはダイアログのロールとボタンのアクセシブル名を使います。変更するときは、関連するテストと [プレビューの撮影手順](../../docs/development.md#4-画面code-appを直す) も確認してください。
+
 ## 開発環境のデータソースをつなぐ
 
 `power.config.json`（環境とアプリの ID）は環境固有のため Git 管理外です。PartnerLedger のソリューションを入れた開発用の Power Platform 環境で、`apps/pc` から次のように作ります（`<環境ID>` は自分の環境の ID）。開発環境への導入は [改造・開発の手順](../../docs/development.md) を見てください。
